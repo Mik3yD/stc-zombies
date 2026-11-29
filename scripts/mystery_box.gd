@@ -31,8 +31,18 @@ func _ready() -> void:
 	var mark := Geo.label(self, "?", Vector3(0, 0.45, -0.36), 45, Color(0.4, 0.8, 1.0))
 	mark.rotation.y = PI
 	name_label = Geo.label(self, "", Vector3(0, 1.5, 0), 56, Color(1, 1, 0.7), true)
-	beam = Geo.deco(self, Vector3(0, 6.0, 0), Vector3(0.5, 12.0, 0.5), Color(0.4, 0.8, 1.0), 2.5)
-	beam.transparency = 0.6
+	# The weapon name sits inside the beam: draw it after the beam so it's always readable.
+	name_label.render_priority = 10
+	# Faint and see-through: up close a solid, bright beam became a white block over the weapon name.
+	# The see-through comes from the material's alpha: GeometryInstance3D.transparency has no effect
+	# in the Compatibility renderer this game falls back to on older graphics cards.
+	beam = Geo.deco(self, Vector3(0, 6.0, 0), Vector3(0.5, 12.0, 0.5), Color(0.4, 0.8, 1.0))
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam_mat.albedo_color = Color(0.4, 0.8, 1.0, 0.18)
+	beam.material_override = beam_mat
 	glow = Geo.light(self, Vector3(0, 1.4, -0.8), Color(0.4, 0.8, 1.0), 1.2, 4.0)
 	InteractArea.create(self, Vector3(2.6, 2.5, 3.0), Vector3(0, 1.2, -0.8))
 	_place()
