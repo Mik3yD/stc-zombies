@@ -30,7 +30,8 @@ func _ready() -> void:
 	lid = Geo.deco(self, Vector3(0, 0.84, 0), Vector3(1.55, 0.08, 0.75), Color(0.3, 0.18, 0.1))
 	var mark := Geo.label(self, "?", Vector3(0, 0.45, -0.36), 45, Color(0.4, 0.8, 1.0))
 	mark.rotation.y = PI
-	name_label = Geo.label(self, "", Vector3(0, 1.5, 0), 56, Color(1, 1, 0.7), true)
+	# 1.75 m: the open lid sits at 1.3 m and the text is about 0.45 m tall, so it clears the lid.
+	name_label = Geo.label(self, "", Vector3(0, 1.75, 0), 56, Color(1, 1, 0.7), true)
 	# The weapon name sits inside the beam: draw it after the beam so it's always readable.
 	name_label.render_priority = 10
 	# Faint and see-through: up close a solid, bright beam became a white block over the weapon name.
