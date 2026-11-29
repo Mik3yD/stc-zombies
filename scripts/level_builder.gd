@@ -1,0 +1,549 @@
+extends RefCounted
+## Builds the STC upper-level map in code, following Mikey's reference maps.
+## Top-down: x = east(+)/west(-), z = south(+)/north(-). Metres. Everything is on the upper level.
+##
+##  Stage 1  THEATRE        x -10..10, z 0..28.5. Screen at the north wall. The room is the Blender model
+##                          assets/models/theatre/stc_theatre.glb (floors, seats, details, colliders).
+##                          Cross aisle (start) is level with the Cineplex at y=0; the front block
+##                          AA–HH sits in a pit down to y=-1.6; the rear block A–J climbs to y=4.05.
+##  Stage 2  CINEPLEX       Round lobby west of the theatre. Other auditorium doors are boarded windows.
+##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
+##  Stage 3  FOOD COURT     Curved corridor heading west, opening into the food court plaza.
+##  Stage 4  UPPER LEVEL    The store loop around a central block of shops.
+##
+## Store signs use generic names. Rename them in STORES.
+
+const Geo := preload("res://scripts/geo.gd")
+const BarrierScript := preload("res://scripts/barrier.gd")
+const P := preload("res://scripts/purchasables.gd")
+
+const WALL_T := 0.4
+const WIN_W := 1.6
+const WIN_BOTTOM := 0.6
+const WIN_TOP := 2.2
+const THEATRE_MODEL := "res://assets/models/theatre/stc_theatre.glb"
+const THEATRE_PIT := -1.6  ## Screen-level floor of the theatre (the cross aisle is at 0).
+
+const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
+const C_CINEPLEX_WALL := Color(0.42, 0.36, 0.55)
+const C_MALL_WALL := Color(0.78, 0.76, 0.72)
+const C_STORE_GLASS := Color(0.35, 0.5, 0.6)
+
+## Real store (from the map) → name shown in game.
+const STORES := {
+	"uncle_tetsu": "CHEESECAKE CO.",
+	"urban_customz": "CUSTOM KICKS",
+	"sukoshi": "SNACK SHOP",
+	"urban_planet": "URBAN WEAR",
+	"old_navy": "FAMILY FASHION",
+	"wireless_wave": "WIRELESS",
+	"indigo": "BOOKS & MORE",
+	"lindt": "CHOCOLATIER",
+	"yogen_fruz": "FROZEN YOGURT",
+	"tim_hortons": "COFFEE & DONUTS",
+	"jollibee": "CHICKENJOY",
+	"sansotei": "RAMEN HOUSE",
+	"chick_fil_a": "CHICKEN SANDWICH",
+	"body_shop": "BODY CARE",
+	"zara": "FAST FASHION",
+	"uniqlo": "BASICS CO.",
+	"aritzia": "BOUTIQUE",
+	"lululemon": "ATHLEISURE",
+	"foot_locker": "SNEAKER SHOP",
+	"jd_sports": "SPORTS",
+	"samsung": "TECH STORE",
+	"coach": "LEATHER GOODS",
+	"michael_kors": "HANDBAGS",
+	"lenscrafters": "OPTICAL",
+}
+
+# Cineplex rotunda: 24-sided, segment k is centred at angle k*15° (0° = east, 90° = south).
+const ROT_R := 14.0
+const ROT_N := 24
+var rot_c := Vector2(-10.2 - 14.0 * cos(deg_to_rad(7.5)), 14.5)
+
+# Flooded lower level, under the food court. Reached by a ramp down the old escalator well.
+const LOWER_Y := -5.0  ## Lower-level floor height.
+const WATER_DEPTH := 0.6  ## Knee-deep.
+const LOWER_CEIL := -0.5  ## Underside of the food court floor.
+## Escalator well in the food court floor, as a Rect2 in (x, z). The ramp runs down it from east to west.
+const RAMP_HOLE := Rect2(-73.0, -6.0, 12.0, 3.0)
+## Lower-level footprint in (x, z), the food court's.
+const LOWER_RECT := Rect2(-86.0, -14.0, 31.5, 26.0)
+const C_LOWER_WALL := Color(0.3, 0.33, 0.31)
+
+
+## True when pos is anywhere in the lower level (floor, water or the bottom of the ramp).
+static func in_lower_level(pos: Vector3) -> bool:
+	return pos.y < LOWER_Y + 2.0 and LOWER_RECT.has_point(Vector2(pos.x, pos.z))
+
+
+## True when pos (feet) is standing in the flood water.
+static func in_water(pos: Vector3) -> bool:
+	return pos.y < LOWER_Y + WATER_DEPTH and LOWER_RECT.has_point(Vector2(pos.x, pos.z))
+
+var root: Node3D
+var nav: NavigationRegion3D
+var box_spots: Array = []
+
+
+func build(root_node: Node3D, nav_region: NavigationRegion3D) -> void:
+	root = root_node
+	nav = nav_region
+	_floors_and_ceilings()
+	_theatre()
+	_cineplex()
+	_corridor()
+	_food_court()
+	_upper_level()
+	_lower_level()
+
+
+func box_locations() -> Array:
+	return box_spots
+
+
+# ================================================================ helpers
+func _v3(p: Vector2, y := 0.0) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+func _yaw_basis(u: Vector2) -> Basis:
+	return Basis(Vector3.UP, atan2(-u.y, u.x))
+
+
+func _facing_basis(dir: Vector3) -> Basis:
+	return Basis.looking_at(dir, Vector3.UP)
+
+
+## Wall from a to b (x,z). interior is any point on the play side, used to work out "outward".
+## feats: {"d": distance from a, "kind": "window" | "door", "w": width, "t": top, "label": text}
+## Returns the outward normal.
+## base: y of the bottom of the wall (windows sit WIN_BOTTOM above it). Door feats may set "b" (bottom
+## of the opening above base) and "t" (top of the opening above base).
+func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zone := "", feats: Array = [], base := 0.0) -> Vector2:
+	var length := a.distance_to(b)
+	var u := (b - a) / length
+	var n := Vector2(-u.y, u.x)
+	if n.dot((a + b) * 0.5 - interior) < 0.0:
+		n = -n
+	var openings: Array = []
+	for f in feats:
+		if f["kind"] == "window":
+			openings.append([f["d"] - WIN_W * 0.5, f["d"] + WIN_W * 0.5, WIN_BOTTOM, WIN_TOP])
+		else:
+			var w: float = f.get("w", 3.0)
+			openings.append([f["d"] - w * 0.5, f["d"] + w * 0.5, f.get("b", 0.0), f.get("t", 3.5)])
+	openings.sort_custom(func(x, y): return x[0] < y[0])
+	h -= base
+	var pieces: Array = []
+	var cur := 0.0
+	for o in openings:
+		if o[0] > cur:
+			pieces.append([cur, o[0], 0.0, h])
+		if o[2] > 0.0:
+			pieces.append([o[0], o[1], 0.0, o[2]])
+		if o[3] < h:
+			pieces.append([o[0], o[1], o[3], h])
+		cur = o[1]
+	if cur < length:
+		pieces.append([cur, length, 0.0, h])
+	var basis := _yaw_basis(u)
+	for pc in pieces:
+		var c2: Vector2 = a + u * ((pc[0] + pc[1]) * 0.5)
+		Geo.box(nav, _v3(c2, base + (pc[2] + pc[3]) * 0.5), Vector3(pc[1] - pc[0], pc[3] - pc[2], WALL_T), color, 1, 0.0, basis)
+	for f in feats:
+		var p2: Vector2 = a + u * float(f["d"])
+		if f["kind"] == "window":
+			_barrier(_v3(p2, base), _v3(n), zone)
+		if f.has("label"):
+			_wall_label(p2 - n * 0.22, -n, f["label"], base + 3.0, 44, Color(1, 0.85, 0.5))
+	return n
+
+
+## A closed run of walls through points.
+func _walls(points: Array, h: float, color: Color, interior: Vector2, zone := "", feats_by_seg := {}) -> void:
+	for i in points.size() - 1:
+		_seg(points[i], points[i + 1], h, color, interior, zone, feats_by_seg.get(i, []))
+
+
+## Point on the inside face of a wall plus the inward direction, for mounting things.
+func _mount(a: Vector2, b: Vector2, d: float, interior: Vector2) -> Array:
+	var u := (b - a).normalized()
+	var n := Vector2(-u.y, u.x)
+	if n.dot((a + b) * 0.5 - interior) < 0.0:
+		n = -n
+	var p := a + u * d - n * 0.2
+	return [_v3(p), _v3(-n)]
+
+
+func _wall_label(p: Vector2, inward: Vector2, text: String, y: float, size: int, color: Color) -> Label3D:
+	var l := Geo.label(root, text, _v3(p, y), size, color)
+	l.transform.basis = _facing_basis(_v3(-inward))
+	return l
+
+
+## Storefront: glass panel + lit sign on the inside face of a wall.
+func _storefront(a: Vector2, b: Vector2, d: float, width: float, store_key: String, interior: Vector2) -> void:
+	var m := _mount(a, b, d, interior)
+	var pos: Vector3 = m[0]
+	var inward: Vector3 = m[1]
+	var basis := _facing_basis(-inward)
+	Geo.deco(root, pos + inward * 0.02 + Vector3(0, 1.6, 0), Vector3(width, 2.6, 0.04), C_STORE_GLASS, 0.15, basis)
+	Geo.deco(root, pos + inward * 0.03 + Vector3(0, 3.3, 0), Vector3(width, 0.6, 0.06), Color(0.1, 0.1, 0.12), 0.0, basis)
+	var l := Geo.label(root, STORES.get(store_key, store_key), pos + inward * 0.1 + Vector3(0, 3.3, 0), 40, Color(1, 1, 1))
+	l.transform.basis = basis
+
+
+func _barrier(pos: Vector3, outward: Vector3, zone: String) -> void:
+	var b = BarrierScript.new()
+	b.zone = zone
+	var basis := _facing_basis(outward)
+	b.transform = Transform3D(basis, pos)
+	root.add_child(b)
+	Game.barriers.append(b)
+	# Ground behind the window (inside the closed store / auditorium). Zombies only.
+	Geo.box(root, pos + outward * 5.2 + Vector3(0, -0.25, 0), Vector3(5.0, 0.5, 9.6), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
+	Geo.light(root, pos + outward * 3.0 + Vector3(0, 2.5, 0), Color(0.5, 0.6, 0.8), 0.5, 7.0)
+
+
+# ================================================================ floors / ceilings
+func _floors_and_ceilings() -> void:
+	# Theatre floors come from the Blender model (see _theatre).
+	# Cineplex rotunda (square slab under the circle)
+	Geo.box(nav, Vector3(-24.2, -0.25, 13.25), Vector3(28.0, 0.5, 30.5), Color(0.34, 0.24, 0.4))
+	# Corridor, food court plaza, connector, upper-level loop
+	Geo.box(nav, Vector3(-46.35, -0.25, -2.0), Vector3(16.3, 0.5, 12.0), Color(0.6, 0.58, 0.55))
+	# Food court plaza, x -86.2..-54.5, z -14.2..12.2, with the escalator well (RAMP_HOLE) cut out.
+	var fc := Color(0.62, 0.6, 0.56)
+	var hx0 := RAMP_HOLE.position.x
+	var hx1 := RAMP_HOLE.end.x
+	var hz0 := RAMP_HOLE.position.y
+	var hz1 := RAMP_HOLE.end.y
+	Geo.box(nav, Vector3(-70.35, -0.25, (-14.2 + hz0) * 0.5), Vector3(31.7, 0.5, hz0 + 14.2), fc)
+	Geo.box(nav, Vector3(-70.35, -0.25, (hz1 + 12.2) * 0.5), Vector3(31.7, 0.5, 12.2 - hz1), fc)
+	Geo.box(nav, Vector3((-86.2 + hx0) * 0.5, -0.25, (hz0 + hz1) * 0.5), Vector3(hx0 + 86.2, 0.5, hz1 - hz0), fc)
+	Geo.box(nav, Vector3((hx1 - 54.5) * 0.5, -0.25, (hz0 + hz1) * 0.5), Vector3(-54.5 - hx1, 0.5, hz1 - hz0), fc)
+	Geo.box(nav, Vector3(-91.2, -0.25, 0.0), Vector3(10.0, 0.5, 8.4), Color(0.6, 0.58, 0.55))
+	Geo.box(nav, Vector3(-116.1, -0.25, 0.0), Vector3(40.2, 0.5, 48.4), Color(0.64, 0.62, 0.58))
+	# Ceilings (player-only layer so zombies never path over them)
+	Geo.box(root, Vector3(0, 10.25, 14.25), Vector3(20.4, 0.5, 28.9), Color(0.05, 0.05, 0.07), 64)
+	var cc := Color(0.7, 0.7, 0.68)
+	Geo.box(root, Vector3(-24.2, 7.25, 13.25), Vector3(28.0, 0.5, 30.5), Color(0.15, 0.12, 0.2), 64)
+	Geo.box(root, Vector3(-46.35, 7.3, -2.0), Vector3(16.3, 0.5, 12.0), cc, 64)
+	Geo.box(root, Vector3(-70.35, 7.3, -1.0), Vector3(31.7, 0.5, 26.4), cc, 64)
+	Geo.box(root, Vector3(-91.2, 7.3, 0.0), Vector3(10.0, 0.5, 8.4), cc, 64)
+	Geo.box(root, Vector3(-116.1, 7.3, 0.0), Vector3(40.2, 0.5, 48.4), cc, 64)
+
+
+# ================================================================ stage 1: theatre
+func _theatre() -> void:
+	var inside := Vector2(0, 14)
+	var h := 10.0
+	var pit := THEATRE_PIT
+	# The room itself: Blender model exported by stc_theatre_blockout.py. Blender's +Y (away from
+	# the screen) becomes +Z here, so the model is turned 180° and dropped so the cross aisle is at y=0.
+	# It goes under the navigation region so its colliders are baked into the zombie navmesh.
+	var model: Node3D = load(THEATRE_MODEL).instantiate()
+	model.name = "TheatreModel"
+	model.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, pit, 0))
+	nav.add_child(model)
+
+	# North (screen) wall: boarded emergency exits either side of the screen, at pit level.
+	_seg(Vector2(-10, 0), Vector2(10, 0), h, C_THEATRE_WALL, inside, "theatre",
+		[{"d": 1.4, "kind": "window", "label": "EMERGENCY EXIT"}, {"d": 18.6, "kind": "window", "label": "EMERGENCY EXIT"}], pit)
+	# East wall: two boarded side exits on the flat part of the side aisle.
+	_seg(Vector2(10, 0), Vector2(10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
+		[{"d": 5.0, "kind": "window"}, {"d": 8.0, "kind": "window"}], pit)
+	# South (back) wall, west wall with the cross-aisle exit into the Cineplex (opening at y 0..3).
+	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "", [], pit)
+	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "",
+		[{"d": 14.0, "kind": "door", "w": 2.4, "b": -pit, "t": -pit + 3.0}], pit)
+	P.door(nav, Vector3(-10, 0, 14.5), Vector3.LEFT, 2.4, 3.0, 750, "cineplex", "Cinema Exit", Color(0.4, 0.15, 0.12))
+
+	var title := Geo.label(root, "NOW SHOWING\nTHE LAST MALL WALK", Vector3(0, 2.9, 0.55), 110, Color(0.15, 0.15, 0.2))
+	title.outline_size = 0
+	Geo.light(root, Vector3(0, 3.0, 4.5), Color(0.7, 0.8, 1.0), 1.6, 22.0, true)
+	Geo.light(root, Vector3(-6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
+	Geo.light(root, Vector3(6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
+	Geo.light(root, Vector3(0, 8.5, 23), Color(1, 0.8, 0.6), 0.7, 14.0)
+	Geo.light(root, Vector3(-8, 3.2, 14.5), Color(1, 0.2, 0.15), 0.8, 5.0)
+	var exit_sign := Geo.label(root, "EXIT", Vector3(-9.75, 3.4, 14.5), 60, Color(1, 0.15, 0.1))
+	exit_sign.rotation.y = PI * 0.5
+	# Wall buys and the self-revive perk
+	P.wall_buy(nav, Vector3(9.8, 0, 14.5), Vector3.LEFT, "m14", 500)
+	P.wall_buy(nav, Vector3(-9.8, pit, 3.5), Vector3.RIGHT, "double_barrel", 500)
+	P.perk(nav, Vector3(9.8, pit, 2.6), Vector3.LEFT, "second_chance")
+
+
+# ================================================================ stage 2: cineplex
+func _rot_point(k: int) -> Vector2:
+	var a := deg_to_rad((k - 0.5) * 360.0 / ROT_N)
+	return rot_c + Vector2(cos(a), sin(a)) * ROT_R
+
+
+func _rot_dir(k: int) -> Vector2:
+	var a := deg_to_rad(k * 360.0 / ROT_N)
+	return Vector2(cos(a), sin(a))
+
+
+func _rot_mount(k: int, extra := 0.0) -> Array:
+	var r := ROT_R * cos(deg_to_rad(180.0 / ROT_N)) - 0.2 - extra
+	var d := _rot_dir(k)
+	return [_v3(rot_c + d * r), _v3(-d)]
+
+
+func _cineplex() -> void:
+	var h := 7.0
+	# Auditorium doors (boarded) around the lobby: segment index → auditorium number
+	var auditoriums := {4: 2, 7: 3, 11: 4, 13: 5, 19: 6}
+	for k in range(1, ROT_N):
+		var a := _rot_point(k)
+		var b := _rot_point(k + 1)
+		var seg_len := a.distance_to(b)
+		var feats: Array = []
+		if auditoriums.has(k):
+			feats.append({"d": seg_len * 0.5, "kind": "window", "label": "AUDITORIUM %d" % auditoriums[k]})
+		elif k == 15:
+			feats.append({"d": seg_len * 0.5, "kind": "door", "w": 3.0, "t": 3.5})
+		_seg(a, b, h, C_CINEPLEX_WALL, rot_c, "cineplex", feats)
+	# Mall entrance shutter (north-west), into the corridor.
+	var m := _rot_mount(15, -0.2)
+	P.door(nav, m[0], -m[1], 3.0, 3.5, 1000, "food_court", "Mall Entrance", Color(0.45, 0.45, 0.5))
+
+	# Concession island
+	var cpos := _v3(rot_c)
+	Geo.box(nav, cpos + Vector3(0, 0.55, 0), Vector3(7.0, 1.1, 3.0), Color(0.6, 0.08, 0.1))
+	Geo.deco(root, cpos + Vector3(0, 1.12, 0), Vector3(7.05, 0.06, 3.05), Color(1, 0.8, 0.3), 1.5)
+	Geo.box(nav, cpos + Vector3(0, 2.4, 0), Vector3(1.0, 2.6, 1.0), Color(0.3, 0.05, 0.06))
+	Geo.label(root, "POPCORN · NACHOS · SLUSHIES", cpos + Vector3(0, 4.2, 0), 44, Color(1, 0.9, 0.6), true)
+	var sign_ := Geo.label(root, "SCARBOROUGH CINEMAS", cpos + Vector3(0, 5.6, 0), 90, Color(1, 0.85, 0.3), true)
+	sign_.outline_size = 12
+	# Ticket kiosks (north side)
+	for k in [21, 22]:
+		var mk := _rot_mount(k, 0.4)
+		Geo.box(nav, mk[0] + Vector3(0, 0.8, 0), Vector3(0.8, 1.6, 0.6), Color(0.15, 0.15, 0.2), 1, 0.0, _facing_basis(mk[1]))
+	# Posters between doors
+	for k in [2, 8, 10, 18, 23]:
+		var mp := _rot_mount(k, -0.15)
+		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(k * 0.13, 0.6, 0.8), 0.6, _facing_basis(-mp[1]))
+	Geo.light(root, cpos + Vector3(0, 6.2, 0), Color(1, 0.85, 0.65), 2.0, 18.0)
+	for k in [0, 4, 8, 12, 16, 20]:
+		var ml := _rot_mount(k, 5.0)
+		Geo.light(root, ml[0] + Vector3(0, 5.5, 0), Color(0.9, 0.75, 1.0), 1.2, 11.0)
+
+	# Buyables
+	var mb := _rot_mount(6, 0.35)
+	box_spots.append([mb[0], mb[1]])
+	var mt := _rot_mount(9)
+	P.perk(nav, mt[0], mt[1], "tough_nut")
+	var mw := _rot_mount(17)
+	P.wall_buy(nav, mw[0], mw[1], "mp5", 1000)
+
+
+# ================================================================ stage 3: corridor + food court
+func _corridor() -> void:
+	var h := 7.0
+	var inside := Vector2(-46, -1)
+	var pa := _rot_point(15)  # south-west edge of the entrance
+	var pb := _rot_point(16)  # north-east edge
+	var s1 := Vector2(-39.5, 1.7)
+	var s2 := Vector2(-54.5, 2.0)
+	var n1 := Vector2(-37.0, -1.0)
+	var n2 := Vector2(-54.5, -6.0)
+	_seg(pa, s1, h, C_MALL_WALL, inside)
+	_seg(s1, s2, h, C_MALL_WALL, inside, "food_court", [{"d": 9.8, "kind": "window"}])
+	_seg(pb, n1, h, C_MALL_WALL, inside)
+	_seg(n1, n2, h, C_MALL_WALL, inside, "food_court", [{"d": 11.5, "kind": "window"}])
+	# Storefronts
+	_storefront(n1, n2, 3.5, 4.0, "uncle_tetsu", inside)
+	_storefront(n1, n2, 8.0, 3.5, "urban_customz", inside)
+	_storefront(n1, n2, 15.5, 3.5, "sukoshi", inside)
+	_storefront(s1, s2, 3.5, 4.0, "old_navy", inside)
+	_storefront(s1, s2, 12.8, 3.0, "wireless_wave", inside)
+	var mw := _mount(s1, s2, 7.0, inside)
+	P.wall_buy(nav, mw[0], mw[1], "remington", 1200)
+	for lp in [Vector3(-37, 6.4, 2.5), Vector3(-42, 6.4, 0), Vector3(-47, 6.4, -1.5), Vector3(-52, 6.4, -2)]:
+		Geo.light(root, lp, Color(1, 0.97, 0.9), 1.1, 10.0)
+
+
+func _food_court() -> void:
+	var h := 7.0
+	var inside := Vector2(-70, 0)
+	var nw := Vector2(-86, -14)
+	var ne := Vector2(-54.5, -14)
+	var se := Vector2(-54.5, 12)
+	var sw := Vector2(-86, 12)
+	_seg(ne, nw, h, C_MALL_WALL, inside, "food_court", [{"d": 8.0, "kind": "window"}, {"d": 23.0, "kind": "window"}])
+	_seg(ne, Vector2(-54.5, -6), h, C_MALL_WALL, inside)
+	_seg(Vector2(-54.5, 2), se, h, C_MALL_WALL, inside)
+	_seg(se, sw, h, C_MALL_WALL, inside, "food_court", [{"d": 13.5, "kind": "window"}, {"d": 23.75, "kind": "window"}])
+	_seg(sw, nw, h, C_MALL_WALL, inside, "", [{"d": 12.0, "kind": "door", "w": 3.0, "t": 3.5}])
+	P.door(nav, Vector3(-86, 0, 0), Vector3.LEFT, 3.0, 3.5, 1250, "upper_level", "Debris", Color(0.42, 0.33, 0.22))
+
+	# North side shops, south side food counters
+	_storefront(ne, nw, 4.0, 4.0, "urban_planet", inside)
+	_storefront(ne, nw, 12.5, 4.0, "indigo", inside)
+	_storefront(ne, nw, 18.0, 3.5, "lindt", inside)
+	_storefront(ne, nw, 27.5, 4.0, "body_shop", inside)
+	var stalls := ["tim_hortons", "jollibee", "sansotei", "chick_fil_a"]
+	for i in stalls.size():
+		var d: float = [3.0, 8.0, 19.0, 28.5][i]
+		_storefront(se, sw, d, 4.0, stalls[i], inside)
+		var m := _mount(se, sw, d, inside)
+		Geo.box(nav, m[0] + m[1] * 0.8 + Vector3(0, 0.55, 0), Vector3(3.5, 1.1, 0.8), Color(0.35, 0.3, 0.28), 1, 0.0, _facing_basis(m[1]))
+	# Tables
+	for x in [-80.0, -74.0, -68.0, -62.0]:
+		for z in [3.5, 7.5]:
+			Geo.box(nav, Vector3(x, 0.375, z), Vector3(1.4, 0.75, 1.4), Color(0.85, 0.82, 0.75))
+	# Frozen yogurt kiosk (the escalator well down to the lower level is built in _lower_level)
+	Geo.box(nav, Vector3(-77, 0.55, -7), Vector3(3.0, 1.1, 2.0), Color(0.9, 0.5, 0.7))
+	Geo.label(root, STORES["yogen_fruz"], Vector3(-77, 2.2, -7), 40, Color(1, 0.7, 0.85), true)
+	for x in [-80.0, -68.0, -58.0]:
+		for z in [-8.0, 6.0]:
+			Geo.light(root, Vector3(x, 6.4, z), Color(1, 0.97, 0.9), 0.9, 12.0)
+
+	var mp := _mount(sw, nw, 21.0, inside)
+	P.power_switch(nav, mp[0], mp[1])
+	var mf := _mount(ne, nw, 15.4, inside)
+	P.perk(nav, mf[0], mf[1], "fast_hands")
+	var mb := _mount(se, sw, 15.6, inside)
+	box_spots.append([mb[0] + mb[1] * 0.35, mb[1]])
+
+
+# ================================================================ stage 4: upper level loop
+func _upper_level() -> void:
+	var h := 7.0
+	# Connector from the food court
+	_seg(Vector2(-86, -4), Vector2(-96, -4), h, C_MALL_WALL, Vector2(-91, 0))
+	_seg(Vector2(-86, 4), Vector2(-96, 4), h, C_MALL_WALL, Vector2(-91, 0))
+	Geo.light(root, Vector3(-91, 6.4, 0), Color(1, 0.97, 0.9), 0.8, 8.0)
+
+	# Outer walls of the loop
+	var nw := Vector2(-136, -24)
+	var ne := Vector2(-96, -24)
+	var se := Vector2(-96, 24)
+	var sw := Vector2(-136, 24)
+	_seg(nw, ne, h, C_MALL_WALL, Vector2(-116, -19), "upper_level", [{"d": 10.0, "kind": "window"}, {"d": 30.0, "kind": "window"}])
+	_seg(ne, Vector2(-96, -4), h, C_MALL_WALL, Vector2(-101, -14))
+	_seg(Vector2(-96, 4), se, h, C_MALL_WALL, Vector2(-101, 14))
+	_seg(se, sw, h, C_MALL_WALL, Vector2(-116, 19), "upper_level", [{"d": 20.0, "kind": "window"}])
+	_seg(sw, nw, h, C_MALL_WALL, Vector2(-131, 0), "upper_level", [{"d": 24.0, "kind": "window"}])
+	# Central block of stores (its inside is "outside" — zombies come out of these shops)
+	var bnw := Vector2(-126, -14)
+	var bne := Vector2(-106, -14)
+	var bse := Vector2(-106, 14)
+	var bsw := Vector2(-126, 14)
+	_seg(bnw, bne, h, C_MALL_WALL, Vector2(-116, -19), "upper_level", [{"d": 10.0, "kind": "window"}])
+	_seg(bne, bse, h, C_MALL_WALL, Vector2(-101, 0), "upper_level", [{"d": 8.0, "kind": "window"}])
+	_seg(bse, bsw, h, C_MALL_WALL, Vector2(-116, 19), "upper_level", [{"d": 10.0, "kind": "window"}])
+	_seg(bsw, bnw, h, C_MALL_WALL, Vector2(-131, 0), "upper_level", [{"d": 20.0, "kind": "window"}])
+
+	# Storefronts: block faces
+	_storefront(bnw, bne, 4.0, 5.0, "uniqlo", Vector2(-116, -19))
+	_storefront(bnw, bne, 16.0, 5.0, "aritzia", Vector2(-116, -19))
+	_storefront(bne, bse, 18.0, 6.0, "samsung", Vector2(-101, 0))
+	_storefront(bse, bsw, 4.0, 5.0, "michael_kors", Vector2(-116, 19))
+	_storefront(bse, bsw, 16.0, 5.0, "coach", Vector2(-116, 19))
+	_storefront(bsw, bnw, 8.0, 6.0, "zara", Vector2(-131, 0))
+	# Storefronts: outer walls
+	_storefront(nw, ne, 4.0, 5.0, "foot_locker", Vector2(-116, -19))
+	_storefront(nw, ne, 24.0, 5.0, "lenscrafters", Vector2(-116, -19))
+	_storefront(se, sw, 8.0, 6.0, "lululemon", Vector2(-116, 19))
+	_storefront(sw, nw, 10.0, 6.0, "jd_sports", Vector2(-131, 0))
+	# Escalators in two corners
+	for c in [Vector3(-131, 0, -19), Vector3(-101, 0, 19)]:
+		Geo.box(nav, c + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 5.0), Color(0.55, 0.6, 0.65))
+		Geo.deco(root, c + Vector3(0, 1.15, 0), Vector3(1.8, 0.1, 5.0), Color(0.3, 0.7, 1.0), 1.0)
+	for x in [-131.0, -116.0, -101.0]:
+		for z in [-19.0, 0.0, 19.0]:
+			if x == -116.0 and z == 0.0:
+				continue
+			Geo.light(root, Vector3(x, 6.4, z), Color(1, 0.97, 0.9), 0.9, 12.0)
+
+	var mp := _mount(nw, ne, 20.0, Vector2(-116, -19))
+	P.pack_a_punch(nav, mp[0], mp[1])
+	var mr := _mount(sw, nw, 36.0, Vector2(-131, 0))
+	P.perk(nav, mr[0], mr[1], "rapid_fire")
+	var mw := _mount(bse, bsw, 12.0, Vector2(-116, 19))
+	P.wall_buy(nav, mw[0], mw[1], "m14", 500)
+	var mb := _mount(se, sw, 30.0, Vector2(-116, 19))
+	box_spots.append([mb[0] + mb[1] * 0.35, mb[1]])
+
+
+# ================================================================ stage 5: flooded lower level
+## Under the food court, same footprint. A ramp runs down the old escalator well; a locked gate at
+## its top keeps the level shut until Game.unlock_lower_level() (story 004's kill counter, or F5 in
+## debug builds). Implements: production/epics/stc-zombies/story-003-flooded-lower-level.md
+func _lower_level() -> void:
+	var y0 := LOWER_Y
+	var hx0 := RAMP_HOLE.position.x  # west (bottom) end of the ramp
+	var hx1 := RAMP_HOLE.end.x  # east (top) end
+	var hz0 := RAMP_HOLE.position.y
+	var hz1 := RAMP_HOLE.end.y
+	var hzc := (hz0 + hz1) * 0.5
+
+	# Floor
+	Geo.box(nav, Vector3(-70.35, y0 - 0.25, -1.0), Vector3(31.7, 0.5, 26.4), Color(0.5, 0.48, 0.42))  # mall tile, seen through the water
+
+	# Ramp from the food court floor (y 0) at hx1 down to the lower floor at hx0.
+	var run := hx1 - hx0
+	var angle := atan2(-y0, run)
+	var length := Vector2(run, y0).length()
+	var top_mid := Vector3((hx0 + hx1) * 0.5, y0 * 0.5, hzc)
+	var up := Vector3(-sin(angle), cos(angle), 0)
+	Geo.box(nav, top_mid - up * 0.15, Vector3(length, 0.3, hz1 - hz0), Color(0.55, 0.6, 0.65), 1, 0.0, Basis(Vector3.BACK, angle))
+	# Escalator handrails down both sides of the ramp (glowing strip on top, as on the upper level).
+	for z in [hz0 + 0.1, hz1 - 0.1]:
+		Geo.deco(root, top_mid + up * 1.0 + Vector3(0, 0, z - hzc), Vector3(length, 0.08, 0.08), Color(0.3, 0.7, 1.0), 1.0, Basis(Vector3.BACK, angle))
+
+	# Railings round the well on the food court floor, open at the top (east) end.
+	var rail := Color(0.55, 0.6, 0.65)
+	Geo.box(nav, Vector3((hx0 + hx1) * 0.5, 0.6, hz0 - 0.1), Vector3(run + 0.4, 1.2, 0.2), rail)
+	Geo.box(nav, Vector3((hx0 + hx1) * 0.5, 0.6, hz1 + 0.1), Vector3(run + 0.4, 1.2, 0.2), rail)
+	Geo.box(nav, Vector3(hx0 - 0.1, 0.6, hzc), Vector3(0.2, 1.2, hz1 - hz0), rail)
+
+	# Locked gate across the top of the ramp.
+	var gate = P.DoorScript.new()
+	gate.cost = 0
+	gate.opens_zone = "lower_level"
+	gate.title = "ESCALATOR DOWN"
+	gate.locked_text = "FLOODED — LOCKED"
+	gate.width = hz1 - hz0 + 0.4
+	gate.height = 2.6
+	gate.color = Color(0.25, 0.3, 0.35)
+	gate.transform = Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), Vector3(hx1 + 0.2, 0, hzc))
+	nav.add_child(gate)
+
+	# Walls, floor to the underside of the food court, with boarded windows.
+	var nw := LOWER_RECT.position
+	var ne := Vector2(LOWER_RECT.end.x, LOWER_RECT.position.y)
+	var se := LOWER_RECT.end
+	var sw := Vector2(LOWER_RECT.position.x, LOWER_RECT.end.y)
+	var inside := LOWER_RECT.get_center()
+	var zone_name := "lower_level"
+	_seg(ne, nw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 8.0, "kind": "window"}, {"d": 23.0, "kind": "window"}], y0)
+	_seg(se, sw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 9.0, "kind": "window"}, {"d": 22.0, "kind": "window"}], y0)
+	_seg(sw, nw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 13.0, "kind": "window", "label": "LOWER LEVEL"}], y0)
+	_seg(ne, se, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 18.0, "kind": "window"}], y0)
+
+	# Flood water: visual only, see-through; the slowdown is Game.water_speed().
+	var water := MeshInstance3D.new()
+	var wm := BoxMesh.new()
+	wm.size = Vector3(LOWER_RECT.size.x, WATER_DEPTH, LOWER_RECT.size.y)
+	water.mesh = wm
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.18, 0.42, 0.42, 0.6)
+	mat.roughness = 0.08
+	mat.metallic = 0.5
+	mat.emission_enabled = true
+	mat.emission = Color(0.05, 0.16, 0.16)
+	water.material_override = mat
+	water.position = Vector3(inside.x, y0 + WATER_DEPTH * 0.5, inside.y)
+	root.add_child(water)
+
+	# Dim, cold light; flooded and half the power out.
+	for x in [-80.0, -68.0, -58.0]:
+		for lz in [-8.0, 6.0]:
+			Geo.light(root, Vector3(x, LOWER_CEIL - 0.8, lz), Color(0.55, 0.8, 0.85), 0.7, 12.0)

@@ -1,0 +1,50 @@
+{
+	"sfx_pool_size": 8,
+	"death_voices": 6,
+	"spatial": {"unit_size": 6.0, "max_distance": 30.0, "pitch_variation": 0.1},
+	"groan": {
+		"sounds": ["zombie_groan_1", "zombie_groan_2", "zombie_groan_3"],
+		"interval_min": 0.6,
+		"interval_max": 1.6,
+		"max_voices": 3
+	},
+	"music": "music_loop",
+	"sounds": {
+		"gun_pistol": {"file": "gun_pistol.wav", "volume_db": -6.0},
+		"gun_rifle": {"file": "gun_rifle.wav", "volume_db": -6.0},
+		"gun_smg": {"file": "gun_smg.wav", "volume_db": -8.0},
+		"gun_shotgun": {"file": "gun_shotgun.wav", "volume_db": -4.0},
+		"gun_revolver": {"file": "gun_revolver.wav", "volume_db": -4.0},
+		"gun_mg": {"file": "gun_mg.wav", "volume_db": -7.0},
+		"gun_sniper": {"file": "gun_sniper.wav", "volume_db": -3.0},
+		"gun_plasma": {"file": "gun_plasma.wav", "volume_db": -8.0},
+		"reload_pistol": {"file": "reload_pistol.wav", "volume_db": -10.0},
+		"reload_rifle": {"file": "reload_rifle.wav", "volume_db": -10.0},
+		"reload_shotgun": {"file": "reload_shotgun.wav", "volume_db": -10.0},
+		"reload_mg": {"file": "reload_mg.wav", "volume_db": -10.0},
+		"reload_plasma": {"file": "reload_plasma.wav", "volume_db": -12.0},
+		"zombie_groan_1": {"file": "zombie_groan_1.wav", "volume_db": -6.0},
+		"zombie_groan_2": {"file": "zombie_groan_2.wav", "volume_db": -6.0},
+		"zombie_groan_3": {"file": "zombie_groan_3.wav", "volume_db": -6.0},
+		"zombie_death": {"file": "zombie_death.wav", "volume_db": -4.0},
+		"knife_swing": {"file": "knife_swing.wav", "volume_db": -8.0},
+		"purchase": {"file": "purchase.wav", "volume_db": -6.0},
+		"powerup_pickup": {"file": "powerup_pickup.wav", "volume_db": -6.0},
+		"round_start": {"file": "round_start.wav", "volume_db": -4.0},
+		"game_over": {"file": "game_over.wav", "volume_db": -4.0},
+		"music_loop": {"file": "music_loop.wav", "volume_db": -16.0}
+	},
+	"weapons": {
+		"m1911": {"fire": "gun_pistol", "reload": "reload_pistol"},
+		"m14": {"fire": "gun_rifle", "reload": "reload_rifle"},
+		"double_barrel": {"fire": "gun_shotgun", "reload": "reload_shotgun"},
+		"mp5": {"fire": "gun_smg", "reload": "reload_rifle"},
+		"remington": {"fire": "gun_shotgun", "reload": "reload_shotgun"},
+		"ak47": {"fire": "gun_rifle", "reload": "reload_rifle"},
+		"spas12": {"fire": "gun_shotgun", "reload": "reload_shotgun"},
+		"python": {"fire": "gun_revolver", "reload": "reload_pistol"},
+		"m60": {"fire": "gun_mg", "reload": "reload_mg"},
+		"barrett": {"fire": "gun_sniper", "reload": "reload_rifle"},
+		"plasma_popper": {"fire": "gun_plasma", "reload": "reload_plasma"}
+	}
+}

@@ -1,0 +1,86 @@
+extends SceneTree
+## TD-003: the later boss is bigger, seen through the real round flow (no hand-spawned bosses).
+## Rounds are skipped with Game._cheat_skip_to_boss (the F1 path); the game spawns each boss itself.
+const OUT := "res://production/qa/evidence/tech-debt-td-003/"
+var t := 0.0
+var t0 := 0.0
+var step := 0
+var game
+var p
+
+func _initialize() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+
+func _boss():
+	for z in root.get_tree().get_nodes_in_group("zombies"):
+		if "boss_name" in z:
+			return z
+	return null
+
+func _height(b) -> float:
+	var top := -INF
+	for c in b.get_children():
+		if c is MeshInstance3D:
+			top = maxf(top, (c as MeshInstance3D).get_aabb().end.y * c.scale.y + c.position.y)
+	return top
+
+func _frame(b, name: String) -> void:
+	# Same framing for both bosses: camera 9 m in front of the boss, aimed at its middle.
+	var fwd: Vector3 = -b.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
+	var cam_pos: Vector3 = b.global_position + fwd * 9.0 + Vector3(0, 1.62, 0)
+	var target: Vector3 = b.global_position + Vector3(0, 1.8, 0)
+	p.global_position = cam_pos - Vector3(0, 1.62, 0)
+	var d: Vector3 = target - cam_pos
+	p.rotation.y = atan2(-d.x, -d.z)
+	p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+	print("FRAME %s round=%d name=%s size=%.2f hp=%d/%d dmg=%d body_height=%.2f m state=%d" % [
+		name, game.current_round, b.boss_name, b.body_size, b.health, b.max_health, b.attack_damage, _height(b), b.state])
+
+func _process(delta: float) -> bool:
+	t += delta
+	game = root.get_node("/root/Game")
+	p = game.player
+	if p == null or (not game.running and step < 9):
+		return false
+	p.invulnerable = 1.0
+	var dt := t - t0
+	match step:
+		0:
+			if t < 3.0: return false
+			game._cheat_skip_to_boss()  # -> round 15
+			step = 1; t0 = t
+		1:
+			var b = _boss()
+			if b == null or b.state != 3:  # wait until it has climbed in and is chasing (State.CHASE)
+				if dt > 90.0: print("FAIL main boss never reached CHASE"); return true
+				return false
+			b.speed = 0.0
+			_frame(b, "main")
+			step = 2; t0 = t
+		2:
+			if dt < 0.4: return false
+			root.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + "01-round-15-main-boss.png"))
+			var b = _boss()
+			b.take_damage(float(b.health) + 1.0, false, false)  # real damage path: die -> on_boss_killed
+			print("MAIN_KILLED main_boss_dead=%s" % game.main_boss_dead)
+			step = 3; t0 = t
+		3:
+			if dt < 2.0: return false
+			game._cheat_skip_to_boss()  # -> round 30, first boss after the main boss
+			step = 4; t0 = t
+		4:
+			var b = _boss()
+			if b == null or b.state != 3:
+				if dt > 90.0: print("FAIL later boss never reached CHASE"); return true
+				return false
+			b.speed = 0.0
+			_frame(b, "later")
+			step = 5; t0 = t
+		5:
+			if dt < 0.4: return false
+			root.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + "02-round-30-later-boss.png"))
+			print("DONE later_bosses=%d" % game.later_bosses)
+			return true
+	return false

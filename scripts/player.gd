@@ -1,0 +1,513 @@
+extends CharacterBody3D
+## First-person player: movement, guns, melee, perks, health and getting downed.
+
+const W := preload("res://scripts/weapons.gd")
+
+const WALK_SPEED := 4.6
+const SPRINT_SPEED := 6.6
+const AIM_SPEED := 2.8
+const JUMP_VELOCITY := 4.5
+const ACCEL := 12.0
+const MOUSE_SENS := 0.0022
+const MELEE_DAMAGE := 150
+const MELEE_RANGE := 2.0
+const BASE_FOV := 75.0
+const AIM_FOV := 55.0
+
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var head: Node3D
+var camera: Camera3D
+var viewmodel: Node3D
+var gun_mesh: MeshInstance3D
+var gun_mat: StandardMaterial3D
+var muzzle_light: OmniLight3D
+
+var max_health := 100
+var health := 100.0
+var regen_delay := 0.0
+var invulnerable := 0.0
+var downed := false
+var self_revives := 3
+var perks := {}
+## Debug cheat (F3 in Game): take no damage.
+var god_mode := false
+
+## Each weapon: {"id": String, "mag": int, "reserve": int, "upgraded": bool}
+var weapons: Array = []
+var current := 0
+var fire_cooldown := 0.0
+var reloading := 0.0
+var melee_cooldown := 0.0
+var aiming := false
+var recoil := 0.0
+var muzzle_timer := 0.0
+var bob_time := 0.0
+
+var interactables: Array = []
+var focused: Node = null
+
+
+func _ready() -> void:
+	Game.player = self
+	collision_layer = 16
+	collision_mask = 1 | 2 | 4 | 64
+
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.35
+	shape.height = 1.8
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position.y = 0.9
+	add_child(col)
+
+	head = Node3D.new()
+	head.position.y = 1.62
+	add_child(head)
+	camera = Camera3D.new()
+	camera.fov = BASE_FOV
+	camera.near = 0.05
+	camera.current = true
+	head.add_child(camera)
+
+	viewmodel = Node3D.new()
+	camera.add_child(viewmodel)
+	gun_mesh = MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(0.08, 0.12, 0.5)
+	gun_mesh.mesh = gm
+	gun_mat = StandardMaterial3D.new()
+	gun_mesh.material_override = gun_mat
+	gun_mesh.position = Vector3(0.22, -0.2, -0.45)
+	viewmodel.add_child(gun_mesh)
+	var grip := MeshInstance3D.new()
+	var grm := BoxMesh.new()
+	grm.size = Vector3(0.06, 0.16, 0.08)
+	grip.mesh = grm
+	grip.material_override = gun_mat
+	grip.position = Vector3(0, -0.11, 0.12)
+	gun_mesh.add_child(grip)
+	muzzle_light = OmniLight3D.new()
+	muzzle_light.light_color = Color(1, 0.75, 0.3)
+	muzzle_light.light_energy = 3.0
+	muzzle_light.omni_range = 6.0
+	muzzle_light.position = Vector3(0.22, -0.15, -0.8)
+	muzzle_light.visible = false
+	viewmodel.add_child(muzzle_light)
+
+	give_weapon("m1911")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# ---------------------------------------------------------------- input
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sens := MOUSE_SENS * (0.6 if aiming else 1.0)
+		rotate_y(-event.relative.x * sens)
+		head.rotate_x(-event.relative.y * sens)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88), deg_to_rad(88))
+	elif event is InputEventMouseButton and event.pressed:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			switch_weapon()
+	elif event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("switch_weapon"):
+		switch_weapon()
+	elif event.is_action_pressed("weapon_1"):
+		_select(0)
+	elif event.is_action_pressed("weapon_2"):
+		_select(1)
+
+
+# ---------------------------------------------------------------- movement
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+
+	var input := Vector2.ZERO
+	if not downed:
+		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if Input.is_action_just_pressed("jump") and is_on_floor():
+			velocity.y = JUMP_VELOCITY
+
+	aiming = Input.is_action_pressed("aim") and not downed and reloading <= 0.0
+	# Flood water (lower level): slower, and no sprinting.
+	var water := Game.water_speed(global_position)
+	var sprinting := Input.is_action_pressed("sprint") and input.y < 0.0 and not aiming and water >= 1.0
+	var speed := (AIM_SPEED if aiming else (SPRINT_SPEED if sprinting else WALK_SPEED)) * water
+	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
+	velocity.x = lerpf(velocity.x, dir.x * speed, clampf(ACCEL * delta, 0, 1))
+	velocity.z = lerpf(velocity.z, dir.z * speed, clampf(ACCEL * delta, 0, 1))
+	move_and_slide()
+
+	_update_weapons(delta, sprinting)
+	_update_view(delta, input.length() > 0.1 and is_on_floor(), sprinting)
+	_update_health(delta)
+	_update_interaction(delta)
+
+
+# ---------------------------------------------------------------- weapons
+func _w() -> Dictionary:
+	return weapons[current] if current < weapons.size() else {}
+
+
+func _update_weapons(delta: float, sprinting: bool) -> void:
+	fire_cooldown -= delta
+	melee_cooldown -= delta
+	muzzle_timer -= delta
+	if muzzle_light.visible and muzzle_timer <= 0.0:
+		muzzle_light.visible = false
+	if downed or weapons.is_empty():
+		return
+
+	var w := _w()
+	var d: Dictionary = W.DATA[w["id"]]
+	if reloading > 0.0:
+		reloading -= delta
+		if reloading <= 0.0:
+			var need: int = W.max_mag(w["id"], w["upgraded"]) - int(w["mag"])
+			var take := mini(need, int(w["reserve"]))
+			w["mag"] += take
+			w["reserve"] -= take
+			_refresh_hud()
+
+	if Input.is_action_just_pressed("melee") and melee_cooldown <= 0.0:
+		_melee()
+		return
+	if Input.is_action_just_pressed("reload"):
+		start_reload()
+
+	var wants_fire := Input.is_action_pressed("fire") if d["auto"] else Input.is_action_just_pressed("fire")
+	if wants_fire and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sprinting:
+		_try_fire(w, d)
+
+
+func _try_fire(w: Dictionary, d: Dictionary) -> void:
+	if reloading > 0.0 or fire_cooldown > 0.0:
+		return
+	if int(w["mag"]) <= 0:
+		start_reload()
+		return
+	w["mag"] -= 1
+	Game.audio.play_weapon(w["id"], "fire")
+	var rate := 1.33 if perks.has("rapid_fire") else 1.0
+	fire_cooldown = 60.0 / (float(d["rpm"]) * rate)
+	var spread: float = d["spread"]
+	if aiming and int(d["pellets"]) == 1:
+		spread *= 0.25
+	for i in int(d["pellets"]):
+		_shoot_ray(d, w["upgraded"], spread)
+	muzzle_light.visible = true
+	muzzle_timer = 0.05
+	recoil = minf(recoil + 0.04, 0.12)
+	head.rotation.x += deg_to_rad(0.35 if int(d["pellets"]) == 1 else 1.2)
+	_refresh_hud()
+	if int(w["mag"]) <= 0:
+		start_reload()
+
+
+func _shoot_ray(d: Dictionary, upgraded: bool, spread_deg: float) -> void:
+	var t := camera.global_transform
+	var s := deg_to_rad(spread_deg)
+	var dir := -t.basis.z
+	dir = dir.rotated(t.basis.x, randf_range(-s, s)).rotated(t.basis.y, randf_range(-s, s))
+	var q := PhysicsRayQueryParameters3D.create(t.origin, t.origin + dir * 150.0, 1 | 2)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var mult := 2.0 if upgraded else 1.0
+	if d.has("splash"):
+		Game.explode(hit["position"], d["splash"], float(d["splash_damage"]) * mult)
+		_spawn_impact(hit["position"], Color(0.3, 1.0, 0.5), 0.5)
+	var col: Object = hit["collider"]
+	if col and col.has_method("take_damage"):
+		var head_y: float = col.head_height if "head_height" in col else 1.42
+		var headshot: bool = hit["position"].y > col.global_position.y + head_y
+		var dmg := float(d["damage"]) * mult * (float(d["head"]) if headshot else 1.0)
+		col.take_damage(dmg, headshot, false)
+		if Game.hud:
+			Game.hud.hitmarker(headshot)
+	else:
+		_spawn_impact(hit["position"], Color(1, 0.85, 0.5), 0.06)
+
+
+func _spawn_impact(pos: Vector3, color: Color, size: float) -> void:
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = size
+	sm.height = size * 2.0
+	m.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 3.0
+	m.material_override = mat
+	get_tree().current_scene.add_child(m)
+	m.global_position = pos
+	var tw := m.create_tween()
+	tw.tween_property(m, "scale", Vector3.ONE * 0.1, 0.25)
+	tw.tween_callback(m.queue_free)
+
+
+func _melee() -> void:
+	melee_cooldown = 0.6
+	Game.audio.play("knife_swing")
+	var fwd := -global_transform.basis.z
+	var best: Node3D = null
+	var best_d := MELEE_RANGE
+	for z in get_tree().get_nodes_in_group("zombies"):
+		var to: Vector3 = z.global_position - global_position
+		to.y = 0.0
+		var dist := to.length()
+		if dist < best_d and fwd.dot(to.normalized()) > 0.4:
+			best = z
+			best_d = dist
+	var t := create_tween()
+	t.tween_property(gun_mesh, "position:x", -0.05, 0.08)
+	t.tween_property(gun_mesh, "position:x", 0.22, 0.15)
+	if best:
+		best.take_damage(MELEE_DAMAGE, false, true)
+		if Game.hud:
+			Game.hud.hitmarker(false)
+
+
+func start_reload() -> void:
+	if weapons.is_empty() or reloading > 0.0:
+		return
+	var w := _w()
+	if int(w["mag"]) >= W.max_mag(w["id"], w["upgraded"]) or int(w["reserve"]) <= 0:
+		return
+	var time: float = W.DATA[w["id"]]["reload"]
+	if perks.has("fast_hands"):
+		time *= 0.5
+	reloading = time
+	Game.audio.play_weapon(w["id"], "reload")
+
+
+func switch_weapon() -> void:
+	if weapons.size() > 1:
+		_select((current + 1) % weapons.size())
+
+
+func _select(i: int) -> void:
+	if i < weapons.size() and i != current:
+		current = i
+		reloading = 0.0
+		fire_cooldown = 0.35
+		_refresh_gun()
+
+
+func give_weapon(id: String) -> void:
+	for i in weapons.size():
+		if weapons[i]["id"] == id:
+			refill_ammo(id)
+			_select(i)
+			return
+	var entry := {"id": id, "mag": W.max_mag(id, false), "reserve": W.max_reserve(id, false), "upgraded": false}
+	if weapons.size() < 2:
+		weapons.append(entry)
+		current = weapons.size() - 1
+	else:
+		weapons[current] = entry
+	reloading = 0.0
+	fire_cooldown = 0.35
+	_refresh_gun()
+
+
+func has_weapon(id: String) -> bool:
+	for w in weapons:
+		if w["id"] == id:
+			return true
+	return false
+
+
+func is_upgraded(id: String) -> bool:
+	for w in weapons:
+		if w["id"] == id:
+			return w["upgraded"]
+	return false
+
+
+func current_weapon_id() -> String:
+	return "" if weapons.is_empty() else String(_w()["id"])
+
+
+func ammo_full(id: String) -> bool:
+	for w in weapons:
+		if w["id"] == id:
+			return int(w["reserve"]) >= W.max_reserve(id, w["upgraded"]) and int(w["mag"]) >= W.max_mag(id, w["upgraded"])
+	return false
+
+
+func refill_ammo(id: String) -> void:
+	for w in weapons:
+		if w["id"] == id:
+			w["mag"] = W.max_mag(id, w["upgraded"])
+			w["reserve"] = W.max_reserve(id, w["upgraded"])
+	_refresh_hud()
+
+
+func refill_all_ammo() -> void:
+	for w in weapons:
+		w["reserve"] = W.max_reserve(w["id"], w["upgraded"])
+	_refresh_hud()
+
+
+func upgrade_current() -> void:
+	if weapons.is_empty():
+		return
+	var w := _w()
+	w["upgraded"] = true
+	w["mag"] = W.max_mag(w["id"], true)
+	w["reserve"] = W.max_reserve(w["id"], true)
+	reloading = 0.0
+	_refresh_gun()
+
+
+func _refresh_gun() -> void:
+	if weapons.is_empty():
+		return
+	var w := _w()
+	var c: Color = W.DATA[w["id"]]["color"]
+	gun_mat.albedo_color = c
+	gun_mat.emission_enabled = w["upgraded"]
+	gun_mat.emission = Color(0.6, 0.2, 1.0)
+	gun_mat.emission_energy_multiplier = 1.2
+	var long := 0.5
+	match w["id"]:
+		"m1911", "python":
+			long = 0.28
+		"barrett", "m60", "m14":
+			long = 0.8
+		"double_barrel", "remington", "spas12", "ak47":
+			long = 0.65
+	(gun_mesh.mesh as BoxMesh).size = Vector3(0.08, 0.12, long)
+	_refresh_hud()
+
+
+func _refresh_hud() -> void:
+	if Game.hud == null or weapons.is_empty():
+		return
+	var w := _w()
+	Game.hud.set_weapon(W.display_name(w["id"], w["upgraded"]), int(w["mag"]), int(w["reserve"]), w["upgraded"])
+
+
+# ---------------------------------------------------------------- view
+func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
+	camera.fov = lerpf(camera.fov, AIM_FOV if aiming else BASE_FOV, clampf(12.0 * delta, 0, 1))
+	recoil = maxf(recoil - delta * 0.6, 0.0)
+	if moving:
+		bob_time += delta * (11.0 if sprinting else 7.5)
+	var bob := Vector3(sin(bob_time) * 0.012, abs(cos(bob_time)) * 0.012, 0) if moving else Vector3.ZERO
+	var target := Vector3(-0.22, 0.08, 0.12) if aiming else Vector3.ZERO
+	target += bob + Vector3(0, 0, recoil)
+	if reloading > 0.0:
+		target += Vector3(0, -0.12, 0)
+	if sprinting:
+		target += Vector3(-0.05, -0.05, 0)
+	viewmodel.position = viewmodel.position.lerp(target, clampf(16.0 * delta, 0, 1))
+	viewmodel.rotation.x = lerpf(viewmodel.rotation.x, -0.6 if reloading > 0.0 else 0.0, clampf(10.0 * delta, 0, 1))
+	var target_h := 0.45 if downed else 1.62
+	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
+
+
+# ---------------------------------------------------------------- health
+func _update_health(delta: float) -> void:
+	invulnerable -= delta
+	if downed:
+		return
+	regen_delay -= delta
+	if regen_delay <= 0.0 and health < max_health:
+		health = minf(health + 80.0 * delta, max_health)
+	if Game.hud:
+		Game.hud.set_damage(1.0 - health / float(max_health))
+
+
+func take_hit(damage: int) -> void:
+	if downed or invulnerable > 0.0 or Game.is_game_over or god_mode:
+		return
+	health -= damage
+	regen_delay = 3.0
+	if health <= 0.0:
+		_go_down()
+
+
+func _go_down() -> void:
+	if perks.has("second_chance") and self_revives > 0:
+		self_revives -= 1
+		downed = true
+		health = 0.0
+		perks.clear()
+		max_health = 100
+		_refresh_perks()
+		Game.message.emit("DOWN! Reviving...")
+		await get_tree().create_timer(6.0).timeout
+		downed = false
+		health = max_health
+		invulnerable = 3.0
+		# Push nearby zombies back a little so you get a breather.
+		for z in get_tree().get_nodes_in_group("zombies"):
+			var away: Vector3 = z.global_position - global_position
+			away.y = 0.0
+			if away.length() < 4.0:
+				z.global_position += away.normalized() * (4.0 - away.length())
+	else:
+		downed = true
+		Game.trigger_game_over()
+
+
+func has_perk(id: String) -> bool:
+	return perks.has(id)
+
+
+func add_perk(id: String) -> void:
+	perks[id] = true
+	if id == "tough_nut":
+		max_health = 250
+		health = 250
+	_refresh_perks()
+
+
+func _refresh_perks() -> void:
+	if Game.hud:
+		Game.hud.set_perks(perks.keys())
+
+
+# ---------------------------------------------------------------- interaction
+func add_interactable(n: Node) -> void:
+	if not interactables.has(n):
+		interactables.append(n)
+
+
+func remove_interactable(n: Node) -> void:
+	interactables.erase(n)
+
+
+func _update_interaction(delta: float) -> void:
+	focused = null
+	var prompt := ""
+	var best_d := INF
+	for n in interactables.duplicate():
+		if not is_instance_valid(n):
+			interactables.erase(n)
+			continue
+		var p: String = n.get_prompt(self)
+		if p == "":
+			continue
+		var d := global_position.distance_to(n.global_position)
+		if d < best_d:
+			best_d = d
+			focused = n
+			prompt = p
+	if Game.hud:
+		Game.hud.set_prompt(prompt)
+	if focused == null or downed:
+		return
+	if Input.is_action_just_pressed("interact") and focused.has_method("interact"):
+		focused.interact(self)
+	elif Input.is_action_pressed("interact") and focused.has_method("hold_interact"):
+		focused.hold_interact(self, delta)

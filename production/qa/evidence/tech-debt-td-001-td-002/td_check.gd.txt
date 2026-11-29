@@ -1,0 +1,80 @@
+extends SceneTree
+## TD-001 / TD-002 checks.
+var t := 0.0
+var step := 0
+var boss
+var zomb
+
+func _initialize() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+
+func _fire(p, target: Vector3, body) -> String:
+	# Aim the camera straight at target and fire one ray with no spread.
+	var from: Vector3 = target + Vector3(0, 0, 6)
+	p.global_position = from - Vector3(0, 1.62, 0)
+	p.rotation = Vector3.ZERO
+	p.head.rotation = Vector3.ZERO
+	p.camera.global_transform = Transform3D(Basis.looking_at(target - from), from)
+	var q := PhysicsRayQueryParameters3D.create(from, from + (target - from).normalized() * 150.0, 1 | 2)
+	q.exclude = [p.get_rid()]
+	var hit: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(q)
+	print("  ray from %s hits %s at %s (body at %s) cam=%s" % [from, hit.get("collider"), hit.get("position"), body.global_position, p.camera.global_position])
+	var before: int = body.health
+	p._shoot_ray({"damage": 100, "head": 3.0}, false, 0.0)
+	var dealt: int = before - body.health
+	return "%d (%s)" % [dealt, "HEADSHOT" if dealt == 300 else ("body" if dealt == 100 else "miss/other")]
+
+func _process(_d: float) -> bool:
+	t += _d
+	var game = root.get_node("/root/Game")
+	var p = game.player
+	if p == null or not game.running:
+		return false
+	p.invulnerable = 1.0
+	if step == 0 and t > 3.0:
+		game.intermission = 9999.0
+		var BossScript = load("res://scripts/boss.gd")
+		var ZombieScript = load("res://scripts/zombie.gd")
+		boss = BossScript.new()
+		var st: Dictionary = BossScript.stats_for(game.boss_config, 0)
+		boss.configure(st, "MAIN BOSS", false)
+		boss.setup(game.barriers[0], 30000, "walk")
+		game.world.add_child(boss)
+		zomb = ZombieScript.new()
+		zomb.setup(game.barriers[0], 30000, "walk")
+		game.world.add_child(zomb)
+		step = 1
+		return false
+	if step == 1 and t > 3.5:
+		for z in [boss, zomb]:
+			z.speed = 0.0  # stand still (disabling the node would remove its collision)
+		boss.global_position = Vector3(-70, 0, -10)
+		zomb.global_position = Vector3(-58, 0, -10)
+		step = 2
+		return false
+	if step == 2 and t > 4.5:
+		print("TD-001 boss size=%.2f head_height=%.2f head_mesh_y=%.2f | zombie head_height=%.2f head_mesh_y=%.2f" % [
+			boss.body_size, boss.head_height, boss.head_mesh.global_position.y - boss.global_position.y,
+			zomb.head_height, zomb.head_mesh.global_position.y - zomb.global_position.y])
+		print("TD-001 boss head (y+3.24): ", _fire(p, boss.global_position + Vector3(0, 3.24, 0), boss))
+		print("TD-001 boss chest (y+2.0): ", _fire(p, boss.global_position + Vector3(0, 2.0, 0), boss))
+		print("TD-001 zombie head (y+1.62): ", _fire(p, zomb.global_position + Vector3(0, 1.62, 0), zomb))
+		print("TD-001 zombie chest (y+1.0): ", _fire(p, zomb.global_position + Vector3(0, 1.0, 0), zomb))
+		var B = load("res://scripts/boss.gd")
+		var good: Dictionary = game.boss_config.duplicate(true)
+		print("TD-002 real file loads: interval=%s problem='%s'" % [good.get("interval"), B._config_problem(good)])
+		for case in [["interval 0", "interval", 0], ["interval -3", "interval", -3], ["interval text", "interval", "15"], ["interval missing", "interval", null]]:
+			var c: Dictionary = good.duplicate(true)
+			if case[2] == null:
+				c.erase("interval")
+			else:
+				c[case[1]] = case[2]
+			print("TD-002 %s -> '%s'" % [case[0], B._config_problem(c)])
+		var c2: Dictionary = good.duplicate(true)
+		c2["main_boss"]["size"] = 0
+		print("TD-002 main_boss.size 0 -> '%s'" % B._config_problem(c2))
+		var c3: Dictionary = good.duplicate(true)
+		c3.erase("later_boss_growth")
+		print("TD-002 no later_boss_growth -> '%s'" % B._config_problem(c3))
+		return true
+	return false

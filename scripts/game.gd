@@ -1,0 +1,552 @@
+extends Node
+## Global game state (autoload "Game"): points, rounds, spawning, power-ups, zones.
+
+signal points_changed(points: int, delta: int)
+signal round_changed(round_number: int)
+signal round_ended(round_number: int)
+signal message(text: String)
+signal power_turned_on
+signal game_over(round_number: int)
+## A boss spawned or was hurt. The HUD shows its health bar.
+signal boss_health_changed(boss_name: String, health: int, max_health: int)
+## The boss left the fight (killed or retreated); hide its health bar.
+signal boss_left
+## The main boss was killed for good: the main-quest end. The run continues.
+signal main_quest_won
+
+const ZombieScript := preload("res://scripts/zombie.gd")
+const PowerupScript := preload("res://scripts/powerup.gd")
+const AudioScript := preload("res://scripts/audio.gd")
+const BossScript := preload("res://scripts/boss.gd")
+const LevelBuilder := preload("res://scripts/level_builder.gd")
+const KillCounterScript := preload("res://scripts/kill_counter.gd")
+## Flooded lower level tuning (story 003). Keys:
+##   water_speed                 move-speed multiplier for anyone standing in the flood water
+##   horde_every                 a round n (n % horde_every == 0) that starts with the player in the
+##                               lower level is a horde round (boss rounds stay boss rounds)
+##   horde_size_mult             a horde round adds round_count * this many extra zombies
+##   horde_spawn_interval_mult   spawn interval multiplier during a horde round (0.5 = twice as fast)
+##   horde_max_alive             cap on zombies alive at once during a horde round (normally MAX_ALIVE)
+const LOWER_LEVEL_CONFIG := "res://data/lower_level.json"
+const LOWER_LEVEL_DEFAULTS := {"water_speed": 1.0, "horde_every": 0, "horde_size_mult": 0.0,
+	"horde_spawn_interval_mult": 1.0, "horde_max_alive": 24}
+
+const MAX_ALIVE := 24
+const INTERMISSION := 10.0
+const POWERUP_KINDS := ["max_ammo", "insta_kill", "double_points", "nuke", "carpenter"]
+
+var points := 500
+var current_round := 0
+var player: Node3D = null
+var hud: Node = null
+var world: Node3D = null
+## Sound and music player, created in _ready.
+var audio: AudioScript = null
+var nav_region: NavigationRegion3D = null
+var barriers: Array = []
+var open_zones := {}
+var power_on := false
+var zombies_alive := 0
+var to_spawn := 0
+var spawn_timer := 0.0
+var intermission := 0.0
+var running := false
+var is_game_over := false
+var instakill_time := 0.0
+var double_points_time := 0.0
+var drops_this_round := 0
+var kills := 0
+var headshots := 0
+## data/boss_rounds.json (empty if it failed to load: then there are no boss rounds).
+var boss_config: Dictionary = {}
+## Health the main boss has left; -1 until it has been fought. Lasts for this run only.
+var main_boss_health := -1
+var main_boss_dead := false
+## Bosses fought after the main boss died (this run).
+var later_bosses := 0
+var boss_stats: Dictionary = {}
+## data/lower_level.json merged over LOWER_LEVEL_DEFAULTS (defaults mean: no slowdown, no hordes).
+var lower_config: Dictionary = {}
+## True while the current round is a lower-level horde round.
+var horde_active := false
+## Community kill counter (story 004); a child of this autoload, so it survives restarts.
+var kill_counter: KillCounterScript = null
+## A debug cheat was used this run: the run's kills are not reported to the community counter.
+var cheats_used := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_input()
+	boss_config = BossScript.load_config()
+	lower_config = _load_lower_config()
+	audio = AudioScript.new()
+	add_child(audio)
+	kill_counter = KillCounterScript.new()
+	add_child(kill_counter)
+	kill_counter.unlock_reached.connect(func():
+		if running:
+			unlock_lower_level()
+			message.emit("THE COMMUNITY HIT %d KILLS — THE LOWER LEVEL IS OPEN" % kill_counter.unlock_total()))
+	round_changed.connect(func(_r: int): audio.play("round_start"))
+	game_over.connect(func(_r: int):
+		audio.stop_music()
+		audio.play("game_over"))
+
+
+func reset() -> void:
+	points = 500
+	current_round = 0
+	player = null
+	hud = null
+	world = null
+	nav_region = null
+	barriers.clear()
+	open_zones = {"theatre": true}
+	power_on = false
+	zombies_alive = 0
+	to_spawn = 0
+	spawn_timer = 0.0
+	intermission = 0.0
+	running = false
+	is_game_over = false
+	instakill_time = 0.0
+	double_points_time = 0.0
+	drops_this_round = 0
+	kills = 0
+	headshots = 0
+	main_boss_health = -1
+	main_boss_dead = false
+	later_bosses = 0
+	boss_stats = {}
+	horde_active = false
+	cheats_used = false
+
+
+func start_game() -> void:
+	running = true
+	intermission = 3.0
+	message.emit("Scarborough Town Centre")
+	audio.start_music()
+	if kill_counter.unlocked:
+		unlock_lower_level()  # the community already unlocked it in an earlier run
+
+
+# ---------------------------------------------------------------- input
+func _setup_input() -> void:
+	_key("move_forward", KEY_W)
+	_key("move_back", KEY_S)
+	_key("move_left", KEY_A)
+	_key("move_right", KEY_D)
+	_key("jump", KEY_SPACE)
+	_key("sprint", KEY_SHIFT)
+	_key("reload", KEY_R)
+	_key("interact", KEY_E)
+	_key("melee", KEY_V)
+	_key("switch_weapon", KEY_Q)
+	_key("weapon_1", KEY_1)
+	_key("weapon_2", KEY_2)
+	_key("restart", KEY_ENTER)
+	_mouse("fire", MOUSE_BUTTON_LEFT)
+	_mouse("aim", MOUSE_BUTTON_RIGHT)
+
+
+func _key(action: String, keycode: Key) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = keycode
+	InputMap.action_add_event(action, ev)
+
+
+func _mouse(action: String, button: MouseButton) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+
+# ---------------------------------------------------------------- debug cheats
+## Debug builds only (running from the Godot editor); exported release builds ignore these keys.
+## F1 skip to the next boss round · F2 +10,000 points · F3 god mode · F4 kill all normal zombies
+## F5 unlock the flooded lower level
+const CHEAT_POINTS := 10000
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not OS.is_debug_build() or not running or is_game_over:
+		return
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var key := (event as InputEventKey).physical_keycode
+	if key in [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5]:
+		cheats_used = true
+	match key:
+		KEY_F1:
+			_cheat_skip_to_boss()
+		KEY_F2:
+			points += CHEAT_POINTS
+			points_changed.emit(points, CHEAT_POINTS)
+			message.emit("CHEAT: +%d POINTS" % CHEAT_POINTS)
+		KEY_F3:
+			if player:
+				player.god_mode = not player.god_mode
+				message.emit("CHEAT: GOD MODE %s" % ("ON" if player.god_mode else "OFF"))
+		KEY_F4:
+			for z in get_tree().get_nodes_in_group("zombies"):
+				if not z is BossScript:
+					z.take_damage(999999.0, false, false)
+			message.emit("CHEAT: ZOMBIES KILLED")
+		KEY_F5:
+			unlock_lower_level()
+			message.emit("CHEAT: LOWER LEVEL UNLOCKED")
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+## Clears the map (no points) and starts the next boss round after a short pause.
+func _cheat_skip_to_boss() -> void:
+	if boss_config.is_empty():
+		message.emit("CHEAT: no boss rounds (data/boss_rounds.json missing)")
+		return
+	for z in get_tree().get_nodes_in_group("zombies"):
+		z.remove_from_group("zombies")
+		z.queue_free()
+	boss_left.emit()
+	zombies_alive = 0
+	to_spawn = 0
+	var interval := int(boss_config["interval"])
+	current_round = (current_round / interval + 1) * interval - 1
+	intermission = 1.0
+	message.emit("CHEAT: SKIPPING TO ROUND %d" % (current_round + 1))
+
+
+# ---------------------------------------------------------------- loop
+func _process(delta: float) -> void:
+	if is_game_over:
+		if Input.is_action_just_pressed("restart"):
+			restart()
+		return
+	if not running or get_tree().paused:
+		return
+
+	if instakill_time > 0.0:
+		instakill_time -= delta
+	if double_points_time > 0.0:
+		double_points_time -= delta
+
+	if intermission > 0.0:
+		intermission -= delta
+		if intermission <= 0.0:
+			_begin_round(current_round + 1)
+		return
+
+	if to_spawn > 0:
+		spawn_timer -= delta
+		var max_alive: int = int(lower_config["horde_max_alive"]) if horde_active else MAX_ALIVE
+		if spawn_timer <= 0.0 and zombies_alive < max_alive:
+			if _spawn_zombie():
+				to_spawn -= 1
+			spawn_timer = spawn_interval()
+	elif zombies_alive <= 0:
+		round_ended.emit(current_round)
+		intermission = INTERMISSION
+
+
+func _begin_round(r: int) -> void:
+	current_round = r
+	if is_boss_round(r):
+		to_spawn = 1
+		boss_stats = BossScript.stats_for(boss_config, later_bosses + 1 if main_boss_dead else 0)
+		if main_boss_dead:
+			later_bosses += 1
+	else:
+		to_spawn = zombie_count_for(r)
+	horde_active = is_horde_round(r)
+	if horde_active:
+		to_spawn += int(zombie_count_for(r) * float(lower_config["horde_size_mult"]))
+	drops_this_round = 0
+	spawn_timer = 1.0
+	round_changed.emit(r)
+	if horde_active:
+		message.emit("HORDE INCOMING!")
+
+
+## True if round r, starting now, is a lower-level horde round: every horde_every-th round that
+## starts with the player in the lower level, unless it is a boss round.
+func is_horde_round(r: int) -> bool:
+	var every := int(lower_config["horde_every"])
+	return every > 0 and r % every == 0 and not is_boss_round(r) 		and player != null and LevelBuilder.in_lower_level(player.global_position)
+
+
+## True if round r is a boss round (every boss_rounds.json "interval"-th round).
+func is_boss_round(r: int) -> bool:
+	return not boss_config.is_empty() and r % int(boss_config["interval"]) == 0
+
+
+func zombie_count_for(r: int) -> int:
+	match r:
+		1: return 6
+		2: return 8
+		3: return 13
+		4: return 18
+	return mini(24 + (r - 5) * 4, 150)
+
+
+func zombie_health_for(r: int) -> int:
+	if r < 10:
+		return 150 + 100 * (r - 1)
+	var h := 950.0
+	for i in range(r - 9):
+		h *= 1.1
+	return int(h)
+
+
+func spawn_interval() -> float:
+	var t := maxf(0.4, 2.0 * pow(0.95, current_round - 1))
+	if horde_active:
+		t *= float(lower_config["horde_spawn_interval_mult"])
+	return t
+
+
+func pick_speed_type() -> String:
+	var r := current_round
+	var roll := randf()
+	if r <= 2:
+		return "walk"
+	if r == 3:
+		return "run" if roll < 0.2 else "walk"
+	if r <= 6:
+		return "run" if roll < 0.55 else "walk"
+	if r <= 9:
+		return "run" if roll < 0.85 else "walk"
+	return "sprint" if roll < 0.35 else "run"
+
+
+func _spawn_zombie() -> bool:
+	if world == null or player == null:
+		return false
+	var candidates: Array = []
+	for b in barriers:
+		if open_zones.has(b.zone) and (not horde_active or b.zone == "lower_level"):
+			candidates.append(b)
+	if candidates.is_empty():
+		return false
+	var ppos := player.global_position
+	candidates.sort_custom(func(a, b): return a.global_position.distance_to(ppos) < b.global_position.distance_to(ppos))
+	var pick = candidates[randi() % mini(4, candidates.size())]
+	var z
+	if is_boss_round(current_round):
+		z = BossScript.new()
+		var health: int = boss_stats["health"]
+		if not main_boss_dead and main_boss_health >= 0:
+			health = main_boss_health  # damage dealt in earlier fights carries over
+		z.configure(boss_stats, "BOSS" if main_boss_dead else "MAIN BOSS", not main_boss_dead)
+		z.setup(pick, health, boss_stats["speed_type"])
+	else:
+		z = ZombieScript.new()
+		z.setup(pick, zombie_health_for(current_round), pick_speed_type())
+	world.add_child(z)
+	zombies_alive += 1
+	return true
+
+
+# ---------------------------------------------------------------- economy
+func add_points(amount: int) -> void:
+	if double_points_time > 0.0:
+		amount *= 2
+	points += amount
+	points_changed.emit(points, amount)
+
+
+func spend(cost: int) -> bool:
+	if points < cost:
+		message.emit("Not enough points")
+		return false
+	points -= cost
+	points_changed.emit(points, -cost)
+	audio.play("purchase")  # every wall buy, perk, box, Pack-a-Punch and door goes through here
+	return true
+
+
+func refund(amount: int) -> void:
+	points += amount
+	points_changed.emit(points, amount)
+
+
+func is_instakill() -> bool:
+	return instakill_time > 0.0
+
+
+# ---------------------------------------------------------------- zombies
+func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool) -> void:
+	zombies_alive = maxi(zombies_alive - 1, 0)
+	kills += 1
+	if headshot:
+		headshots += 1
+	if award:
+		if melee:
+			add_points(130)
+		elif headshot:
+			add_points(100)
+		else:
+			add_points(60)
+		_try_drop(z.global_position)
+
+
+## Called by a boss when it spawns and each time it is hurt.
+func on_boss_hurt(boss: Node3D) -> void:
+	if not main_boss_dead:
+		main_boss_health = boss.health
+	boss_health_changed.emit(boss.boss_name, boss.health, boss.max_health)
+
+
+## Called when the main boss runs out of time and leaves with its remaining health.
+func on_boss_retreated(boss: Node3D) -> void:
+	zombies_alive = maxi(zombies_alive - 1, 0)
+	main_boss_health = boss.health
+	boss_left.emit()
+	message.emit("THE BOSS RETREATS... IT WILL BE BACK")
+
+
+## Called when a boss is killed. Killing the main boss is the main-quest end.
+func on_boss_killed(_boss: Node3D) -> void:
+	boss_left.emit()
+	if not main_boss_dead:
+		main_boss_dead = true
+		main_quest_won.emit()
+
+
+func on_zombie_lost(_z: Node3D) -> void:
+	# Zombie fell out of the map: put it back in the queue.
+	zombies_alive = maxi(zombies_alive - 1, 0)
+	to_spawn += 1
+
+
+func explode(pos: Vector3, radius: float, damage: float) -> void:
+	for z in get_tree().get_nodes_in_group("zombies"):
+		var d: float = z.global_position.distance_to(pos)
+		if d <= radius:
+			z.take_damage(damage * (1.0 - 0.5 * d / radius), false, false)
+
+
+# ---------------------------------------------------------------- power-ups
+func _try_drop(pos: Vector3) -> void:
+	if drops_this_round >= 4:
+		return
+	if randf() < 0.03:
+		drops_this_round += 1
+		spawn_powerup(POWERUP_KINDS[randi() % POWERUP_KINDS.size()], pos)
+
+
+func spawn_powerup(kind: String, pos: Vector3) -> void:
+	var p = PowerupScript.new()
+	p.kind = kind
+	world.add_child(p)
+	p.global_position = Vector3(pos.x, 0.9, pos.z)
+
+
+func apply_powerup(kind: String) -> void:
+	audio.play("powerup_pickup")
+	match kind:
+		"max_ammo":
+			player.refill_all_ammo()
+			message.emit("MAX AMMO!")
+		"insta_kill":
+			instakill_time = 30.0
+			message.emit("INSTA-KILL!")
+		"double_points":
+			double_points_time = 30.0
+			message.emit("DOUBLE POINTS!")
+		"nuke":
+			for z in get_tree().get_nodes_in_group("zombies"):
+				z.die(false, false, false)
+			add_points(400)
+			message.emit("KABOOM!")
+		"carpenter":
+			for b in barriers:
+				b.repair_all()
+			add_points(200)
+			message.emit("CARPENTER!")
+
+
+# ---------------------------------------------------------------- map
+func open_zone(zone_name: String) -> void:
+	if zone_name == "" or open_zones.has(zone_name):
+		return
+	open_zones[zone_name] = true
+	rebake_navigation()
+
+
+var _rebake_pending := false
+
+func rebake_navigation() -> void:
+	if nav_region == null:
+		return
+	if nav_region.is_baking():
+		_rebake_pending = true
+	else:
+		nav_region.bake_navigation_mesh(true)
+
+
+func on_bake_finished() -> void:
+	if _rebake_pending:
+		_rebake_pending = false
+		rebake_navigation()
+
+
+## Opens the flooded lower level: the locked gate at the top of the food court ramp opens and
+## its zone's windows start spawning. Story 004's community kill counter calls this.
+func unlock_lower_level() -> void:
+	if nav_region == null:
+		return
+	for n in nav_region.get_children():
+		if "opens_zone" in n and n.opens_zone == "lower_level":
+			n.force_open()
+
+
+## Move-speed multiplier at pos: data/lower_level.json water_speed in the flood water, else 1.
+func water_speed(pos: Vector3) -> float:
+	return float(lower_config["water_speed"]) if LevelBuilder.in_water(pos) else 1.0
+
+
+func _load_lower_config() -> Dictionary:
+	var cfg := LOWER_LEVEL_DEFAULTS.duplicate()
+	if not FileAccess.file_exists(LOWER_LEVEL_CONFIG):
+		push_warning("Game: %s is missing, the lower level has no water slowdown or hordes" % LOWER_LEVEL_CONFIG)
+		return cfg
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOWER_LEVEL_CONFIG))
+	if not parsed is Dictionary:
+		push_warning("Game: %s is not valid JSON, the lower level has no water slowdown or hordes" % LOWER_LEVEL_CONFIG)
+		return cfg
+	cfg.merge(parsed, true)
+	return cfg
+
+
+func turn_power_on() -> void:
+	if power_on:
+		return
+	power_on = true
+	power_turned_on.emit()
+	message.emit("POWER IS ON")
+
+
+# ---------------------------------------------------------------- end
+func trigger_game_over() -> void:
+	if is_game_over:
+		return
+	is_game_over = true
+	running = false
+	if not cheats_used:
+		kill_counter.report(kills, current_round)
+	game_over.emit(current_round)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+
+
+func restart() -> void:
+	get_tree().paused = false
+	reset()
+	get_tree().reload_current_scene()

@@ -1,0 +1,171 @@
+extends Node
+## Plays every sound effect and the music. Created and owned by the Game autoload (Game.audio).
+## Implements: production/epics/stc-zombies/story-001-sounds-and-music.md
+## Sound names, files, volumes, pool sizes and groan timing all come from data/audio.json.
+##
+## Performance: no zombie owns a player. Effects use small fixed pools of players (a sound is
+## dropped when its pool is full), and groans are driven by ONE timer here that picks one
+## nearby living zombie at a time, so cost does not grow with the zombie count.
+
+const CONFIG_PATH := "res://data/audio.json"
+const AUDIO_DIR := "res://assets/audio/"
+
+var _streams := {}
+var _volumes := {}
+var _weapon_sounds := {}
+var _groan_sounds: Array = []
+var _groan_min := 1.0
+var _groan_max := 2.0
+var _max_distance := 30.0
+var _pitch_variation := 0.0
+var _music_name := ""
+var _groan_timer := 0.0
+
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _groan_players: Array[AudioStreamPlayer3D] = []
+var _death_players: Array[AudioStreamPlayer3D] = []
+var _music: AudioStreamPlayer
+
+
+func _ready() -> void:
+	var cfg := _load_config()
+	if cfg.is_empty():
+		return
+	_weapon_sounds = cfg["weapons"]
+	_groan_sounds = cfg["groan"]["sounds"]
+	_groan_min = cfg["groan"]["interval_min"]
+	_groan_max = cfg["groan"]["interval_max"]
+	_max_distance = cfg["spatial"]["max_distance"]
+	_pitch_variation = cfg["spatial"]["pitch_variation"]
+	_music_name = cfg["music"]
+
+	for sound_name in cfg["sounds"]:
+		var entry: Dictionary = cfg["sounds"][sound_name]
+		var path: String = AUDIO_DIR + String(entry["file"])
+		if not ResourceLoader.exists(path):
+			push_warning("Audio: missing sound file %s (sound '%s')" % [path, sound_name])
+			continue
+		_streams[sound_name] = load(path)
+		_volumes[sound_name] = float(entry["volume_db"])
+
+	# The imported music file carries no loop points, so loop the whole clip.
+	var music_stream := _streams.get(_music_name) as AudioStreamWAV
+	if music_stream:
+		music_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		music_stream.loop_begin = 0
+		music_stream.loop_end = int(music_stream.get_length() * music_stream.mix_rate)
+
+	for i in int(cfg["sfx_pool_size"]):
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_players.append(p)
+	_groan_players = _make_pool_3d(int(cfg["groan"]["max_voices"]), cfg["spatial"]["unit_size"], _max_distance)
+	_death_players = _make_pool_3d(int(cfg["death_voices"]), cfg["spatial"]["unit_size"], _max_distance)
+	_music = AudioStreamPlayer.new()
+	add_child(_music)
+
+
+func _process(delta: float) -> void:
+	if _groan_sounds.is_empty() or not Game.running or Game.is_game_over:
+		return
+	_groan_timer -= delta
+	if _groan_timer > 0.0:
+		return
+	_groan_timer = randf_range(_groan_min, _groan_max)
+	var zombies := get_tree().get_nodes_in_group("zombies")
+	if zombies.is_empty():
+		return
+	var z: Node3D = zombies.pick_random()
+	if z.global_position.distance_to(Game.player.global_position) > _max_distance:
+		return
+	_play_3d(_groan_players, _groan_sounds.pick_random(), z.global_position)
+
+
+## Plays a non-positional sound by its name in data/audio.json. Dropped if all voices are busy.
+func play(sound_name: String) -> void:
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	for p in _sfx_players:
+		if not p.playing:
+			p.stream = stream
+			p.volume_db = _volumes[sound_name]
+			p.play()
+			return
+
+
+## Plays a sound positioned in the world (used for zombie deaths).
+func play_at(sound_name: String, pos: Vector3) -> void:
+	_play_3d(_death_players, sound_name, pos)
+
+
+## Plays the fire or reload sound of a weapon. kind is "fire" or "reload".
+func play_weapon(weapon_id: String, kind: String) -> void:
+	if _streams.is_empty():
+		return
+	if not _weapon_sounds.has(weapon_id):
+		push_warning("Audio: no sounds configured for weapon '%s'" % weapon_id)
+		return
+	play(_weapon_sounds[weapon_id][kind])
+
+
+## Starts the looping music bed (no-op if it is already playing).
+func start_music() -> void:
+	var stream := _lookup(_music_name)
+	if stream == null or _music.playing:
+		return
+	_music.stream = stream
+	_music.volume_db = _volumes[_music_name]
+	_music.play()
+
+
+## Stops the music (called on game over).
+func stop_music() -> void:
+	if _music:
+		_music.stop()
+
+
+func _lookup(sound_name: String) -> AudioStream:
+	if _streams.is_empty():
+		return null  # config or files failed to load; the warning was already pushed
+	if not _streams.has(sound_name):
+		push_warning("Audio: unknown or missing sound '%s'" % sound_name)
+		return null
+	return _streams[sound_name]
+
+
+func _play_3d(pool: Array[AudioStreamPlayer3D], sound_name: String, pos: Vector3) -> void:
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	for p in pool:
+		if not p.playing:
+			p.stream = stream
+			p.volume_db = _volumes[sound_name]
+			p.pitch_scale = 1.0 + randf_range(-_pitch_variation, _pitch_variation)
+			p.global_position = pos
+			p.play()
+			return
+
+
+# area_mask is left at its 4.7 default (0): no Area3D bus overrides are used.
+func _make_pool_3d(count: int, unit_size: float, max_distance: float) -> Array[AudioStreamPlayer3D]:
+	var pool: Array[AudioStreamPlayer3D] = []
+	for i in count:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = unit_size
+		p.max_distance = max_distance
+		add_child(p)
+		pool.append(p)
+	return pool
+
+
+func _load_config() -> Dictionary:
+	if not FileAccess.file_exists(CONFIG_PATH):
+		push_warning("Audio: %s is missing, the game will be silent" % CONFIG_PATH)
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
+	if not parsed is Dictionary:
+		push_warning("Audio: %s is not valid JSON, the game will be silent" % CONFIG_PATH)
+		return {}
+	return parsed

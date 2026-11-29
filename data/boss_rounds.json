@@ -1,0 +1,15 @@
+{
+	"interval": 15,
+	"main_boss": {
+		"health": 30000,
+		"damage": 100,
+		"size": 2.0,
+		"speed_type": "walk",
+		"retreat_seconds": 120.0
+	},
+	"later_boss_growth": {
+		"health": 1.5,
+		"damage": 1.25,
+		"size": 1.15
+	}
+}

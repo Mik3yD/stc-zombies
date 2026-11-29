@@ -1,0 +1,127 @@
+extends "res://scripts/zombie.gd"
+## Boss: a large zombie that fights alone in a boss round.
+## Implements: production/epics/stc-zombies/story-002-boss-rounds.md (brief: Goal & fail state)
+##
+## All numbers come from data/boss_rounds.json:
+##   interval                   a boss round replaces every Nth round
+##   main_boss.health           full health of the recurring main boss
+##   main_boss.damage           damage of one of its hits
+##   main_boss.size             body scale (1.0 = normal zombie)
+##   main_boss.speed_type       "walk", "run" or "sprint" (zombie speed table)
+##   main_boss.retreat_seconds  the main boss leaves after this long, keeping its remaining health
+##   later_boss_growth          per-boss multiplier on health, damage and size, applied once for
+##                              each boss after the main boss is dead (1st later boss = main * g^1)
+
+const CONFIG_PATH := "res://data/boss_rounds.json"
+
+var boss_name := "BOSS"
+var max_health := 1
+## Main boss only: it retreats when retreat_left runs out. Later bosses fight to the death.
+var retreats := false
+var retreat_left := 0.0
+var body_size := 1.0
+
+
+## Loads data/boss_rounds.json; returns {} (and warns) if it is missing or invalid.
+static func load_config() -> Dictionary:
+	if not FileAccess.file_exists(CONFIG_PATH):
+		push_warning("Boss: %s is missing, there will be no boss rounds" % CONFIG_PATH)
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
+	if not parsed is Dictionary:
+		push_warning("Boss: %s is not valid JSON, there will be no boss rounds" % CONFIG_PATH)
+		return {}
+	var problem := _config_problem(parsed)
+	if problem != "":
+		push_warning("Boss: %s %s, there will be no boss rounds" % [CONFIG_PATH, problem])
+		return {}
+	return parsed
+
+
+## Why cfg can't be used, or "" if it can. Checked once at load so a bad value can't crash a round
+## (e.g. interval 0 would divide by zero in Game.is_boss_round).
+static func _config_problem(cfg: Dictionary) -> String:
+	if not (cfg.get("interval") is float or cfg.get("interval") is int) or int(cfg["interval"]) < 1:
+		return "needs \"interval\" as a whole number of 1 or more"
+	for section in ["main_boss", "later_boss_growth"]:
+		if not cfg.get(section) is Dictionary:
+			return "is missing \"%s\"" % section
+	for key in ["health", "damage", "size", "retreat_seconds"]:
+		var v: Variant = cfg["main_boss"].get(key)
+		if not (v is float or v is int) or float(v) <= 0.0:
+			return "needs main_boss.%s above 0" % key
+	if not cfg["main_boss"].get("speed_type") in ["walk", "run", "sprint"]:
+		return "needs main_boss.speed_type of walk, run or sprint"
+	for key in ["health", "damage", "size"]:
+		var g: Variant = cfg["later_boss_growth"].get(key)
+		if not (g is float or g is int) or float(g) <= 0.0:
+			return "needs later_boss_growth.%s above 0" % key
+	return ""
+
+
+## Stats for the boss of a boss round. later_index is 0 for the main boss, n for the nth boss
+## fought after it. Returns {health, damage, size, speed_type, retreat_seconds}.
+static func stats_for(cfg: Dictionary, later_index: int) -> Dictionary:
+	var main: Dictionary = cfg["main_boss"]
+	var growth: Dictionary = cfg["later_boss_growth"]
+	return {
+		"health": int(float(main["health"]) * pow(float(growth["health"]), later_index)),
+		"damage": int(float(main["damage"]) * pow(float(growth["damage"]), later_index)),
+		"size": float(main["size"]) * pow(float(growth["size"]), later_index),
+		"speed_type": main["speed_type"],
+		"retreat_seconds": float(main["retreat_seconds"]),
+	}
+
+
+## Call before add_child. stats come from stats_for; name is shown on the HUD.
+func configure(stats: Dictionary, display_name: String, can_retreat: bool) -> void:
+	boss_name = display_name
+	max_health = int(stats["health"])
+	attack_damage = int(stats["damage"])
+	body_size = float(stats["size"])
+	retreats = can_retreat
+	retreat_left = float(stats["retreat_seconds"])
+	instakill_immune = true
+
+
+func _ready() -> void:
+	super()
+	attack_range *= body_size
+	head_height *= body_size  # the head mesh is scaled and raised by body_size below
+	for c in get_children():
+		if c is MeshInstance3D:
+			c.scale = Vector3.ONE * body_size
+			c.position *= body_size
+		elif c is CollisionShape3D:
+			var shape := (c as CollisionShape3D).shape as CapsuleShape3D
+			shape.radius *= body_size
+			shape.height *= body_size
+			c.position.y *= body_size
+	agent.radius *= body_size
+	agent.height *= body_size
+	Game.on_boss_hurt(self)
+
+
+func _process(delta: float) -> void:
+	if not retreats or state == State.DEAD or get_tree().paused:
+		return
+	retreat_left -= delta
+	if retreat_left <= 0.0:
+		state = State.DEAD
+		remove_from_group("zombies")
+		Game.on_boss_retreated(self)
+		queue_free()
+
+
+func take_damage(amount: float, headshot: bool, melee: bool) -> void:
+	super(amount, headshot, melee)
+	if state != State.DEAD:
+		Game.on_boss_hurt(self)
+
+
+## A Nuke (award == false) does not kill a boss; only damage does.
+func die(headshot: bool, melee: bool, award: bool) -> void:
+	if not award or state == State.DEAD:
+		return
+	super(headshot, melee, award)
+	Game.on_boss_killed(self)

@@ -1,0 +1,1 @@
+Reviewed-Content-Hash: scripts/hud.gd 3e03be57a061d5dbdf7ac8c40e1c279615189d94

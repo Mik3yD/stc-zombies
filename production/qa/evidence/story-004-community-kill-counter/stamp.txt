@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: scripts/kill_counter.gd 7868ac2ca88447977ae6163e7f1218a62311e894
+Reviewed-Content-Hash: scripts/game.gd d1148f442e01a3d82ccf529e60d5e864779c0d44
+Reviewed-Content-Hash: scripts/hud.gd 02c878aa834d41e4838507ca27b5c8c31b17c0f0
+Reviewed-Content-Hash: tools/kill_counter_server.py 9604f757d804c5e46e1041b9fa3d7d23e2a537fe
+Reviewed-Content-Hash: data/kill_counter.json 24a4be2ba622dfe81d1669fa47fecef1136623f5

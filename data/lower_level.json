@@ -1,0 +1,7 @@
+{
+	"water_speed": 0.6,
+	"horde_every": 5,
+	"horde_size_mult": 2.0,
+	"horde_spawn_interval_mult": 0.5,
+	"horde_max_alive": 32
+}

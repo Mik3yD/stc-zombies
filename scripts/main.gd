@@ -1,0 +1,63 @@
+extends Node3D
+## Entry point: sets up lighting, builds the map, spawns the player and HUD, bakes zombie navigation.
+
+const Builder := preload("res://scripts/level_builder.gd")
+const PlayerScript := preload("res://scripts/player.gd")
+const HudScript := preload("res://scripts/hud.gd")
+const P := preload("res://scripts/purchasables.gd")
+
+const PLAYER_START := Vector3(0, 0.1, 14.5)
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.world = self
+	_setup_environment()
+
+	var nav := NavigationRegion3D.new()
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.agent_radius = 0.5
+	nm.agent_height = 1.75
+	nm.agent_max_climb = 0.25
+	nm.agent_max_slope = 40.0
+	nav.navigation_mesh = nm
+	add_child(nav)
+	Game.nav_region = nav
+
+	var builder = Builder.new()
+	builder.build(self, nav)
+	P.mystery_box(self, builder.box_locations(), 0)
+
+	var hud = HudScript.new()
+	add_child(hud)
+	Game.hud = hud
+
+	var player = PlayerScript.new()
+	add_child(player)
+	player.global_position = PLAYER_START
+
+	nav.bake_finished.connect(_on_first_bake, CONNECT_ONE_SHOT)
+	nav.bake_finished.connect(Game.on_bake_finished)
+	nav.bake_navigation_mesh(true)
+
+
+func _on_first_bake() -> void:
+	Game.start_game()
+
+
+func _setup_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.01, 0.01, 0.015)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.35, 0.36, 0.42)
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)

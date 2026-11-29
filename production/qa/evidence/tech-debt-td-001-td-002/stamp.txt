@@ -1,0 +1,3 @@
+Reviewed-Content-Hash: scripts/zombie.gd ce209d5f11f98b1d192773f51368106880c3bb7d
+Reviewed-Content-Hash: scripts/boss.gd 54d9f90427062a16f77fb246e6289da89314924b
+Reviewed-Content-Hash: scripts/player.gd cc84a5c36e6b8415d90f4c572e092ede950ad25d

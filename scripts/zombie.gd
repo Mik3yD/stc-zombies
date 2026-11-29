@@ -1,0 +1,289 @@
+extends CharacterBody3D
+## Zombie: spawns outside a boarded window, tears the boards off, climbs in, then hunts the player.
+
+enum State { APPROACH, BREAKING, CLIMBING, CHASE, DEAD }
+
+const ATTACK_RANGE := 1.3
+const ATTACK_DAMAGE := 50
+const ATTACK_COOLDOWN := 1.0
+## Height above the feet where the head starts (bottom of the head mesh); hits above it are headshots.
+const HEAD_HEIGHT := 1.42
+const SPEEDS := {"walk": 1.2, "run": 3.2, "sprint": 4.6}
+
+var state: State = State.APPROACH
+var barrier: Node3D
+var health := 150
+var speed := 1.2
+var speed_type := "walk"
+var agent: NavigationAgent3D
+var attack_timer := 0.0
+var board_timer := 1.0
+var repath_timer := 0.0
+var safe_velocity := Vector3.ZERO
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var skin_mat: StandardMaterial3D
+var skin_color: Color
+var head_mesh: MeshInstance3D
+var flash_timer := 0.0
+var groan_timer := 0.0
+## Per-instance combat values; a boss overrides them (data/boss_rounds.json).
+var attack_damage := ATTACK_DAMAGE
+var attack_range := ATTACK_RANGE
+## Headshot threshold for this body; a boss scales it with its size.
+var head_height := HEAD_HEIGHT
+## True for enemies that an Insta-Kill power-up must not one-shot.
+var instakill_immune := false
+
+
+func setup(b: Node3D, hp: int, spd: String) -> void:
+	barrier = b
+	health = hp
+	speed_type = spd
+	speed = SPEEDS[spd] * randf_range(0.9, 1.1)
+
+
+func _ready() -> void:
+	add_to_group("zombies")
+	collision_layer = 2
+	collision_mask = 1 | 8
+
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.35
+	shape.height = 1.8
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position.y = 0.9
+	add_child(col)
+	_build_body()
+
+	agent = NavigationAgent3D.new()
+	agent.path_desired_distance = 0.6
+	agent.target_desired_distance = 0.9
+	agent.radius = 0.4
+	agent.height = 1.8
+	agent.max_speed = speed
+	agent.avoidance_enabled = true
+	agent.neighbor_distance = 3.0
+	agent.velocity_computed.connect(func(v: Vector3): safe_velocity = v)
+	add_child(agent)
+
+	var lateral := barrier.global_transform.basis.x * randf_range(-1.2, 1.2)
+	global_position = barrier.spawn_point() + lateral
+	_face(barrier.outside_point() - global_position)
+	board_timer = randf_range(0.6, 1.2)
+
+
+func _build_body() -> void:
+	skin_color = Color(0.35, 0.45, 0.3).lerp(Color(0.45, 0.42, 0.35), randf())
+	skin_mat = StandardMaterial3D.new()
+	skin_mat.albedo_color = skin_color
+	var shirt := StandardMaterial3D.new()
+	shirt.albedo_color = Color.from_hsv(randf(), 0.35, randf_range(0.15, 0.45))
+
+	var torso := MeshInstance3D.new()
+	var tm := CapsuleMesh.new()
+	tm.radius = 0.28
+	tm.height = 1.15
+	torso.mesh = tm
+	torso.material_override = shirt
+	torso.position.y = 1.0
+	add_child(torso)
+
+	var legs := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.42, 0.55, 0.25)
+	legs.mesh = lm
+	var pants := StandardMaterial3D.new()
+	pants.albedo_color = Color(0.12, 0.12, 0.16)
+	legs.material_override = pants
+	legs.position.y = 0.28
+	add_child(legs)
+
+	head_mesh = MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.19
+	hm.height = 0.4
+	head_mesh.mesh = hm
+	head_mesh.material_override = skin_mat
+	head_mesh.position.y = 1.62
+	add_child(head_mesh)
+
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = Color(1, 0.6, 0.1)
+	eye_mat.emission_enabled = true
+	eye_mat.emission = Color(1, 0.55, 0.05)
+	eye_mat.emission_energy_multiplier = 4.0
+	for side in [-1, 1]:
+		var eye := MeshInstance3D.new()
+		var em := SphereMesh.new()
+		em.radius = 0.035
+		em.height = 0.07
+		eye.mesh = em
+		eye.material_override = eye_mat
+		eye.position = Vector3(0.07 * side, 0.04, -0.17)
+		head_mesh.add_child(eye)
+
+	# Arms reaching forward (-Z is forward).
+	for side in [-1, 1]:
+		var arm := MeshInstance3D.new()
+		var am := BoxMesh.new()
+		am.size = Vector3(0.11, 0.11, 0.6)
+		arm.mesh = am
+		arm.material_override = skin_mat
+		arm.position = Vector3(0.3 * side, 1.32, -0.3)
+		add_child(arm)
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD or state == State.CLIMBING:
+		return
+	if Game.player == null:
+		return
+
+	if flash_timer > 0.0:
+		flash_timer -= delta
+		if flash_timer <= 0.0:
+			skin_mat.albedo_color = skin_color
+
+	if global_position.y < -10.0:
+		Game.on_zombie_lost(self)
+		state = State.DEAD
+		queue_free()
+		return
+
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = -0.5
+
+	attack_timer -= delta
+	match state:
+		State.APPROACH:
+			_do_approach()
+		State.BREAKING:
+			_do_breaking(delta)
+		State.CHASE:
+			_do_chase(delta)
+	move_and_slide()
+
+
+func _do_approach() -> void:
+	var to: Vector3 = barrier.outside_point() - global_position
+	to.y = 0.0
+	if to.length() < 0.4:
+		state = State.BREAKING
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+	var dir: Vector3 = to.normalized()
+	var s := minf(speed, 3.0) * Game.water_speed(global_position)
+	velocity.x = dir.x * s
+	velocity.z = dir.z * s
+	_face(dir)
+
+
+func _do_breaking(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_face(-barrier.outward)
+	# Swipe through the window if the player is standing right there.
+	var p := Game.player.global_position
+	if p.distance_to(global_position) < 2.0 and attack_timer <= 0.0:
+		attack_timer = ATTACK_COOLDOWN
+		Game.player.take_hit(attack_damage)
+	if barrier.boards <= 0:
+		_start_climb()
+		return
+	board_timer -= delta
+	if board_timer <= 0.0:
+		barrier.remove_board()
+		board_timer = 1.4 if speed_type == "walk" else 1.0
+
+
+func _start_climb() -> void:
+	state = State.CLIMBING
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	var start := global_position
+	var inside: Vector3 = barrier.inside_point()
+	var mid := (start + inside) * 0.5 + Vector3(0, 0.7, 0)
+	var t := create_tween()
+	t.tween_property(self, "global_position", mid, 0.55)
+	t.tween_property(self, "global_position", inside, 0.45)
+	t.tween_callback(func():
+		if state == State.CLIMBING:
+			collision_mask = 1 | 8
+			state = State.CHASE
+			repath_timer = 0.0)
+
+
+func _do_chase(delta: float) -> void:
+	var ppos := Game.player.global_position
+	var to_player := ppos - global_position
+	to_player.y = 0.0
+	if to_player.length() < attack_range:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_face(to_player)
+		if attack_timer <= 0.0:
+			attack_timer = ATTACK_COOLDOWN
+			Game.player.take_hit(attack_damage)
+		return
+
+	repath_timer -= delta
+	if repath_timer <= 0.0:
+		agent.target_position = ppos
+		repath_timer = 0.25
+
+	var next := agent.get_next_path_position()
+	var dir := next - global_position
+	dir.y = 0.0
+	if dir.length() < 0.05:
+		dir = to_player
+	dir = dir.normalized()
+	var s := speed * Game.water_speed(global_position)  # flood water slows zombies too
+	agent.velocity = dir * s
+	var v := safe_velocity if safe_velocity.length() > 0.01 else dir * s
+	velocity.x = v.x
+	velocity.z = v.z
+	_face(dir)
+
+
+func _face(dir: Vector3) -> void:
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		return
+	var target_yaw := atan2(-dir.x, -dir.z)
+	rotation.y = lerp_angle(rotation.y, target_yaw, 0.25)
+
+
+func take_damage(amount: float, headshot: bool, melee: bool) -> void:
+	if state == State.DEAD:
+		return
+	if Game.is_instakill() and not instakill_immune:
+		amount = health
+	health -= int(amount)
+	skin_mat.albedo_color = Color(0.9, 0.2, 0.2)
+	flash_timer = 0.08
+	if health <= 0:
+		die(headshot, melee, true)
+	else:
+		Game.add_points(10)
+
+
+func die(headshot: bool, melee: bool, award: bool) -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	remove_from_group("zombies")
+	collision_layer = 0
+	collision_mask = 1
+	Game.audio.play_at("zombie_death", global_position)
+	Game.on_zombie_killed(self, headshot, melee, award)
+	if headshot:
+		head_mesh.visible = false
+	var t := create_tween()
+	t.tween_property(self, "rotation:x", deg_to_rad(80), 0.35).set_ease(Tween.EASE_IN)
+	t.tween_interval(2.5)
+	t.tween_property(self, "position:y", position.y - 1.0, 1.2)
+	t.tween_callback(queue_free)
