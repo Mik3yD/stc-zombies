@@ -17,12 +17,19 @@ API (JSON):
 
 The total is stored in a JSON file (default tools/kill_counter_total.json, next to this script).
 No secrets or credentials are used or stored.
+
+Hosting (TD-004): tools/Dockerfile and tools/fly.toml run this on Fly.io with the total on a
+persistent volume (/data). The listen port and store path can also come from the PORT and
+KILL_COUNTER_STORE environment variables. Each client address may POST at most
+POST_LIMIT times per POST_WINDOW seconds (behind Fly's proxy the address is the Fly-Client-IP
+header); this slows down scripted spam, it does not make the counter cheat-proof.
 """
 
 import argparse
 import json
 import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_ROUND = 1000
@@ -30,9 +37,29 @@ MAX_RUNS_PER_POST = 50
 MAX_BODY_BYTES = 16 * 1024
 # A horde round (story 003) adds 2x the round's zombies, so a round holds at most 3x its count.
 ROUND_MULTIPLIER = 3
+# A real run takes minutes and is reported once, so a handful of reports per window is plenty.
+POST_LIMIT = 6
+POST_WINDOW = 600.0
 
 _lock = threading.Lock()
 _store_path = ""
+_recent_posts: dict = {}  # client address -> [timestamps of recent POSTs]
+
+
+def allow_post(client: str) -> bool:
+    """True if this client may POST now (at most POST_LIMIT per POST_WINDOW seconds)."""
+    now = time.monotonic()
+    with _lock:
+        times = [t for t in _recent_posts.get(client, []) if now - t < POST_WINDOW]
+        if len(times) >= POST_LIMIT:
+            _recent_posts[client] = times
+            return False
+        times.append(now)
+        _recent_posts[client] = times
+        if len(_recent_posts) > 10000:  # forget idle clients so memory stays small
+            for k in [k for k, v in _recent_posts.items() if not v or now - v[-1] >= POST_WINDOW]:
+                del _recent_posts[k]
+        return True
 
 
 def zombie_count_for(r: int) -> int:
@@ -92,6 +119,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/kills":
             self._send(404, {"error": "not found"})
             return
+        client = self.headers.get("Fly-Client-IP") or self.client_address[0]
+        if not allow_post(client):
+            self._send(429, {"error": "too many reports, try again later"})
+            return
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY_BYTES:
             self._send(400, {"error": "bad length"})
@@ -118,8 +149,8 @@ def main() -> None:
     global _store_path
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8787)
-    ap.add_argument("--store", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "kill_counter_total.json"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8787)))
+    ap.add_argument("--store", default=os.environ.get("KILL_COUNTER_STORE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "kill_counter_total.json"))
     ap.add_argument("--set-total", type=int, help="set the stored total and exit (for testing)")
     args = ap.parse_args()
     _store_path = args.store

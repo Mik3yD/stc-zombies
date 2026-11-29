@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: scripts/kill_counter.gd 9103327f1cfda1b4921dddec888a1d8517195670
+Reviewed-Content-Hash: tools/kill_counter_server.py f8e39958e9421d865c872bf93f2b7a0cc7610c9f
+Reviewed-Content-Hash: tools/Dockerfile 240a2ddfd772e76be535af63716393ddc33d3f56
+Reviewed-Content-Hash: tools/fly.toml ccdc5c6db803fedf5281f7df0f8acb3456b1bc96
+Reviewed-Content-Hash: data/kill_counter.json 5ca12c9f7814b84287c4e1c9bc4f9012e3a36f86

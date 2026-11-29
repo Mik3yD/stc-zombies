@@ -67,6 +67,9 @@ func sync() -> void:
 	_busy = true
 	var http := HTTPRequest.new()
 	http.timeout = float(config["timeout_seconds"])
+	# Replies are tiny. With gzip on, Fly.io's proxy compresses them and HTTPRequest hands back an
+	# empty body (seen with Godot 4.7.2), so the game would think it's offline after the server counted.
+	http.accept_gzip = false
 	add_child(http)
 	var url := str(config["server_url"]).trim_suffix("/")
 	var sent := pending.size()

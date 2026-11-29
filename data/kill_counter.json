@@ -1,5 +1,5 @@
 {
-	"server_url": "http://127.0.0.1:8787",
+	"server_url": "https://stc-zombies-kills.fly.dev",
 	"unlock_total": 1000000,
 	"timeout_seconds": 5.0
 }

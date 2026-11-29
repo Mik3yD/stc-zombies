@@ -1,0 +1,3 @@
+# Only the server goes into the image (tools/ also holds Godot tooling).
+*
+!kill_counter_server.py
