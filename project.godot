@@ -43,3 +43,4 @@ window/size/viewport_height=720
 
 limits/opengl/max_renderable_lights=256
 limits/opengl/max_lights_per_object=32
+lights_and_shadows/positional_shadow/atlas_16_bits=false

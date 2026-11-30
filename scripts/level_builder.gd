@@ -9,6 +9,8 @@ extends RefCounted
 ##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
 ##                          opens into the room at row E (z 19.95), goes through the back wall and opens
 ##                          up into an exit lobby (z 28.7..33.2) with a boarded exit door zombies break in.
+##                          Projection booth behind the back wall above row J: zombies break in through its
+##                          window, and the projector's beam throws their shadows on the screen.
 ##  Stage 2  CINEPLEX       Round lobby west of the theatre. Other auditorium doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
 ##  Stage 3  FOOD COURT     Curved corridor heading west, opening into the food court plaza.
@@ -32,6 +34,15 @@ const HALL_MOUTH_Z := 19.95  ## where the tunnel opens into the theatre (row E)
 const HALL_H := 3.2        ## tunnel / lobby ceiling height
 const LOBBY_X := 3.0       ## exit lobby runs from |x| = LOBBY_X to the side wall
 const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door)
+## Projection booth, behind the back wall above the top row. Must match the top riser (row J) in
+## art/blender/stc_theatre_blockout.py: CROSS_Z + REAR_RISE * 9 above the pit.
+const BOOTH_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 9  ## y 4.05, level with row J
+const BOOTH_LENS_Z := 38.0       ## where the projector's lens is (z)
+const SCREEN_CENTRE := Vector3(0, 2.8, 0.5)  ## middle of the curved screen
+const BOOTH_BEAM_ENERGY := 8.0   ## projector brightness
+const BOOTH_HAZE := 0.15         ## how much of the beam you see in the air (0 = none)
+const SCREEN_GLOW := 0.08        ## the screen's own glow outside the beam
+const BEAM_ROWS := ["F", "G", "H", "I", "J"]  ## seat rows under the beam, which cast no shadow
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
 const C_CINEPLEX_WALL := Color(0.42, 0.36, 0.55)
@@ -127,6 +138,7 @@ func _facing_basis(dir: Vector3) -> Basis:
 
 ## Wall from a to b (x,z). interior is any point on the play side, used to work out "outward".
 ## feats: {"d": distance from a, "kind": "window" | "door", "w": width, "t": top, "label": text}
+## A window feat may set "y": the height of the floor it sits on, above the wall's base (default 0).
 ## Returns the outward normal.
 ## base: y of the bottom of the wall (windows sit WIN_BOTTOM above it). Door feats may set "b" (bottom
 ## of the opening above base) and "t" (top of the opening above base).
@@ -139,7 +151,8 @@ func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zon
 	var openings: Array = []
 	for f in feats:
 		if f["kind"] == "window":
-			openings.append([f["d"] - WIN_W * 0.5, f["d"] + WIN_W * 0.5, WIN_BOTTOM, WIN_TOP])
+			var wy: float = f.get("y", 0.0)
+			openings.append([f["d"] - WIN_W * 0.5, f["d"] + WIN_W * 0.5, wy + WIN_BOTTOM, wy + WIN_TOP])
 		else:
 			var w: float = f.get("w", 3.0)
 			openings.append([f["d"] - w * 0.5, f["d"] + w * 0.5, f.get("b", 0.0), f.get("t", 3.5)])
@@ -163,10 +176,11 @@ func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zon
 		Geo.box(nav, _v3(c2, base + (pc[2] + pc[3]) * 0.5), Vector3(pc[1] - pc[0], pc[3] - pc[2], WALL_T), color, 1, 0.0, basis)
 	for f in feats:
 		var p2: Vector2 = a + u * float(f["d"])
+		var fy: float = base + float(f.get("y", 0.0))
 		if f["kind"] == "window":
-			_barrier(_v3(p2, base), _v3(n), zone)
+			_barrier(_v3(p2, fy), _v3(n), zone)
 		if f.has("label"):
-			_wall_label(p2 - n * 0.22, -n, f["label"], base + 3.0, 44, Color(1, 0.85, 0.5))
+			_wall_label(p2 - n * 0.22, -n, f["label"], fy + 3.0, 44, Color(1, 0.85, 0.5))
 	return n
 
 
@@ -264,12 +278,14 @@ func _theatre() -> void:
 	# East wall: two boarded side exits on the flat part of the side aisle.
 	_seg(Vector2(10, 0), Vector2(10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
 		[{"d": 5.0, "kind": "window"}, {"d": 8.0, "kind": "window"}], pit)
-	# South (back) wall with an opening where each exit hallway passes through (cross-aisle height).
+	# South (back) wall with an opening where each exit hallway passes through (cross-aisle height),
+	# and the projection booth's window above the top row, which zombies break in through.
 	var hall_w := 9.8 - HALL_X
 	var hall_d := 10.0 - (HALL_X + 9.8) * 0.5
-	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "",
+	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
 		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
-		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H}], pit)
+		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
+		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION"}], pit)
 	# West wall with the cross-aisle exit into the Cineplex (opening at y 0..3).
 	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "",
 		[{"d": 14.0, "kind": "door", "w": 2.4, "b": -pit, "t": -pit + 3.0}], pit)
@@ -277,6 +293,9 @@ func _theatre() -> void:
 
 	var title := Geo.label(root, "NOW SHOWING\nTHE LAST MALL WALK", Vector3(0, 2.9, 0.55), 110, Color(0.15, 0.15, 0.2))
 	title.outline_size = 0
+	# The title sits in the projector's beam: as a shadow caster it would black out its whole box.
+	title.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_projection_booth(model)
 	Geo.light(root, Vector3(0, 3.0, 4.5), Color(0.7, 0.8, 1.0), 1.6, 22.0, true)
 	Geo.light(root, Vector3(-6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
 	Geo.light(root, Vector3(6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
@@ -289,6 +308,105 @@ func _theatre() -> void:
 	P.wall_buy(nav, Vector3(-9.8, pit, 3.5), Vector3.RIGHT, "double_barrel", 500)
 	P.perk(nav, Vector3(9.8, pit, 2.6), Vector3.LEFT, "second_chance")
 	_exit_hallways()
+
+
+## The projection booth behind the back wall, above the top row (J). Its projector shines through
+## the booth window onto the screen, so a zombie at the window, or climbing through it, casts its
+## shadow on the screen. The window is a boarded barrier (built with the back wall).
+func _projection_booth(model: Node3D) -> void:
+	var win := Vector3(0, BOOTH_FLOOR + (WIN_BOTTOM + WIN_TOP) * 0.5, 28.5)
+	var aim := SCREEN_CENTRE
+	# On the line from the screen through the window, so the beam fills the window.
+	var lens := win + (win - aim) / (win.z - aim.z) * (BOOTH_LENS_Z - win.z)
+	var fy := BOOTH_FLOOR
+	var hw := 2.6
+	var top := fy + 4.2
+	var zb := 28.7
+	var ze := BOOTH_LENS_Z + 1.6
+	var c := Color(0.12, 0.1, 0.1)
+	# Walls and ceiling: zombie-only collision (layer 8), outside the navigation region.
+	for s in [-1.0, 1.0]:
+		Geo.box(root, Vector3(s * (hw + 0.15), (fy + top) * 0.5, (zb + ze) * 0.5), Vector3(0.3, top - fy, ze - zb), c, 8)
+	Geo.box(root, Vector3(0, (fy + top) * 0.5, ze + 0.15), Vector3(hw * 2 + 0.6, top - fy, 0.3), c, 8)
+	Geo.deco(root, Vector3(0, top + 0.15, (zb + ze) * 0.5), Vector3(hw * 2 + 0.6, 0.3, ze - zb + 0.3), c)
+	# The projector: a body on a stand, with a lit lens.
+	var dir := (aim - lens).normalized()
+	var pb := Basis.looking_at(dir, Vector3.UP)
+	Geo.deco(root, lens + pb * Vector3(0, 0, 0.6), Vector3(0.7, 0.6, 1.0), Color(0.18, 0.18, 0.2), 0.0, pb)
+	Geo.deco(root, Vector3(lens.x, (fy + lens.y - 0.3) * 0.5, lens.z + 0.6), Vector3(0.25, lens.y - 0.3 - fy, 0.25), Color(0.1, 0.1, 0.1))
+	Geo.deco(root, lens + pb * Vector3(0, 0, 0.08), Vector3(0.24, 0.24, 0.06), Color(1, 0.97, 0.85), 4.0, pb)
+	# The beam: a shadowed spotlight just in front of the lens, wide enough that the window frames it.
+	var spot := SpotLight3D.new()
+	spot.transform = Transform3D(pb, lens + dir * 0.05)
+	spot.light_color = Color(1.0, 0.96, 0.86)
+	spot.light_energy = BOOTH_BEAM_ENERGY
+	# Range well past the screen: Godot's falloff reaches zero at the range, so a range just past
+	# the screen would leave it almost unlit.
+	spot.spot_range = (aim - lens).length() * 1.6
+	spot.spot_attenuation = 0.2
+	spot.spot_angle = rad_to_deg(atan(1.4 / absf(win.z - lens.z)))
+	spot.spot_angle_attenuation = 0.4
+	spot.shadow_enabled = true
+	spot.shadow_bias = 0.05
+	root.add_child(spot)
+	_beam_haze(lens, win, aim)
+	# The boards on the booth window let the light through (gaps between them), so only zombies
+	# in the beam cast shadows on the screen.
+	for bar in Game.barriers:
+		if bar.global_position.distance_to(Vector3(win.x, fy, win.z)) < 0.5:
+			for board in bar.board_meshes:
+				board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The back rows (F-J) sit in the bottom of the beam; their shadows would black out the lower
+	# half of the screen, so they don't cast any.
+	for seat in model.find_children("Seat*", "", true, false):
+		var row := String(seat.name).get_slice("_", 1).rstrip("0123456789")
+		if row in BEAM_ROWS and seat is GeometryInstance3D:
+			(seat as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Dim the screen's own glow so the projector's light, and the shadows in it, show.
+	var screen := model.find_child("Screen", true, false) as MeshInstance3D
+	if screen:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.85, 0.85, 0.88)
+		sm.emission_enabled = true
+		sm.emission = Color(0.55, 0.6, 0.7)
+		sm.emission_energy_multiplier = SCREEN_GLOW
+		sm.roughness = 1.0
+		screen.material_override = sm
+		# The screen catches the beam; casting a shadow of its own, it would shade itself.
+		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A faint see-through wedge of light from the booth window to the screen (the dust in the beam).
+## It is only a look: the shadows come from the spotlight.
+func _beam_haze(lens: Vector3, win: Vector3, aim: Vector3) -> void:
+	var t := (lens.z - aim.z) / (lens.z - win.z)
+	var hx := WIN_W * 0.5
+	var hy := (WIN_TOP - WIN_BOTTOM) * 0.5
+	var near: Array[Vector3] = []
+	var far: Array[Vector3] = []
+	for corner in [Vector2(-hx, -hy), Vector2(hx, -hy), Vector2(hx, hy), Vector2(-hx, hy)]:
+		var p := Vector3(win.x + corner.x, win.y + corner.y, win.z - 0.25)
+		near.append(p)
+		far.append(lens + (Vector3(p.x, p.y, win.z) - lens) * t)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var j := (i + 1) % 4
+		for v in [[near[i], 1.0], [far[i], 0.0], [far[j], 0.0], [near[i], 1.0], [far[j], 0.0], [near[j], 1.0]]:
+			st.set_color(Color(1, 1, 1, v[1]))
+			st.add_vertex(v[0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.55, 0.55, 0.5, BOOTH_HAZE)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
 
 ## The two exit hallways' lobbies behind the theatre, plus signs and lights in the tunnels.
