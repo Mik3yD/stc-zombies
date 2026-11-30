@@ -11,6 +11,8 @@
 		"max_voices": 3
 	},
 	"music": "music_loop",
+	"_perk_jingle_comment": "Each perk machine (once powered) waits interval_min..interval_max seconds, then plays its jingle (perk_jingle_<perk id>) with this chance, as NZ:P does. drink_delay: seconds after buying before the drinking sound.",
+	"perk_jingle": {"interval_min": 30.0, "interval_max": 60.0, "chance": 0.15, "drink_delay": 0.5},
 	"sounds": {
 		"gun_colt": {"file": "nzp/gun_colt.wav", "volume_db": -11.0},
 		"gun_mp5k": {"file": "nzp/gun_mp5k.wav", "volume_db": -9.0},
@@ -67,6 +69,12 @@
 		"box_teddy_giggle": {"file": "nzp/box_teddy_giggle.wav", "volume_db": -4.0},
 		"box_bye_bye": {"file": "nzp/box_bye_bye.wav", "volume_db": -6.0},
 		"deny_buy": {"file": "nzp/deny_buy.wav", "volume_db": -8.0},
+		"perk_vend": {"file": "nzp/perk_vend.wav", "volume_db": -6.0},
+		"perk_drink": {"file": "nzp/perk_drink.wav", "volume_db": -6.0},
+		"perk_jingle_tough_nut": {"file": "perk_jingle_tough_nut.wav", "volume_db": -10.0},
+		"perk_jingle_fast_hands": {"file": "perk_jingle_fast_hands.wav", "volume_db": -10.0},
+		"perk_jingle_rapid_fire": {"file": "perk_jingle_rapid_fire.wav", "volume_db": -10.0},
+		"perk_jingle_second_chance": {"file": "perk_jingle_second_chance.wav", "volume_db": -10.0},
 		"purchase": {"file": "purchase.wav", "volume_db": -6.0},
 		"powerup_pickup": {"file": "powerup_pickup.wav", "volume_db": -6.0},
 		"round_start": {"file": "round_start.wav", "volume_db": -4.0},

@@ -18,6 +18,7 @@ var _groan_min := 1.0
 var _groan_max := 2.0
 var _max_distance := 30.0
 var _unit_size := 6.0
+var _perk_jingle := {}
 var _pitch_variation := 0.0
 var _music_name := ""
 var _groan_timer := 0.0
@@ -43,6 +44,7 @@ func _ready() -> void:
 	_groan_max = cfg["groan"]["interval_max"]
 	_max_distance = cfg["spatial"]["max_distance"]
 	_unit_size = cfg["spatial"]["unit_size"]
+	_perk_jingle = cfg.get("perk_jingle", {})
 	_pitch_variation = cfg["spatial"]["pitch_variation"]
 	_music_name = cfg["music"]
 	_gun_pitch_variation = float(cfg.get("gun_pitch_variation", 0.0))
@@ -135,6 +137,11 @@ func play_weapon(weapon_id: String, kind: String) -> void:
 		play(_weapon_sounds[weapon_id][kind])
 	else:
 		_play_gun(_weapon_sounds[weapon_id][kind])
+
+
+## The perk machine jingle timing from data/audio.json "perk_jingle" (empty if not set).
+func perk_jingle_config() -> Dictionary:
+	return _perk_jingle
 
 
 ## A weapon's reload sounds as [NZ:P animation frame, sound name] pairs (empty if none).

@@ -1,6 +1,6 @@
-# NZ:P gun, knife and Mystery Box sounds
+# NZ:P gun, knife, Mystery Box and perk sounds
 
-Gunshot, reload, knife and Mystery Box recordings from **Nazi Zombies: Portable** by the NZ:P Team —
+Gunshot, reload, knife, Mystery Box and perk machine recordings from **Nazi Zombies: Portable** by the NZ:P Team —
 https://github.com/nzp-team/assets — licensed under **CC BY-SA 4.0**
 (see `LICENSE.md`, https://creativecommons.org/licenses/by-sa/4.0/).
 
@@ -22,7 +22,7 @@ From `common/sounds/weapons/knife/`: `knife_swing.wav` (`knife.wav`), `knife_hit
 (`knife_hit.wav`) and `knife_hit_body.wav` (`knife_hitbod.wav`). Converted like the rest, with
 the peak set to -1.5 dBFS.
 
-## Mystery Box and buying sounds
+## Mystery Box, perk machine and buying sounds
 
 | File | NZ:P source | Plays |
 |---|---|---|
@@ -31,6 +31,8 @@ the peak set to -1.5 dBFS.
 | `box_teddy_giggle.wav` | `common/sounds/misc/giggle.wav` | the teddy bear turning up |
 | `box_bye_bye.wav` | `pc/nzp/sounds/pu/byebye.wav` | the box leaving |
 | `deny_buy.wav` | `common/sounds/misc/denybuy.wav` | buying with too few points |
+| `perk_vend.wav` | `common/sounds/machines/vend.wav` | a perk machine vending a bottle |
+| `perk_drink.wav` | `common/sounds/machines/perk_drink.wav` | drinking a perk |
 
 Converted like the rest, with the peak set to -1.5 dBFS.
 

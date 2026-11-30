@@ -15,8 +15,8 @@ func _init() -> void:
 	_rng.seed = 20261128  # fixed so regenerated files are identical
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 
-	# Gunshots, reload and knife sounds are NZ:P recordings in assets/audio/nzp/ (see its README),
-	# not generated here.
+	# Gunshots, reload, knife, Mystery Box and perk vend/drink sounds are NZ:P recordings in
+	# assets/audio/nzp/ (see its README), not generated here.
 
 	_save("zombie_groan_1", _groan(1.0, 85.0, 0.8, 4.0, 0.25))
 	_save("zombie_groan_2", _groan(1.25, 100.0, 0.7, 5.0, 0.35))
@@ -28,6 +28,11 @@ func _init() -> void:
 	_save("round_start", _round_jingle())
 	_save("game_over", _game_over())
 	_save("music_loop", _music())
+	# Perk machine jingles: original tunes, one per perk (not NZ:P's, which cover another game's).
+	_save("perk_jingle_tough_nut", _perk_jingle(PERK_TOUGH_NUT, 96.0, 2, 0.55))
+	_save("perk_jingle_fast_hands", _perk_jingle(PERK_FAST_HANDS, 168.0, 1, 0.35))
+	_save("perk_jingle_rapid_fire", _perk_jingle(PERK_RAPID_FIRE, 144.0, 2, 0.4))
+	_save("perk_jingle_second_chance", _perk_jingle(PERK_SECOND_CHANCE, 112.0, 0, 0.5))
 	print("Sounds written to ", OUT_DIR)
 	quit()
 
@@ -150,6 +155,63 @@ func _music() -> PackedFloat32Array:
 		for beat in 2:
 			out = _place(out, _gunshot(0.25, 90.0, 40.0, 0.0, 0.2), at + 0.1 + beat * 1.25, 0.5)
 		out = _place(out, _tone(chords[c][1][2] * 2.0, 0.8, 0, 0.01, 0.7), at + 1.5, 0.12)
+	return out
+
+
+## Perk jingle tunes: [semitones from A4, start beat, beats long]; a bass note every bar follows
+## the lowest note of that bar an octave and a fifth down.
+## Tough Nut Cola: a slow, heavy minor march.
+const PERK_TOUGH_NUT := [[-12, 0, 1], [-12, 1, 0.5], [-9, 1.5, 0.5], [-5, 2, 1], [-7, 3, 1],
+	[-9, 4, 0.5], [-7, 4.5, 0.5], [-5, 5, 1], [0, 6, 1.5], [-12, 8, 2]]
+## Fast Hands Fizz: a quick, bouncy major run up and back down.
+const PERK_FAST_HANDS := [[0, 0, 0.5], [4, 0.5, 0.5], [7, 1, 0.5], [12, 1.5, 0.5], [7, 2, 0.5],
+	[4, 2.5, 0.5], [9, 3, 0.5], [7, 3.5, 0.5], [4, 4, 0.5], [2, 4.5, 0.5], [4, 5, 0.5],
+	[0, 5.5, 0.5], [7, 6, 0.5], [12, 6.5, 1.5]]
+## Rapid Fire Root Beer: a driving, repeated-note riff.
+const PERK_RAPID_FIRE := [[-5, 0, 0.5], [-5, 0.5, 0.5], [-5, 1, 0.5], [-2, 1.5, 0.5], [0, 2, 1],
+	[-5, 3, 0.5], [-5, 3.5, 0.5], [-5, 4, 0.5], [-2, 4.5, 0.5], [3, 5, 1], [2, 6, 0.5],
+	[0, 6.5, 0.5], [-2, 7, 0.5], [0, 7.5, 1.5]]
+## Second Chance Soda: a gentle, hopeful lullaby.
+const PERK_SECOND_CHANCE := [[4, 0, 1], [7, 1, 1], [9, 2, 2], [7, 4, 1], [4, 5, 1], [2, 6, 2],
+	[4, 8, 1], [9, 9, 1], [7, 10, 2]]
+
+
+## Plays a perk tune over a bass line, with a fizz of bubbles at the end. wave: 0 sine, 1 square,
+## 2 saw; gate is how much of each note sounds (staccato below 1).
+func _perk_jingle(tune: Array, bpm: float, wave: int, gate: float) -> PackedFloat32Array:
+	var beat := 60.0 / bpm
+	var out := PackedFloat32Array()
+	var end := 0.0
+	var bars := {}
+	for n in tune:
+		var f := 440.0 * pow(2.0, float(n[0]) / 12.0)
+		var at: float = n[1] * beat
+		var d: float = maxf(n[2] * beat * gate, 0.08)
+		out = _place(out, _tone(f, d, wave, 0.005, d * 0.6), at, 0.5)
+		out = _place(out, _tone(f * 2.0, d, 0, 0.005, d * 0.6), at, 0.12)
+		var bar := int(n[1] / 4.0)
+		bars[bar] = minf(bars.get(bar, 99.0), float(n[0]))
+		end = maxf(end, at + n[2] * beat)
+	for bar in bars:
+		var root := 440.0 * pow(2.0, (bars[bar] - 19.0) / 12.0)
+		var bar_len := minf(4.0 * beat, end - bar * 4.0 * beat)
+		out = _place(out, _tone(root, bar_len, 1, 0.01, bar_len * 0.5), bar * 4.0 * beat, 0.3)
+	# Bubbles: short rising blips with a random pitch.
+	for i in 10:
+		var f := _rng.randf_range(900.0, 2200.0)
+		out = _place(out, _bubble(f), end + i * 0.045, 0.12)
+	return out
+
+
+func _bubble(freq: float) -> PackedFloat32Array:
+	var n := int(0.05 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	for i in n:
+		var k := float(i) / n
+		phase += TAU * freq * (1.0 + k) / RATE
+		out[i] = sin(phase) * (1.0 - k)
 	return out
 
 
