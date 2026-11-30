@@ -17,6 +17,7 @@ var _groan_sounds: Array = []
 var _groan_min := 1.0
 var _groan_max := 2.0
 var _max_distance := 30.0
+var _unit_size := 6.0
 var _pitch_variation := 0.0
 var _music_name := ""
 var _groan_timer := 0.0
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_groan_min = cfg["groan"]["interval_min"]
 	_groan_max = cfg["groan"]["interval_max"]
 	_max_distance = cfg["spatial"]["max_distance"]
+	_unit_size = cfg["spatial"]["unit_size"]
 	_pitch_variation = cfg["spatial"]["pitch_variation"]
 	_music_name = cfg["music"]
 	_gun_pitch_variation = float(cfg.get("gun_pitch_variation", 0.0))
@@ -102,6 +104,19 @@ func play(sound_name: String) -> void:
 			p.volume_db = _volumes[sound_name]
 			p.play()
 			return
+
+
+## Plays a sound on a caller's own positional player (the Mystery Box keeps one so it can
+## stop its jingle). Sets it up with the shared distance falloff the first time.
+func play_on(player: AudioStreamPlayer3D, sound_name: String) -> void:
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	player.max_distance = _max_distance
+	player.unit_size = _unit_size
+	player.stream = stream
+	player.volume_db = _volumes[sound_name]
+	player.play()
 
 
 ## Plays a sound positioned in the world (used for zombie deaths).

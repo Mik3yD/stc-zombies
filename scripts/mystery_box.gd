@@ -22,6 +22,9 @@ var lid: MeshInstance3D
 var name_label: Label3D
 var beam: MeshInstance3D
 var glow: OmniLight3D
+## Plays the box's sounds from the box: the jingle while it spins (stopped when the lid shuts),
+## the lid closing and the teddy bear's giggle. Its "bye bye" plays everywhere, as in NZ:P.
+var voice: AudioStreamPlayer3D
 ## The gun floating between the box and the open lid: cycles while rolling, then shows the offer.
 var gun_display: Node3D
 var gun_shown := ""
@@ -52,6 +55,9 @@ func _ready() -> void:
 	beam.material_override = beam_mat
 	glow = Geo.light(self, Vector3(0, 1.4, -0.8), Color(0.4, 0.8, 1.0), 1.2, 4.0)
 	InteractArea.create(self, Vector3(2.6, 2.5, 3.0), Vector3(0, 1.2, -0.8))
+	voice = AudioStreamPlayer3D.new()
+	voice.position = Vector3(0, 0.9, 0)
+	add_child(voice)
 	gun_display = Node3D.new()
 	# Just in front of the beam (which is 0.5 m deep) so the beam doesn't haze over it.
 	gun_display.position = Vector3(0, 0.6, -0.32)
@@ -94,8 +100,11 @@ func _finish_roll() -> void:
 		name_label.text = "TEDDY BEAR — bye bye!"
 		gun_display.visible = false
 		Game.refund(COST)
+		Game.audio.play("purchase")
+		Game.audio.play_on(voice, "box_teddy_giggle")
 		Game.message.emit("The box is moving...")
 		await get_tree().create_timer(2.5).timeout
+		Game.audio.play("box_bye_bye")
 		var choices: Array = []
 		for i in locations.size():
 			if i != current:
@@ -120,6 +129,7 @@ func _finish_roll() -> void:
 
 func _close() -> void:
 	state = State.IDLE
+	Game.audio.play_on(voice, "box_close")
 	offered_id = ""
 	name_label.text = ""
 	gun_display.visible = false
@@ -173,6 +183,7 @@ func interact(player: Node) -> void:
 				state = State.ROLLING
 				timer = ROLL_TIME
 				cycle_timer = 0.0
+				Game.audio.play_on(voice, "box_open")
 				create_tween().tween_property(lid, "position:y", 1.3, 0.3)
 				# The gun rises out of the box while it rolls, ending just under the open lid.
 				gun_display.position.y = 0.6

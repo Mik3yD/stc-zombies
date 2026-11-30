@@ -364,6 +364,7 @@ func add_points(amount: int) -> void:
 func spend(cost: int) -> bool:
 	if points < cost:
 		message.emit("Not enough points")
+		audio.play("deny_buy")
 		return false
 	points -= cost
 	points_changed.emit(points, -cost)
