@@ -63,7 +63,7 @@ var reload_started := false
 ## Then each gun mid-reload: empty the magazine, reload, and shoot at 30% and 60% through.
 func _reload_shots(p) -> bool:
 	if reload_step >= GUNS.size() * 2:
-		return true
+		return _fire_shots(p)
 	Input.action_release("aim")
 	var id: String = GUNS[reload_step / 2]
 	if not reload_started:
@@ -81,4 +81,32 @@ func _reload_shots(p) -> bool:
 		root.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_reload_%d.png" % [id, int(at * 100)]))
 		reload_step += 1
 		reload_started = false
+	return false
+
+
+var fire_step := 0
+var fire_started := false
+
+
+## Then each gun firing one shot, shot at 25% and 60% through its fire animation.
+func _fire_shots(p) -> bool:
+	if fire_step >= GUNS.size() * 2:
+		return true
+	var id: String = GUNS[fire_step / 2]
+	if not fire_started:
+		if p.current_weapon_id() != id:
+			p.give_weapon(id)
+			return false
+		if p.fire_cooldown > 0.0:
+			return false
+		p.refill_ammo(id)
+		p.reloading = 0.0
+		p._try_fire(p._w(), p.W.DATA[id])
+		fire_started = true
+		return false
+	var at := 0.25 if fire_step % 2 == 0 else 0.6
+	if p.gun_anim == null or p.fire_elapsed < 0.0 or p.fire_elapsed >= p.fire_duration * at:
+		root.get_viewport().get_texture().get_image().save_png(out_dir.path_join("%s_fire_%d.png" % [id, int(at * 100)]))
+		fire_step += 1
+		fire_started = false
 	return false

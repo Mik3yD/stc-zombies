@@ -26,7 +26,7 @@ with its barrel along +X.
 
 - Exported the arms-and-gun mesh from each `mesh.blend` with its rig and its NZ:P
   animation, sampled at 10 frames a second (frame 0 is the resting pose), with the first
-  skin (`texture_0.png`, or `texture.png`) built in. The game plays the reload part of it.
+  skin (`texture_0.png`, or `texture.png`) built in. The game plays its fire and reload parts.
   A `Sight` marker in each `v_*.glb` is the front sight in the resting pose. The script is
   `tools/asset-pipeline/nzp_viewmodel_to_glb.py` (flag `anim`).
 - Moved each model into the view camera's space (x right, y up, looking down -z) and scaled it by 0.01.

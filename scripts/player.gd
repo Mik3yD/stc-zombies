@@ -38,6 +38,10 @@ var reload_loop: Array = []
 var reload_total := 0.0
 var reload_shells := 1
 var gun_anim_posed := false
+## This gun's shot in NZ:P frames: [start, end]. fire_elapsed is -1 when no shot is playing.
+var fire_frames: Array = []
+var fire_elapsed := -1.0
+var fire_duration := 0.0
 
 var max_health := 100
 var health := 100.0
@@ -217,6 +221,10 @@ func _try_fire(w: Dictionary, d: Dictionary) -> void:
 	Game.audio.play_weapon(w["id"], "fire")
 	var rate := 1.33 if perks.has("rapid_fire") else 1.0
 	fire_cooldown = 60.0 / (float(d["rpm"]) * rate)
+	if gun_anim and fire_frames.size() == 2:
+		# NZ:P speed (10 frames a second), squeezed to fit before the next shot.
+		fire_elapsed = 0.0
+		fire_duration = minf((float(fire_frames[1]) - float(fire_frames[0])) / 10.0, fire_cooldown)
 	var spread: float = d["spread"]
 	if aiming and int(d["pellets"]) == 1:
 		spread *= 0.25
@@ -435,6 +443,8 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 	gun_anim = null
 	reload_frames = cfg.get("reload_frames", [])
 	reload_loop = cfg.get("reload_loop", [])
+	fire_frames = cfg.get("fire_frames", [])
+	fire_elapsed = -1.0
 	if gun_model:
 		var players := gun_model.find_children("*", "AnimationPlayer", true, false)
 		if not players.is_empty() and reload_frames.size() == 2:
@@ -475,14 +485,23 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 
 
-## Poses the gun model: its NZ:P reload while reloading, else its resting pose (frame 0).
-func _update_gun_anim() -> void:
+## Poses the gun model: its NZ:P reload while reloading, its shot just after firing, else its
+## resting pose (frame 0).
+func _update_gun_anim(delta: float) -> void:
 	if gun_anim == null:
 		return
 	if reloading > 0.0 and reload_total > 0.0:
+		fire_elapsed = -1.0
 		gun_anim.seek(_reload_frame(1.0 - reloading / reload_total) / 10.0, true)
 		gun_anim_posed = false
+	elif fire_elapsed >= 0.0 and fire_elapsed < fire_duration:
+		var a := float(fire_frames[0])
+		var b := float(fire_frames[1])
+		gun_anim.seek(lerpf(a, b, fire_elapsed / fire_duration) / 10.0, true)
+		fire_elapsed += delta
+		gun_anim_posed = false
 	elif not gun_anim_posed:
+		fire_elapsed = -1.0
 		gun_anim.seek(0.0, true)
 		gun_anim_posed = true
 
@@ -558,7 +577,7 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 		target += Vector3(-0.05, -0.05, 0)
 	viewmodel.position = viewmodel.position.lerp(target, clampf(16.0 * delta, 0, 1))
 	viewmodel.rotation.x = lerpf(viewmodel.rotation.x, -0.6 if tilt else 0.0, clampf(10.0 * delta, 0, 1))
-	_update_gun_anim()
+	_update_gun_anim(delta)
 	var target_h := 0.45 if downed else 1.62
 	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
 
