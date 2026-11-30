@@ -192,7 +192,9 @@ func _update_weapons(delta: float, sprinting: bool) -> void:
 	var w := _w()
 	var d: Dictionary = W.DATA[w["id"]]
 	if reloading > 0.0:
+		var before := 1.0 - reloading / reload_total
 		reloading -= delta
+		_play_reload_sounds(w["id"], before, 1.0 - maxf(reloading, 0.0) / reload_total)
 		if reloading <= 0.0:
 			var need: int = W.max_mag(w["id"], w["upgraded"]) - int(w["mag"])
 			var take := mini(need, int(w["reserve"]))
@@ -319,7 +321,7 @@ func start_reload() -> void:
 	reload_total = time
 	var missing: int = mini(W.max_mag(w["id"], w["upgraded"]) - int(w["mag"]), int(w["reserve"]))
 	reload_shells = clampi(missing, 1, 4)
-	Game.audio.play_weapon(w["id"], "reload")
+	_play_reload_sounds(w["id"], -1.0, 0.0)
 
 
 func switch_weapon() -> void:
@@ -504,6 +506,48 @@ func _update_gun_anim(delta: float) -> void:
 		fire_elapsed = -1.0
 		gun_anim.seek(0.0, true)
 		gun_anim_posed = true
+
+
+## Plays the reload sounds whose moment falls after progress `from` and up to `to` (0 to 1).
+func _play_reload_sounds(weapon_id: String, from: float, to: float) -> void:
+	var frames := reload_frames
+	var loop := reload_loop
+	if frames.size() != 2:
+		frames = Game.audio.reload_timeline(weapon_id)
+		loop = []
+	if frames.size() != 2:
+		return
+	for e in Game.audio.reload_events(weapon_id):
+		for t in reload_sound_times(float(e[0]), frames, loop, reload_shells):
+			if t > from and t <= to:
+				Game.audio.play(e[1])
+
+
+## When (0 to 1 through the reload) NZ:P frame `frame` is shown, matching _reload_frame:
+## frames runs [start, end]; a frame inside the shell loop comes once per shell. Empty if the
+## reload never shows that frame.
+static func reload_sound_times(frame: float, frames: Array, loop: Array, shells: int) -> Array[float]:
+	var a := float(frames[0])
+	var b := float(frames[1])
+	var out: Array[float] = []
+	if frame < a or frame > b:
+		return out
+	if loop.size() != 2:
+		out.append((frame - a) / (b - a))
+		return out
+	var la := float(loop[0])
+	var lb := float(loop[1])
+	var lead := la - a
+	var each := lb - la
+	var total := lead + each * shells + (b - lb)
+	if frame < la:
+		out.append((frame - a) / total)
+	elif frame < lb:
+		for k in shells:
+			out.append((lead + each * k + frame - la) / total)
+	else:
+		out.append((lead + each * shells + frame - lb) / total)
+	return out
 
 
 ## NZ:P frame for a reload `progress` (0 to 1) of the way through. With a shell loop, the

@@ -15,21 +15,8 @@ func _init() -> void:
 	_rng.seed = 20261128  # fixed so regenerated files are identical
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 
-	# Guns: name = (duration, start Hz, end Hz, noise gain, noise brightness 0..1)
-	_save("gun_pistol", _gunshot(0.14, 260.0, 90.0, 0.8, 0.7))
-	_save("gun_rifle", _gunshot(0.18, 200.0, 60.0, 1.0, 0.6))
-	_save("gun_smg", _gunshot(0.09, 300.0, 120.0, 0.8, 0.8))
-	_save("gun_shotgun", _gunshot(0.34, 150.0, 45.0, 1.4, 0.35))
-	_save("gun_revolver", _gunshot(0.26, 170.0, 50.0, 1.0, 0.5))
-	_save("gun_mg", _gunshot(0.13, 140.0, 55.0, 1.0, 0.45))
-	_save("gun_sniper", _gunshot(0.6, 120.0, 30.0, 1.2, 0.3))
-	_save("gun_plasma", _plasma_shot())
-
-	_save("reload_pistol", _clicks([0.0, 0.3, 0.55], [900.0, 1400.0, 600.0], 0.05))
-	_save("reload_rifle", _clicks([0.0, 0.45, 0.8, 1.05], [800.0, 1200.0, 500.0, 1500.0], 0.06))
-	_save("reload_shotgun", _clicks([0.1, 0.4, 0.7, 1.05], [1100.0, 1100.0, 1100.0, 350.0], 0.07))
-	_save("reload_mg", _clicks([0.0, 0.5, 1.0, 1.5, 2.0], [500.0, 900.0, 700.0, 450.0, 1300.0], 0.09))
-	_save("reload_plasma", _plasma_reload())
+	# Gunshots and reload sounds are NZ:P recordings in assets/audio/nzp/ (see its README),
+	# not generated here.
 
 	_save("zombie_groan_1", _groan(1.0, 85.0, 0.8, 4.0, 0.25))
 	_save("zombie_groan_2", _groan(1.25, 100.0, 0.7, 5.0, 0.35))
@@ -62,50 +49,7 @@ func _gunshot(dur: float, f0: float, f1: float, noise_gain: float, brightness: f
 	return out
 
 
-func _plasma_shot() -> PackedFloat32Array:
-	var n := int(0.32 * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var phase := 0.0
-	for i in n:
-		var k := float(i) / n
-		phase += TAU * lerpf(1400.0, 180.0, k) / RATE
-		var sq := 1.0 if sin(phase) >= 0.0 else -1.0
-		var env := minf(float(i) / (RATE * 0.003), 1.0) * pow(1.0 - k, 2.0)
-		out[i] = (sin(phase) * 0.6 + sq * 0.25) * env
-	return out
-
-
-func _plasma_reload() -> PackedFloat32Array:
-	var n := int(0.8 * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var phase := 0.0
-	for i in n:
-		var k := float(i) / n
-		phase += TAU * lerpf(300.0, 1300.0, k * k) / RATE
-		out[i] = sin(phase) * sin(k * PI) * 0.6
-	return _place(out, _click(1800.0, 0.05), 0.75)
-
-
 ## One short mechanical click: a noise burst plus a tone with a fast decay.
-func _click(freq: float, dur: float) -> PackedFloat32Array:
-	var n := int(dur * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	for i in n:
-		var k := float(i) / n
-		out[i] = (_rng.randf_range(-1.0, 1.0) * 0.5 + sin(TAU * freq * i / RATE) * 0.5) * pow(1.0 - k, 5.0)
-	return out
-
-
-func _clicks(times: Array, freqs: Array, dur: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for i in times.size():
-		out = _place(out, _click(freqs[i], dur), times[i])
-	return out
-
-
 ## Low raspy sawtooth with vibrato and a falling pitch. rasp 0..1 mixes in noise.
 func _groan(dur: float, base: float, end_ratio: float, vib_hz: float, rasp: float) -> PackedFloat32Array:
 	var n := int(dur * RATE)

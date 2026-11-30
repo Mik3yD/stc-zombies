@@ -22,6 +22,11 @@ var _music_name := ""
 var _groan_timer := 0.0
 
 var _sfx_players: Array[AudioStreamPlayer] = []
+## Gunshots get their own voices; when all are busy the oldest is cut, so automatic fire
+## never drops a shot and never starves the other effects.
+var _gun_players: Array[AudioStreamPlayer] = []
+var _gun_next := 0
+var _gun_pitch_variation := 0.0
 var _groan_players: Array[AudioStreamPlayer3D] = []
 var _death_players: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
@@ -38,6 +43,7 @@ func _ready() -> void:
 	_max_distance = cfg["spatial"]["max_distance"]
 	_pitch_variation = cfg["spatial"]["pitch_variation"]
 	_music_name = cfg["music"]
+	_gun_pitch_variation = float(cfg.get("gun_pitch_variation", 0.0))
 
 	for sound_name in cfg["sounds"]:
 		var entry: Dictionary = cfg["sounds"][sound_name]
@@ -59,6 +65,10 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_sfx_players.append(p)
+	for i in int(cfg.get("gun_voices", 4)):
+		var g := AudioStreamPlayer.new()
+		add_child(g)
+		_gun_players.append(g)
 	_groan_players = _make_pool_3d(int(cfg["groan"]["max_voices"]), cfg["spatial"]["unit_size"], _max_distance)
 	_death_players = _make_pool_3d(int(cfg["death_voices"]), cfg["spatial"]["unit_size"], _max_distance)
 	_music = AudioStreamPlayer.new()
@@ -99,14 +109,41 @@ func play_at(sound_name: String, pos: Vector3) -> void:
 	_play_3d(_death_players, sound_name, pos)
 
 
-## Plays the fire or reload sound of a weapon. kind is "fire" or "reload".
+## Plays a weapon's fire sound (kind "fire"). Reload sounds play frame by frame, see reload_events.
 func play_weapon(weapon_id: String, kind: String) -> void:
 	if _streams.is_empty():
 		return
 	if not _weapon_sounds.has(weapon_id):
 		push_warning("Audio: no sounds configured for weapon '%s'" % weapon_id)
 		return
-	play(_weapon_sounds[weapon_id][kind])
+	if _gun_players.is_empty():
+		play(_weapon_sounds[weapon_id][kind])
+	else:
+		_play_gun(_weapon_sounds[weapon_id][kind])
+
+
+## A weapon's reload sounds as [NZ:P animation frame, sound name] pairs (empty if none).
+func reload_events(weapon_id: String) -> Array:
+	return _weapon_sounds.get(weapon_id, {}).get("reload", [])
+
+
+## The [start, end] frame timeline for a weapon with no animated model (empty if not set).
+func reload_timeline(weapon_id: String) -> Array:
+	return _weapon_sounds.get(weapon_id, {}).get("reload_frames", [])
+
+
+## Plays a gunshot on the next gun voice in turn (round-robin, so the one cut is the oldest),
+## with a slight random pitch so repeated shots don't sound identical.
+func _play_gun(sound_name: String) -> void:
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	var p := _gun_players[_gun_next]
+	_gun_next = (_gun_next + 1) % _gun_players.size()
+	p.stream = stream
+	p.volume_db = _volumes[sound_name]
+	p.pitch_scale = 1.0 + randf_range(-_gun_pitch_variation, _gun_pitch_variation)
+	p.play()
 
 
 ## Starts the looping music bed (no-op if it is already playing).
