@@ -13,6 +13,8 @@ func _initialize() -> void:
 func _process(delta: float) -> bool:
 	t += delta
 	game = root.get_node("/root/Game")
+	# Test runs never count toward the live community kill counter. Set every frame: restart() clears it.
+	game.cheats_used = true
 	var p = game.player
 	if p == null:
 		return false
