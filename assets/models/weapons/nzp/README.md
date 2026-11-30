@@ -18,6 +18,10 @@ https://github.com/nzp-team/assets (`source/models/weapons/`). Licensed under **
 
 The Plasma Popper has no NZ:P model and keeps its own look.
 
+`g_*.glb` (same sources) are the guns alone, lying on their side, for the Mystery Box: the
+arms and loose props (a speedloader, a spare shell) are cut away, and each gun is 1 unit long
+with its barrel along +X.
+
 ## Changes made for STC Zombies (2026-11-30)
 
 - Took the arms-and-gun mesh from each `mesh.blend` and froze it in its resting pose
@@ -26,6 +30,8 @@ The Plasma Popper has no NZ:P model and keeps its own look.
   `tools/asset-pipeline/nzp_viewmodel_to_glb.py`.
 - Moved each model into the view camera's space (x right, y up, looking down -z) and scaled it by 0.01.
 - Left out the spare meshes, rigs and test objects kept in the source files.
+- `v_colt`'s texture mapping is flipped top-to-bottom: its mesh was laid out for an
+  upside-down copy of `texture.png` (the shipped `v_colt.mdl_0.pcx` is that way up).
 - The `*_texture*.png` files next to the models are the built-in skins, which Godot copies
   out on import.
 

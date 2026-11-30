@@ -2,12 +2,14 @@
 Camera space: -Z forward, +Y up, +X right (same as a Godot Camera3D), in Blender units * SCALE.
 Usage (frame 1 is the idle pose; open untrusted .blend files with --disable-autoexec):
   blender -b --disable-autoexec <nzp>/source/models/weapons/m1911/v_colt/mesh.blend \\
-    --python tools/asset-pipeline/nzp_viewmodel_to_glb.py -- v_colt assets/models/weapons/nzp/v_colt.glb 1
+    --python tools/asset-pipeline/nzp_viewmodel_to_glb.py -- v_colt assets/models/weapons/nzp/v_colt.glb 1 flipv
+Add "gun" for the arm-free, side-on Mystery Box model (g_*.glb). v_colt needs "flipv".
 The skin is texture_0.png (or texture.png) next to mesh.blend."""
 import bpy, sys, os
 from mathutils import Matrix
 argv = sys.argv[sys.argv.index("--")+1:]
 name, out, frame = argv[0], argv[1], int(argv[2])
+flags = argv[3:]  # "gun": gun only, for the Mystery Box; "flipv": the UVs were laid out for an upside-down skin (v_colt)
 SCALE = 0.01
 d = os.path.dirname(bpy.data.filepath)
 tex = os.path.join(d, "texture_0.png")
@@ -31,6 +33,77 @@ cs = [(v.co.x, v.co.z, -v.co.y) for v in me.vertices]
 print("BOUNDS", name, "x", round(min(c[0] for c in cs),3), round(max(c[0] for c in cs),3),
       "y", round(min(c[1] for c in cs),3), round(max(c[1] for c in cs),3),
       "z", round(min(c[2] for c in cs),3), round(max(c[2] for c in cs),3), "lens", cam.data.lens, "angle_deg", round(cam.data.angle*57.2958,1))
+if "flipv" in flags:
+    for layer in me.uv_layers:
+        for d_ in layer.data:
+            d_.uv.y = 1.0 - d_.uv.y
+if "gun" in flags:
+    # Gun only, for the Mystery Box: drop the arms (mesh islands textured from the sleeve and
+    # hand area at the top-left of the atlas), then lay the gun on its side: barrel along +X,
+    # top along +Y, centred, 1 unit long.
+    import bmesh, numpy as np
+    bm = bmesh.new(); bm.from_mesh(me)
+    uv = bm.loops.layers.uv.active
+    seen, arm_faces = set(), []
+    for f in bm.faces:
+        if f.index in seen: continue
+        island, stack = [], [f]
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); island.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index); stack.append(h)
+        uvs = [l[uv].uv for g in island for l in g.loops]
+        u = sum(p.x for p in uvs) / len(uvs); v_img = 1.0 - sum(p.y for p in uvs) / len(uvs)
+        if v_img < 0.47 and u < 0.8:
+            arm_faces += island
+    bmesh.ops.delete(bm, geom=arm_faces, context='FACES')
+    # Drop loose props parked away from the gun (a speedloader, a spare shell): small islands
+    # (under a tenth of the faces) whose centre is outside the bulk of the gun (5th-95th
+    # percentile of all vertices, grown by a quarter of its size).
+    bm.faces.ensure_lookup_table()
+    seen, islands = set(), []
+    for f in bm.faces:
+        if f.index in seen: continue
+        island, stack = [], [f]
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); island.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index); stack.append(h)
+        islands.append(island)
+    def bounds(isl):
+        pts = np.array([tuple(v.co) for g in isl for v in g.verts])
+        return pts.min(0), pts.max(0)
+    allv = np.array([tuple(v.co) for v in bm.verts])
+    lo, hi = np.percentile(allv, 5, 0), np.percentile(allv, 95, 0)
+    grow = (hi - lo).max() / 4
+    stray = []
+    for isl in islands:
+        a, b = bounds(isl); mid_ = (a + b) / 2
+        small = len(isl) < len(bm.faces) / 10
+        if small and (np.any(mid_ < lo - grow) or np.any(mid_ > hi + grow)):
+            stray += isl
+    bmesh.ops.delete(bm, geom=stray, context='FACES')
+    bm.to_mesh(me); bm.free()
+    c = np.array([(v.co.x, v.co.z, -v.co.y) for v in me.vertices])
+    mid = (c.min(0) + c.max(0)) / 2
+    w, vecs = np.linalg.eigh(np.cov((c - mid).T))
+    ax = vecs[:, np.argmax(w)]
+    if ax[2] > 0: ax = -ax                       # barrel points away from the camera
+    up = np.array([0.0, 1.0, 0.0]); up = up - ax * up.dot(ax); up /= np.linalg.norm(up)
+    side = np.cross(ax, up)
+    local = np.stack([(c - mid) @ ax, (c - mid) @ up, (c - mid) @ side], 1)
+    local -= (local.min(0) + local.max(0)) / 2
+    local /= np.ptp(local[:, 0])
+    for v, p in zip(me.vertices, local):
+        v.co = (p[0], -p[2], p[1])               # glTF export turns this back into (x, y, z)
+    me.update()
+    print("GUN", name, "faces", len(me.polygons), "size", np.round(np.ptp(local, 0), 3))
 mat = bpy.data.materials.new(name)
 mat.use_nodes = True
 nt = mat.node_tree

@@ -22,6 +22,12 @@ var lid: MeshInstance3D
 var name_label: Label3D
 var beam: MeshInstance3D
 var glow: OmniLight3D
+## The gun floating between the box and the open lid: cycles while rolling, then shows the offer.
+var gun_display: Node3D
+var gun_shown := ""
+## data/weapon_models.json "models", and the loaded box gun scenes.
+static var _models: Dictionary = {}
+static var _scenes := {}
 
 
 func _ready() -> void:
@@ -46,6 +52,15 @@ func _ready() -> void:
 	beam.material_override = beam_mat
 	glow = Geo.light(self, Vector3(0, 1.4, -0.8), Color(0.4, 0.8, 1.0), 1.2, 4.0)
 	InteractArea.create(self, Vector3(2.6, 2.5, 3.0), Vector3(0, 1.2, -0.8))
+	gun_display = Node3D.new()
+	# Just in front of the beam (which is 0.5 m deep) so the beam doesn't haze over it.
+	gun_display.position = Vector3(0, 0.6, -0.32)
+	gun_display.visible = false
+	add_child(gun_display)
+	if _models.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/weapon_models.json"))
+		if parsed is Dictionary:
+			_models = parsed.get("models", {})
 	_place()
 
 
@@ -61,7 +76,9 @@ func _process(delta: float) -> void:
 			cycle_timer -= delta
 			if cycle_timer <= 0.0:
 				cycle_timer = 0.12
-				name_label.text = W.DATA[W.BOX_POOL[randi() % W.BOX_POOL.size()]]["name"]
+				var id: String = W.BOX_POOL[randi() % W.BOX_POOL.size()]
+				name_label.text = W.DATA[id]["name"]
+				_show_gun(id)
 			if timer <= 0.0:
 				_finish_roll()
 		State.OFFERING:
@@ -75,6 +92,7 @@ func _finish_roll() -> void:
 	if uses > 3 and locations.size() > 1 and randf() < 0.15:
 		state = State.MOVING
 		name_label.text = "TEDDY BEAR — bye bye!"
+		gun_display.visible = false
 		Game.refund(COST)
 		Game.message.emit("The box is moving...")
 		await get_tree().create_timer(2.5).timeout
@@ -95,6 +113,7 @@ func _finish_roll() -> void:
 		pool = W.BOX_POOL.duplicate()
 	offered_id = pool[randi() % pool.size()]
 	name_label.text = W.DATA[offered_id]["name"]
+	_show_gun(offered_id)
 	state = State.OFFERING
 	timer = OFFER_TIME
 
@@ -103,7 +122,39 @@ func _close() -> void:
 	state = State.IDLE
 	offered_id = ""
 	name_label.text = ""
+	gun_display.visible = false
 	create_tween().tween_property(lid, "position:y", 0.84, 0.2)
+
+
+## Shows this weapon's gun (data/weapon_models.json "box_scene") lying on its side above the box,
+## or a block in the weapon's colour if it has none.
+func _show_gun(id: String) -> void:
+	gun_display.visible = true
+	if id == gun_shown:
+		return
+	gun_shown = id
+	for c in gun_display.get_children():
+		c.queue_free()
+	var entry: Dictionary = _models.get(id, {})
+	var length := float(entry.get("box_length", 0.6))
+	var path := String(entry.get("box_scene", ""))
+	if path != "" and not _scenes.has(path):
+		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	var scene: PackedScene = _scenes.get(path)
+	if scene:
+		var gun := scene.instantiate() as Node3D
+		gun.scale = Vector3.ONE * length
+		gun_display.add_child(gun)
+		for mi in gun.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for s in m.mesh.get_surface_count():
+				var mat := m.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat:
+					# Self-lit so it reads clearly in the box's blue light (these models are only used here).
+					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+					mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	else:
+		Geo.deco(gun_display, Vector3.ZERO, Vector3(length, 0.12, 0.08), W.DATA[id]["color"])
 
 
 func get_prompt(_player: Node) -> String:
@@ -123,6 +174,9 @@ func interact(player: Node) -> void:
 				timer = ROLL_TIME
 				cycle_timer = 0.0
 				create_tween().tween_property(lid, "position:y", 1.3, 0.3)
+				# The gun rises out of the box while it rolls, ending just under the open lid.
+				gun_display.position.y = 0.6
+				create_tween().tween_property(gun_display, "position:y", 1.05, ROLL_TIME * 0.8)
 		State.OFFERING:
 			player.give_weapon(offered_id)
 			_close()
