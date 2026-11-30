@@ -11,6 +11,7 @@ extends "res://scripts/zombie.gd"
 ##   main_boss.retreat_seconds  the main boss leaves after this long, keeping its remaining health
 ##   later_boss_growth          per-boss multiplier on health, damage and size, applied once for
 ##                              each boss after the main boss is dead (1st later boss = main * g^1)
+##   max_size                   no boss grows past this size, so it fits under doors and hallway ceilings
 
 const CONFIG_PATH := "res://data/boss_rounds.json"
 
@@ -67,7 +68,7 @@ static func stats_for(cfg: Dictionary, later_index: int) -> Dictionary:
 	return {
 		"health": int(float(main["health"]) * pow(float(growth["health"]), later_index)),
 		"damage": int(float(main["damage"]) * pow(float(growth["damage"]), later_index)),
-		"size": float(main["size"]) * pow(float(growth["size"]), later_index),
+		"size": minf(float(main["size"]) * pow(float(growth["size"]), later_index), float(cfg.get("max_size", INF))),
 		"speed_type": main["speed_type"],
 		"retreat_seconds": float(main["retreat_seconds"]),
 	}

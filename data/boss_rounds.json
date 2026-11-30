@@ -1,9 +1,11 @@
 {
+	"_comment": "max_size caps every boss's size (1.0 = a normal 1.8 m zombie). At 1.6 a boss is 2.9 m tall, under the 3.0 m doors and the 3.2 m theatre hallways; any taller and it gets stuck and never reaches the player.",
 	"interval": 15,
+	"max_size": 1.6,
 	"main_boss": {
 		"health": 30000,
 		"damage": 100,
-		"size": 2.0,
+		"size": 1.6,
 		"speed_type": "walk",
 		"retreat_seconds": 120.0
 	},
