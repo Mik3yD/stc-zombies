@@ -29,6 +29,15 @@ var aim_offset := Vector3(-0.22, 0.08, 0.12)
 var muzzle_light: OmniLight3D
 ## Loaded from data/weapon_models.json.
 var model_cfg: Dictionary = {}
+## The current gun model's NZ:P animation (null for a static model or the box gun).
+var gun_anim: AnimationPlayer = null
+## This gun's reload in NZ:P frames (10 a second): [start, end], and the optional
+## [start, end] of one shell going in, repeated once per shell loaded.
+var reload_frames: Array = []
+var reload_loop: Array = []
+var reload_total := 0.0
+var reload_shells := 1
+var gun_anim_posed := false
 
 var max_health := 100
 var health := 100.0
@@ -299,6 +308,9 @@ func start_reload() -> void:
 	if perks.has("fast_hands"):
 		time *= 0.5
 	reloading = time
+	reload_total = time
+	var missing: int = mini(W.max_mag(w["id"], w["upgraded"]) - int(w["mag"]), int(w["reserve"]))
+	reload_shells = clampi(missing, 1, 4)
 	Game.audio.play_weapon(w["id"], "reload")
 
 
@@ -420,6 +432,16 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 			gun_model = (load(scene_path) as PackedScene).instantiate()
 			gun_root.add_child(gun_model)
 	gun_mesh.visible = gun_model == null
+	gun_anim = null
+	reload_frames = cfg.get("reload_frames", [])
+	reload_loop = cfg.get("reload_loop", [])
+	if gun_model:
+		var players := gun_model.find_children("*", "AnimationPlayer", true, false)
+		if not players.is_empty() and reload_frames.size() == 2:
+			gun_anim = players[0]
+			gun_anim.play(gun_anim.get_animation_list()[0])
+			gun_anim.pause()
+			gun_anim_posed = false
 	if gun_model == null:
 		aim_offset = Vector3(-0.22, 0.08, 0.12)
 		muzzle_light.position = Vector3(0.22, -0.15, -0.8)
@@ -430,7 +452,9 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 	gun_model.scale = Vector3(size * fit, size * fit, size)
 	gun_model.position = _vec3(cfg.get("position", [0, 0, 0]))
 	# Front sight in camera space: aiming moves it onto the crosshair, the muzzle flash sits there.
-	var sight := gun_model.position + gun_model.scale * _front_sight(gun_model)
+	# Animated models carry a "Sight" marker; the mesh of a skinned model is not in its resting pose.
+	var marker := gun_model.find_child("Sight", true, false) as Node3D
+	var sight := gun_model.position + gun_model.scale * (marker.position if marker else _front_sight(gun_model))
 	aim_offset = Vector3(-sight.x, -sight.y, 0.0) + _vec3(cfg.get("aim_position", [0, 0, 0]))
 	muzzle_light.position = sight + _vec3(cfg.get("muzzle", [0, 0, 0]))
 	# Pixel-art textures stay crisp; Pack-a-Punch adds a purple glow over the model.
@@ -449,6 +473,39 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 			var mat := m.mesh.surface_get_material(s) as BaseMaterial3D
 			if mat:
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+
+
+## Poses the gun model: its NZ:P reload while reloading, else its resting pose (frame 0).
+func _update_gun_anim() -> void:
+	if gun_anim == null:
+		return
+	if reloading > 0.0 and reload_total > 0.0:
+		gun_anim.seek(_reload_frame(1.0 - reloading / reload_total) / 10.0, true)
+		gun_anim_posed = false
+	elif not gun_anim_posed:
+		gun_anim.seek(0.0, true)
+		gun_anim_posed = true
+
+
+## NZ:P frame for a reload `progress` (0 to 1) of the way through. With a shell loop, the
+## frames run start -> loop start, the loop once per shell, then loop end -> end.
+func _reload_frame(progress: float) -> float:
+	var a := float(reload_frames[0])
+	var b := float(reload_frames[1])
+	if reload_loop.size() != 2:
+		return lerpf(a, b, progress)
+	var la := float(reload_loop[0])
+	var lb := float(reload_loop[1])
+	var lead := la - a
+	var each := lb - la
+	var total := lead + each * reload_shells + (b - lb)
+	var f := progress * total
+	if f < lead:
+		return a + f
+	f -= lead
+	if f < each * reload_shells:
+		return la + fmod(f, each)
+	return lb + (f - each * reload_shells)
 
 
 ## Highest point of the front tenth of the model (the barrel end), in the model's own space.
@@ -493,12 +550,15 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 	var bob := Vector3(sin(bob_time) * 0.012, abs(cos(bob_time)) * 0.012, 0) if moving else Vector3.ZERO
 	var target := aim_offset if aiming else Vector3.ZERO
 	target += bob + Vector3(0, 0, recoil)
-	if reloading > 0.0:
+	# Guns with an NZ:P reload animation don't also dip and tilt.
+	var tilt := reloading > 0.0 and gun_anim == null
+	if tilt:
 		target += Vector3(0, -0.12, 0)
 	if sprinting:
 		target += Vector3(-0.05, -0.05, 0)
 	viewmodel.position = viewmodel.position.lerp(target, clampf(16.0 * delta, 0, 1))
-	viewmodel.rotation.x = lerpf(viewmodel.rotation.x, -0.6 if reloading > 0.0 else 0.0, clampf(10.0 * delta, 0, 1))
+	viewmodel.rotation.x = lerpf(viewmodel.rotation.x, -0.6 if tilt else 0.0, clampf(10.0 * delta, 0, 1))
+	_update_gun_anim()
 	var target_h := 0.45 if downed else 1.62
 	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
 

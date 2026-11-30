@@ -24,10 +24,11 @@ with its barrel along +X.
 
 ## Changes made for STC Zombies (2026-11-30)
 
-- Took the arms-and-gun mesh from each `mesh.blend` and froze it in its resting pose
-  (frame 1, NZ:P's idle frame), then exported it as a static `.glb` with the first skin
-  (`texture_0.png`, or `texture.png`) built in. The script is
-  `tools/asset-pipeline/nzp_viewmodel_to_glb.py`.
+- Exported the arms-and-gun mesh from each `mesh.blend` with its rig and its NZ:P
+  animation, sampled at 10 frames a second (frame 0 is the resting pose), with the first
+  skin (`texture_0.png`, or `texture.png`) built in. The game plays the reload part of it.
+  A `Sight` marker in each `v_*.glb` is the front sight in the resting pose. The script is
+  `tools/asset-pipeline/nzp_viewmodel_to_glb.py` (flag `anim`).
 - Moved each model into the view camera's space (x right, y up, looking down -z) and scaled it by 0.01.
 - Left out the spare meshes, rigs and test objects kept in the source files.
 - `v_colt`'s texture mapping is flipped top-to-bottom: its mesh was laid out for an

@@ -2,8 +2,9 @@
 Camera space: -Z forward, +Y up, +X right (same as a Godot Camera3D), in Blender units * SCALE.
 Usage (frame 1 is the idle pose; open untrusted .blend files with --disable-autoexec):
   blender -b --disable-autoexec <nzp>/source/models/weapons/m1911/v_colt/mesh.blend \\
-    --python tools/asset-pipeline/nzp_viewmodel_to_glb.py -- v_colt assets/models/weapons/nzp/v_colt.glb 1 flipv
-Add "gun" for the arm-free, side-on Mystery Box model (g_*.glb). v_colt needs "flipv".
+    --python tools/asset-pipeline/nzp_viewmodel_to_glb.py -- v_colt assets/models/weapons/nzp/v_colt.glb 1 anim flipv
+Flags: "anim" keeps the rig and its animation (the v_*.glb the game uses); "gun" makes the arm-free,
+side-on Mystery Box model (g_*.glb); without either it bakes one static frame. v_colt needs "flipv".
 The skin is texture_0.png (or texture.png) next to mesh.blend."""
 import bpy, sys, os
 from mathutils import Matrix
@@ -105,6 +106,56 @@ if "gun" in flags:
     me.update()
     print("GUN", name, "faces", len(me.polygons), "size", np.round(np.ptp(local, 0), 3))
 mat = bpy.data.materials.new(name)
+if "anim" in flags:
+    # Animated: keep the mesh, its rig and the rig's action ("anim", sampled at 10 fps so the
+    # NZ:P frame N, counted from 0, is at N / 10 s). A "Root" node moves it all into camera
+    # space and an empty "Sight" marks the front sight in the resting pose (frame `frame`).
+    import numpy as np
+    c = np.array([(v.co.x, v.co.z, -v.co.y) for v in me.vertices])
+    cut = c[:, 2].min() + np.ptp(c[:, 2]) * 0.1
+    front = c[c[:, 2] <= cut]
+    sight = front[np.argmax(front[:, 1])]
+    to_cam = Matrix.Scale(SCALE, 4) @ conv @ cam.matrix_world.inverted()
+    if "flipv" in flags:
+        for layer in src.data.uv_layers:
+            for d_ in layer.data:
+                d_.uv.y = 1.0 - d_.uv.y
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = bpy.data.images.load(tex); ti.interpolation = 'Closest'
+    nt.links.new(ti.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.8
+    src.data.materials.clear(); src.data.materials.append(mat)
+    for p in src.data.polygons: p.material_index = 0
+    for m in list(src.modifiers):
+        if m.type != 'ARMATURE': src.modifiers.remove(m)
+    rigs = {m.object for m in src.modifiers if m.type == 'ARMATURE' and m.object}
+    keep = {src} | rigs
+    for o in list(keep):
+        p = o.parent
+        while p: keep.add(p); p = p.parent
+    for o in list(bpy.data.objects):
+        if o not in keep: bpy.data.objects.remove(o)
+    bpy.data.meshes.remove(me)
+    root = bpy.data.objects.new("Root", None); sc.collection.objects.link(root)
+    root.matrix_world = to_cam
+    for o in keep:
+        if o.parent is None:
+            o.parent = root; o.matrix_parent_inverse = Matrix.Identity(4)
+    marker = bpy.data.objects.new("Sight", None); sc.collection.objects.link(marker)
+    marker.location = (sight[0], -sight[2], sight[1])
+    for r in rigs:
+        act = r.animation_data.action
+        act.name = "anim"
+        sc.frame_start, sc.frame_end = int(act.frame_range[0]), int(act.frame_range[1])
+        print("ANIM", name, "rig", r.name, "frames", tuple(act.frame_range), "sight", np.round(sight, 4))
+    sc.render.fps, sc.render.fps_base = 10, 1.0
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=False, export_animations=True,
+                              export_animation_mode='ACTIVE_ACTIONS', export_force_sampling=True,
+                              export_skins=True, export_morph=False, export_apply=False)
+    print("WROTE", out)
+    sys.exit(0)
 mat.use_nodes = True
 nt = mat.node_tree
 bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
