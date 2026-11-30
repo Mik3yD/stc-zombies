@@ -1,0 +1,35 @@
+{
+	"_comment": "Zombie looks (scripts/zombie.gd). The NZ:P zombie is CC BY-SA 4.0, see assets/models/zombies/nzp/README.md. scale makes it about 1.8 m tall; head_height is metres above the feet where its head starts (hits above it are headshots); head_bone is hidden on a headshot kill. skins: one is picked per zombie. yaw_degrees turns the model to face the way it walks. animations lists, per role, the clip names to use; random_roles pick one of their clips per zombie.",
+	"models": [
+		{
+			"name": "nzp",
+			"scene": "res://assets/models/zombies/nzp/nzp_zombie.glb",
+			"scale": 0.02507,
+			"head_height": 1.51,
+			"head_bone": "head",
+			"skins": [
+				"res://assets/models/zombies/nzp/zombie_skin_0.png",
+				"res://assets/models/zombies/nzp/zombie_skin_1.png",
+				"res://assets/models/zombies/nzp/zombie_skin_2.png",
+				"res://assets/models/zombies/nzp/zombie_skin_3.png",
+				"res://assets/models/zombies/nzp/zombie_skin_4.png",
+				"res://assets/models/zombies/nzp/zombie_skin_5.png",
+				"res://assets/models/zombies/nzp/zombie_skin_6.png"
+			]
+		}
+	],
+	"boss_model": "nzp",
+	"yaw_degrees": 90.0,
+	"animations": {
+		"idle": ["idle"],
+		"walk": ["walk", "walk_b", "walk_c"],
+		"run": ["jog"],
+		"sprint": ["run"],
+		"attack": ["swipe"],
+		"break": ["rip_board"],
+		"climb": ["climb"],
+		"death": ["death", "death_b", "death_c"]
+	},
+	"random_roles": ["walk", "death"],
+	"looping": ["idle", "walk", "run", "sprint", "attack", "break"]
+}

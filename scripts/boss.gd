@@ -89,8 +89,8 @@ func _ready() -> void:
 	attack_range *= body_size
 	head_height *= body_size  # the head mesh is scaled and raised by body_size below
 	for c in get_children():
-		if c is MeshInstance3D:
-			c.scale = Vector3.ONE * body_size
+		if c is MeshInstance3D or c == model:
+			c.scale *= body_size
 			c.position *= body_size
 		elif c is CollisionShape3D:
 			var shape := (c as CollisionShape3D).shape as CapsuleShape3D
@@ -102,7 +102,17 @@ func _ready() -> void:
 	Game.on_boss_hurt(self)
 
 
+## The boss always uses data/zombie_models.json's "boss_model".
+func _pick_model() -> Dictionary:
+	var cfg := _load_models()
+	for m in cfg.get("models", []):
+		if m.get("name") == cfg.get("boss_model"):
+			return m
+	return super()
+
+
 func _process(delta: float) -> void:
+	super(delta)  # flash and animation
 	if not retreats or state == State.DEAD or get_tree().paused:
 		return
 	retreat_left -= delta

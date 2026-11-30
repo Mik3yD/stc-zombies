@@ -1,5 +1,14 @@
 # Credits
 
+## Zombie model, animations and skins
+
+"Zombie" (`assets/models/zombies/nzp/`) by the **NZ:P Team**, from Nazi Zombies: Portable —
+https://github.com/nzp-team/assets — licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Changed: converted to glTF, split into animation clips, swastika emblems removed from the
+skins. The changed files are shared under CC BY-SA 4.0. See
+`assets/models/zombies/nzp/README.md`.
+
 ## First-person guns
 
 The arms-and-gun models (`assets/models/weapons/nzp/`) are by the **NZ:P Team**, from Nazi

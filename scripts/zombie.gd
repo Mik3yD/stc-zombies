@@ -9,6 +9,16 @@ const ATTACK_COOLDOWN := 1.0
 ## Height above the feet where the head starts (bottom of the head mesh); hits above it are headshots.
 const HEAD_HEIGHT := 1.42
 const SPEEDS := {"walk": 1.2, "run": 3.2, "sprint": 4.6}
+## Which model each zombie uses, its size, headshot height and animation names.
+const MODELS_PATH := "res://data/zombie_models.json"
+
+## Shared by all zombies: data/zombie_models.json and the loaded model scenes.
+static var _models_cfg: Dictionary = {}
+static var _models_loaded := false
+static var _scenes := {}
+static var _flash_mat: StandardMaterial3D = null
+## One material per skin texture path, shared by every zombie wearing it.
+static var _skin_mats := {}
 
 var state: State = State.APPROACH
 var barrier: Node3D
@@ -33,6 +43,17 @@ var attack_range := ATTACK_RANGE
 var head_height := HEAD_HEIGHT
 ## True for enemies that an Insta-Kill power-up must not one-shot.
 var instakill_immune := false
+## The imported model (null when the simple shapes are used instead).
+var model: Node3D = null
+var model_meshes: Array[MeshInstance3D] = []
+var anim: AnimationPlayer = null
+var anim_names := {}
+var current_anim := ""
+var skeleton: Skeleton3D = null
+var head_bone := -1
+var head_popped := false
+## True while close enough to hit the player (plays the attack animation).
+var attacking := false
 
 
 func setup(b: Node3D, hp: int, spd: String) -> void:
@@ -73,7 +94,151 @@ func _ready() -> void:
 	board_timer = randf_range(0.6, 1.2)
 
 
+## Uses a model from data/zombie_models.json; falls back to simple shapes if none loads.
 func _build_body() -> void:
+	var entry := _pick_model()
+	if entry.is_empty() or not _build_model(entry):
+		_build_shapes()
+
+
+static func _load_models() -> Dictionary:
+	if _models_loaded:
+		return _models_cfg
+	_models_loaded = true
+	if not FileAccess.file_exists(MODELS_PATH):
+		push_warning("Zombie: %s is missing, using simple shapes" % MODELS_PATH)
+		return _models_cfg
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MODELS_PATH))
+	if parsed is Dictionary:
+		_models_cfg = parsed
+	else:
+		push_warning("Zombie: %s is not valid JSON, using simple shapes" % MODELS_PATH)
+	return _models_cfg
+
+
+## A random model entry; a boss overrides this.
+func _pick_model() -> Dictionary:
+	var list: Array = _load_models().get("models", [])
+	if list.is_empty():
+		return {}
+	return list[randi() % list.size()]
+
+
+func _build_model(entry: Dictionary) -> bool:
+	var path := String(entry.get("scene", ""))
+	if not _scenes.has(path):
+		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	var scene: PackedScene = _scenes[path]
+	if scene == null:
+		push_warning("Zombie: can't load %s, using simple shapes" % path)
+		return false
+	model = scene.instantiate()
+	model.scale = Vector3.ONE * float(entry.get("scale", 1.0))
+	model.rotation.y = deg_to_rad(float(_models_cfg.get("yaw_degrees", 180.0)))
+	add_child(model)
+	head_height = float(entry.get("head_height", HEAD_HEIGHT))
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		model_meshes.append(n as MeshInstance3D)
+	var skins: Array = entry.get("skins", [])
+	if not skins.is_empty():
+		var skin := _skin_material(String(skins[randi() % skins.size()]))
+		if skin:
+			for m in model_meshes:
+				m.material_override = skin
+	var skels := model.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		skeleton = skels[0]
+		head_bone = skeleton.find_bone(String(entry.get("head_bone", "Head")))
+	var players := model.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		anim = players[0]
+		# Advanced by hand in _process, so the head can be hidden after each pose update.
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		# Roles in "random_roles" pick one of their clips per zombie; others take the first found.
+		var roles: Dictionary = _models_cfg.get("animations", {})
+		var random_roles: Array = _models_cfg.get("random_roles", [])
+		for role in roles:
+			var found: Array = []
+			for clip in roles[role]:
+				if anim.has_animation(clip):
+					found.append(clip)
+			if not found.is_empty():
+				anim_names[role] = found[randi() % found.size()] if role in random_roles else found[0]
+		for role in _models_cfg.get("looping", []):
+			if anim_names.has(role):
+				anim.get_animation(anim_names[role]).loop_mode = Animation.LOOP_LINEAR
+		_play("idle")
+	return true
+
+
+## Pixel-sharp material for a skin texture, or null if it can't be loaded.
+static func _skin_material(path: String) -> StandardMaterial3D:
+	if _skin_mats.has(path):
+		return _skin_mats[path]
+	var mat: StandardMaterial3D = null
+	if ResourceLoader.exists(path):
+		mat = StandardMaterial3D.new()
+		mat.albedo_texture = load(path)
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		mat.roughness = 1.0
+	else:
+		push_warning("Zombie: skin %s is missing, keeping the model's own" % path)
+	_skin_mats[path] = mat
+	return mat
+
+
+func _play(role: String) -> void:
+	if anim == null or not anim_names.has(role):
+		return
+	var clip: String = anim_names[role]
+	if clip == current_anim:
+		return
+	current_anim = clip
+	anim.play(clip, 0.2)
+
+
+func _set_flash(on: bool) -> void:
+	if model == null:
+		if skin_mat:
+			skin_mat.albedo_color = Color(0.9, 0.2, 0.2) if on else skin_color
+		return
+	if _flash_mat == null:
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flash_mat.albedo_color = Color(0.9, 0.1, 0.1, 0.55)
+	for m in model_meshes:
+		m.material_overlay = _flash_mat if on else null
+
+
+func _process(delta: float) -> void:
+	if flash_timer > 0.0:
+		flash_timer -= delta
+		if flash_timer <= 0.0:
+			_set_flash(false)
+	if anim == null:
+		return
+	match state:
+		State.DEAD:
+			_play("death")
+		State.CLIMBING:
+			_play("climb")
+		State.BREAKING:
+			_play("break" if anim_names.has("break") else "attack")
+		_:
+			if attacking:
+				_play("attack")
+			elif Vector2(velocity.x, velocity.z).length() < 0.1:
+				_play("idle")
+			else:
+				_play(speed_type if anim_names.has(speed_type) else ("walk" if speed_type == "walk" else "run"))
+	anim.advance(delta)
+	if head_popped and head_bone >= 0:
+		skeleton.set_bone_pose_scale(head_bone, Vector3.ONE * 0.001)
+
+
+## The original look, used when no model loads.
+func _build_shapes() -> void:
 	skin_color = Color(0.35, 0.45, 0.3).lerp(Color(0.45, 0.42, 0.35), randf())
 	skin_mat = StandardMaterial3D.new()
 	skin_mat.albedo_color = skin_color
@@ -139,11 +304,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if Game.player == null:
 		return
-
-	if flash_timer > 0.0:
-		flash_timer -= delta
-		if flash_timer <= 0.0:
-			skin_mat.albedo_color = skin_color
 
 	if global_position.y < -10.0:
 		Game.on_zombie_lost(self)
@@ -221,7 +381,8 @@ func _do_chase(delta: float) -> void:
 	var ppos := Game.player.global_position
 	var to_player := ppos - global_position
 	to_player.y = 0.0
-	if to_player.length() < attack_range:
+	attacking = to_player.length() < attack_range
+	if attacking:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_face(to_player)
@@ -263,7 +424,7 @@ func take_damage(amount: float, headshot: bool, melee: bool) -> void:
 	if Game.is_instakill() and not instakill_immune:
 		amount = health
 	health -= int(amount)
-	skin_mat.albedo_color = Color(0.9, 0.2, 0.2)
+	_set_flash(true)
 	flash_timer = 0.08
 	# +10 for every bullet or knife hit, the killing one included; the kill bonus comes after it.
 	Game.add_points(10)
@@ -280,10 +441,16 @@ func die(headshot: bool, melee: bool, award: bool) -> void:
 	collision_mask = 1
 	Game.audio.play_at("zombie_death", global_position)
 	Game.on_zombie_killed(self, headshot, melee, award)
+	_set_flash(false)
 	if headshot:
-		head_mesh.visible = false
+		if head_mesh:
+			head_mesh.visible = false
+		head_popped = true
 	var t := create_tween()
-	t.tween_property(self, "rotation:x", deg_to_rad(80), 0.35).set_ease(Tween.EASE_IN)
+	if anim == null:
+		t.tween_property(self, "rotation:x", deg_to_rad(80), 0.35).set_ease(Tween.EASE_IN)
+	else:
+		t.tween_interval(0.35)  # the Death animation plays from _process
 	t.tween_interval(2.5)
 	t.tween_property(self, "position:y", position.y - 1.0, 1.2)
 	t.tween_callback(queue_free)
