@@ -8,10 +8,13 @@ extends RefCounted
 ##                          AA–HH sits in a pit down to y=-1.6; the rear block A–J climbs to y=4.05.
 ##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
 ##                          opens into the room at row E (z 19.95), goes through the back wall and opens
-##                          up into an exit lobby (z 28.7..33.2) with a boarded exit door zombies break in.
+##                          up into an exit lobby (z 28.7..33.2). The east lobby has a boarded exit door
+##                          zombies break in, the Second Chance Soda machine and a pile of rubble; the west
+##                          lobby has the Cinema Exit, a door into a corridor to the Cineplex.
 ##                          Projection booth behind the back wall above row J: zombies break in through its
 ##                          window, and the projector's beam throws their shadows on the screen.
-##  Stage 2  CINEPLEX       Round lobby west of the theatre. Other auditorium doors are boarded windows.
+##  Stage 2  CINEPLEX       Round lobby west of the theatre, reached by a corridor from the west exit lobby.
+##                          Other auditorium doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
 ##  Stage 3  FOOD COURT     Curved corridor heading west, opening into the food court plaza.
 ##  Stage 4  UPPER LEVEL    The store loop around a central block of shops.
@@ -34,6 +37,10 @@ const HALL_MOUTH_Z := 19.95  ## where the tunnel opens into the theatre (row E)
 const HALL_H := 3.2        ## tunnel / lobby ceiling height
 const LOBBY_X := 3.0       ## exit lobby runs from |x| = LOBBY_X to the side wall
 const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door)
+const RUBBLE_X := 5.6      ## the east lobby's rubble runs from its inner wall out to this x
+const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → Cineplex corridor)
+const CINEMA_EXIT_H := 3.0
+const CORRIDOR_SEG := 3    ## Cineplex wall segment the corridor from the theatre opens through
 ## Projection booth, behind the back wall above the top row. Must match the top riser (row J) in
 ## art/blender/stc_theatre_blockout.py: CROSS_Z + REAR_RISE * 9 above the pit.
 const BOOTH_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 9  ## y 4.05, level with row J
@@ -272,12 +279,11 @@ func _theatre() -> void:
 	model.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, pit, 0))
 	nav.add_child(model)
 
-	# North (screen) wall: boarded emergency exits either side of the screen, at pit level.
-	_seg(Vector2(-10, 0), Vector2(10, 0), h, C_THEATRE_WALL, inside, "theatre",
-		[{"d": 1.4, "kind": "window", "label": "EMERGENCY EXIT"}, {"d": 18.6, "kind": "window", "label": "EMERGENCY EXIT"}], pit)
-	# East wall: two boarded side exits on the flat part of the side aisle.
+	# North (screen) wall.
+	_seg(Vector2(-10, 0), Vector2(10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
+	# East wall: a boarded side exit on the flat part of the side aisle.
 	_seg(Vector2(10, 0), Vector2(10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
-		[{"d": 5.0, "kind": "window"}, {"d": 8.0, "kind": "window"}], pit)
+		[{"d": 5.0, "kind": "window"}], pit)
 	# South (back) wall with an opening where each exit hallway passes through (cross-aisle height),
 	# and the projection booth's window above the top row, which zombies break in through.
 	var hall_w := 9.8 - HALL_X
@@ -286,10 +292,8 @@ func _theatre() -> void:
 		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION"}], pit)
-	# West wall with the cross-aisle exit into the Cineplex (opening at y 0..3).
-	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "",
-		[{"d": 14.0, "kind": "door", "w": 2.4, "b": -pit, "t": -pit + 3.0}], pit)
-	P.door(nav, Vector3(-10, 0, 14.5), Vector3.LEFT, 2.4, 3.0, 750, "cineplex", "Cinema Exit", Color(0.4, 0.15, 0.12))
+	# West wall (the way to the Cineplex is through the west exit lobby, see _exit_hallways).
+	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
 
 	var title := Geo.label(root, "NOW SHOWING\nTHE LAST MALL WALK", Vector3(0, 2.9, 0.55), 110, Color(0.15, 0.15, 0.2))
 	title.outline_size = 0
@@ -300,13 +304,9 @@ func _theatre() -> void:
 	Geo.light(root, Vector3(-6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
 	Geo.light(root, Vector3(6, 8.5, 10), Color(1, 0.85, 0.7), 0.6, 15.0)
 	Geo.light(root, Vector3(0, 8.5, 23), Color(1, 0.8, 0.6), 0.7, 14.0)
-	Geo.light(root, Vector3(-8, 3.2, 14.5), Color(1, 0.2, 0.15), 0.8, 5.0)
-	var exit_sign := Geo.label(root, "EXIT", Vector3(-9.75, 3.4, 14.5), 60, Color(1, 0.15, 0.1))
-	exit_sign.rotation.y = PI * 0.5
-	# Wall buys and the self-revive perk
+	# Wall buys (the self-revive perk is in the east exit lobby)
 	P.wall_buy(nav, Vector3(9.8, 0, 14.5), Vector3.LEFT, "m14", 500)
 	P.wall_buy(nav, Vector3(-9.8, pit, 3.5), Vector3.RIGHT, "double_barrel", 500)
-	P.perk(nav, Vector3(9.8, pit, 2.6), Vector3.LEFT, "second_chance")
 	_exit_hallways()
 
 
@@ -419,11 +419,26 @@ func _exit_hallways() -> void:
 		var xo: float = s * 10.0
 		var zf := LOBBY_Z + 0.2
 		var inside := Vector2(s * (LOBBY_X + 9.8) * 0.5, (28.7 + LOBBY_Z) * 0.5)
-		# Lobby walls; the far wall has the boarded exit door.
+		var lobby_mid := (28.7 + LOBBY_Z) * 0.5
+		# Lobby walls. West: the outer wall has the Cinema Exit into the Cineplex corridor.
+		# East: the far wall has the boarded exit door zombies break in.
 		_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
-		_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
-		_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
-			[{"d": abs(xo - xi) * 0.5, "kind": "window", "label": "EXIT"}])
+		if s < 0.0:
+			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
+				[{"d": lobby_mid - 28.5, "kind": "door", "w": CINEMA_EXIT_W, "t": CINEMA_EXIT_H}])
+			P.door(nav, Vector3(xo, 0, lobby_mid), Vector3.LEFT, CINEMA_EXIT_W, CINEMA_EXIT_H, 750, "cineplex",
+				"Cinema Exit", Color(0.4, 0.15, 0.12))
+			_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+			_cineplex_corridor(lobby_mid)
+		else:
+			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+			# The exit door is centred on the floor the rubble leaves, so zombies coming in head
+			# straight for the hallway rather than catching on the corner where it meets the lobby.
+			var door_x := (RUBBLE_X + absf(xo) - 0.2) * 0.5
+			_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
+				[{"d": door_x - absf(xi), "kind": "window", "label": "EXIT"}])
+			P.perk(nav, Vector3(xo - 0.2, 0, lobby_mid), Vector3.LEFT, "second_chance")
+			_lobby_rubble(xi)
 		# Floor (through the doorway in the back wall) and ceiling.
 		var fc := Vector3(inside.x, -0.25, 28.3 + lobby_d * 0.5)
 		Geo.box(nav, fc, Vector3(abs(xo - xi), 0.5, lobby_d), Color(0.08, 0.07, 0.09))
@@ -436,6 +451,63 @@ func _exit_hallways() -> void:
 		sign.outline_size = 0
 		sign.rotation.y = PI  # face the cross aisle
 		Geo.light(root, Vector3(s * hall_c, HALL_H + 0.1, HALL_MOUTH_Z - 0.8), Color(1, 0.2, 0.15), 0.5, 4.0)
+
+
+## Rubble filling the inner end of the east exit lobby, from its inner wall (x = xi) out to
+## RUBBLE_X: a fallen slab, broken chunks and a ceiling beam. Solid and permanent; it sits under
+## the navigation region so zombies path around it.
+func _lobby_rubble(xi: float) -> void:
+	var concrete := Color(0.32, 0.3, 0.28)
+	var dark := Color(0.2, 0.19, 0.18)
+	var x0 := xi + 0.2
+	var w := RUBBLE_X - x0
+	var zc := (28.7 + LOBBY_Z) * 0.5
+	var cx := x0 + w * 0.5
+	# [centre offset from (cx, 0, zc), size, yaw, roll, colour]
+	var pieces := [
+		[Vector3(0.0, 0.25, 0.0), Vector3(w, 0.5, LOBBY_Z - 28.7), 0.0, 0.0, dark],
+		[Vector3(-0.2, 0.9, -0.9), Vector3(w * 0.9, 0.35, 2.6), 0.15, 0.35, concrete],
+		[Vector3(-0.5, 0.95, 1.4), Vector3(1.3, 1.0, 1.2), 0.35, 0.0, concrete],
+		[Vector3(0.7, 0.75, 1.5), Vector3(0.9, 0.6, 0.9), -0.5, 0.1, dark],
+		[Vector3(0.6, 0.7, -1.7), Vector3(0.8, 0.5, 0.7), 0.6, -0.15, concrete],
+		[Vector3(-0.6, 1.6, 0.4), Vector3(1.0, 0.8, 1.0), -0.25, 0.2, concrete],
+	]
+	for pc in pieces:
+		var b := Basis(Vector3.UP, pc[2]) * Basis(Vector3.BACK, pc[3])
+		Geo.box(nav, Vector3(cx, 0, zc) + pc[0], pc[1], pc[4], 1, 0.0, b)
+	# A ceiling beam come down at one end, resting on the pile.
+	var beam_b := Basis(Vector3.UP, 0.2) * Basis(Vector3.RIGHT, -0.45)
+	Geo.box(nav, Vector3(cx + 0.3, 1.7, zc - 0.3), Vector3(0.3, 0.35, 4.2), Color(0.35, 0.22, 0.12), 1, 0.0, beam_b)
+	# The hole it fell out of.
+	Geo.deco(root, Vector3(cx, HALL_H - 0.02, zc), Vector3(w * 0.8, 0.04, 2.6), Color(0.02, 0.02, 0.02))
+
+
+## Corridor from the west exit lobby's Cinema Exit (x = -10, z = door_z) to the Cineplex: west
+## along the back of the theatre, then north into the rotunda through wall segment CORRIDOR_SEG.
+func _cineplex_corridor(door_z: float) -> void:
+	var a := _rot_point(CORRIDOR_SEG)      # east end of the rotunda opening
+	var b := _rot_point(CORRIDOR_SEG + 1)  # west end
+	var half := CINEMA_EXIT_W * 0.5 + 0.3
+	var zn := door_z - half                 # north wall of the east-west leg
+	var zs := door_z + half                 # south wall
+	var h := HALL_H + 0.2
+	var c := C_CINEPLEX_WALL
+	var inside := Vector2((a.x + b.x) * 0.5, door_z)
+	# North-south leg (x from b.x to a.x), then the east-west leg to the theatre's west wall.
+	_seg(a, Vector2(a.x, zn), h, c, inside)
+	_seg(Vector2(a.x, zn), Vector2(-10.2, zn), h, c, inside)
+	_seg(b, Vector2(b.x, zs), h, c, inside)
+	_seg(Vector2(b.x, zs), Vector2(-10.2, zs), h, c, inside)
+	# Floor and ceiling (the Cineplex slab ends at z 28.5).
+	var floor_c := Color(0.3, 0.22, 0.36)
+	var x0 := b.x - 0.2
+	Geo.box(nav, Vector3((x0 - 10.0) * 0.5, -0.25, door_z), Vector3(-10.0 - x0, 0.5, zs - zn), floor_c)
+	Geo.box(nav, Vector3((a.x + b.x) * 0.5, -0.25, (a.y + zs) * 0.5), Vector3(a.x - b.x + 0.4, 0.5, zs - a.y), floor_c)
+	var ceil_c := Color(0.15, 0.12, 0.2)
+	Geo.box(root, Vector3((x0 - 10.0) * 0.5, h + 0.25, door_z), Vector3(-10.0 - x0, 0.5, zs - zn + 0.4), ceil_c, 64)
+	Geo.box(root, Vector3((a.x + b.x) * 0.5, h + 0.25, (a.y + zs) * 0.5), Vector3(a.x - b.x + 0.4, 0.5, zs - a.y), ceil_c, 64)
+	Geo.light(root, Vector3((a.x + b.x) * 0.5, h - 0.4, door_z), Color(0.9, 0.75, 1.0), 0.7, 6.0)
+	Geo.light(root, Vector3((a.x + b.x) * 0.5, h - 0.4, a.y + 1.5), Color(0.9, 0.75, 1.0), 0.6, 6.0)
 
 
 # ================================================================ stage 2: cineplex
@@ -458,8 +530,10 @@ func _rot_mount(k: int, extra := 0.0) -> Array:
 func _cineplex() -> void:
 	var h := 7.0
 	# Auditorium doors (boarded) around the lobby: segment index → auditorium number
-	var auditoriums := {4: 2, 7: 3, 11: 4, 13: 5, 19: 6}
-	for k in range(1, ROT_N):
+	# Auditorium 2 is on segment 5: on segment 4 its outside area (where zombies spawn) would
+	# overlap the corridor from the theatre.
+	var auditoriums := {5: 2, 7: 3, 11: 4, 13: 5, 19: 6}
+	for k in range(0, ROT_N):
 		var a := _rot_point(k)
 		var b := _rot_point(k + 1)
 		var seg_len := a.distance_to(b)
@@ -468,6 +542,8 @@ func _cineplex() -> void:
 			feats.append({"d": seg_len * 0.5, "kind": "window", "label": "AUDITORIUM %d" % auditoriums[k]})
 		elif k == 15:
 			feats.append({"d": seg_len * 0.5, "kind": "door", "w": 3.0, "t": 3.5})
+		elif k == CORRIDOR_SEG:
+			feats.append({"d": seg_len * 0.5, "kind": "door", "w": seg_len + 0.1, "t": HALL_H + 0.2})
 		_seg(a, b, h, C_CINEPLEX_WALL, rot_c, "cineplex", feats)
 	# Mall entrance shutter (north-west), into the corridor.
 	var m := _rot_mount(15, -0.2)
