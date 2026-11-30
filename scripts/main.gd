@@ -22,6 +22,10 @@ func _ready() -> void:
 	nm.agent_height = 1.75
 	nm.agent_max_climb = 0.25
 	nm.agent_max_slope = 40.0
+	# Keep the navmesh outline within a cell or two of the real edges. At the 1.3 m default, paths cut
+	# across ledge and wall corners (beside the seating block, by the hallway walls) and zombies
+	# walked into them.
+	nm.edge_max_error = 0.3
 	nav.navigation_mesh = nm
 	add_child(nav)
 	Game.nav_region = nav

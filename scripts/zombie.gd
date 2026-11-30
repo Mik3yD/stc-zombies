@@ -11,12 +11,19 @@ const HEAD_HEIGHT := 1.42
 const SPEEDS := {"walk": 1.2, "run": 3.2, "sprint": 4.6}
 ## Which model each zombie uses, its size, headshot height and animation names.
 const MODELS_PATH := "res://data/zombie_models.json"
+## Stepping up ledges, getting unstuck and the last zombie's speed.
+const MOVEMENT_PATH := "res://data/zombie_movement.json"
 
 ## Shared by all zombies: data/zombie_models.json and the loaded model scenes.
 static var _models_cfg: Dictionary = {}
 static var _models_loaded := false
 static var _scenes := {}
 static var _flash_mat: StandardMaterial3D = null
+## data/zombie_movement.json, loaded once.
+static var _move: Dictionary = {}
+## How many times zombies have stepped up, sidestepped, hopped and been sent back to the spawn
+## queue (for tests and tuning).
+static var unstick_counts := {"step": 0, "sidestep": 0, "hop": 0, "respawn": 0}
 ## One material per skin texture path, shared by every zombie wearing it.
 static var _skin_mats := {}
 
@@ -54,6 +61,13 @@ var head_bone := -1
 var head_popped := false
 ## True while close enough to hit the player (plays the attack animation).
 var attacking := false
+## Getting unstuck: where it last made progress, how long since, and a sidestep in progress.
+var progress_anchor := Vector3.ZERO
+var stuck_time := 0.0
+var sidestep_left := 0.0
+var sidestep_dir := Vector3.ZERO
+## True once it has become the round's last zombie and sped up.
+var is_last := false
 
 
 func setup(b: Node3D, hp: int, spd: String) -> void:
@@ -65,6 +79,9 @@ func setup(b: Node3D, hp: int, spd: String) -> void:
 
 func _ready() -> void:
 	add_to_group("zombies")
+	if _move.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MOVEMENT_PATH))
+		_move = parsed if parsed is Dictionary else {"step_height": 0.5}
 	collision_layer = 2
 	collision_mask = 1 | 8
 
@@ -92,6 +109,7 @@ func _ready() -> void:
 	global_position = barrier.spawn_point() + lateral
 	_face(barrier.outside_point() - global_position)
 	board_timer = randf_range(0.6, 1.2)
+	progress_anchor = global_position
 
 
 ## Uses a model from data/zombie_models.json; falls back to simple shapes if none loads.
@@ -317,6 +335,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.5
 
 	attack_timer -= delta
+	_check_last_zombie()
 	match state:
 		State.APPROACH:
 			_do_approach()
@@ -324,7 +343,100 @@ func _physics_process(delta: float) -> void:
 			_do_breaking(delta)
 		State.CHASE:
 			_do_chase(delta)
+	if sidestep_left > 0.0 and (state == State.APPROACH or state == State.CHASE) and not attacking:
+		sidestep_left -= delta
+		velocity.x = sidestep_dir.x * minf(speed, 2.0)
+		velocity.z = sidestep_dir.z * minf(speed, 2.0)
+	var wanted := Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	if state == State.APPROACH or state == State.CHASE:
+		_step_up(wanted)
+		_check_stuck(delta)
+
+
+## The round's last zombie (once no more are left to spawn) speeds up to last_zombie_speed.
+func _check_last_zombie() -> void:
+	if is_last or "boss_name" in self or Game.to_spawn > 0 or Game.zombies_alive != 1:
+		return
+	is_last = true
+	var fast: String = _move.get("last_zombie_speed", "sprint")
+	speed_type = fast
+	speed = SPEEDS.get(fast, SPEEDS["sprint"])
+	if agent:
+		agent.max_speed = speed
+
+
+## Steps up onto a ledge up to step_height high when walking into it (a CharacterBody3D only
+## slides up slopes). The theatre's seat risers are 0.45 m, and the navmesh lets paths cross ledges
+## up to 0.25 m, so without this a zombie could follow its path into a ledge and stop there.
+func _step_up(wanted: Vector3) -> void:
+	if not is_on_wall() or wanted.length() < 0.1:
+		return
+	var h := float(_move.get("step_height", 0.5))
+	var up := Vector3(0, h, 0)
+	var ahead := wanted.normalized() * 0.3
+	if test_move(global_transform, up):
+		return  # no headroom
+	if test_move(global_transform.translated(up), ahead):
+		return  # too tall: still blocked at step height
+	global_position += up + ahead
+	unstick_counts["step"] += 1
+	velocity.y = 0.0
+	apply_floor_snap()
+
+
+## Gets a zombie unstuck if it stops making progress (see data/zombie_movement.json): first a
+## sidestep and a new path, then a hop to its next path point (or back to its window), and as a
+## last resort, far from the player and off screen, back into the spawn queue.
+func _check_stuck(delta: float) -> void:
+	var player_d := global_position.distance_to(Game.player.global_position)
+	if attacking or player_d < float(_move.get("near_player", 2.5)) 			or global_position.distance_to(progress_anchor) > float(_move.get("progress_distance", 0.5)):
+		progress_anchor = global_position
+		stuck_time = 0.0
+		return
+	var before := stuck_time
+	stuck_time += delta
+	var side_at := float(_move.get("sidestep_after", 1.5))
+	var hop_at := float(_move.get("hop_after", 5.0))
+	var respawn_at := float(_move.get("respawn_after", 10.0))
+	if before < side_at and stuck_time >= side_at:
+		var fwd := Vector3(velocity.x, 0, velocity.z)
+		if fwd.length() < 0.1:
+			fwd = -global_transform.basis.z
+		sidestep_dir = fwd.normalized().cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
+		sidestep_left = float(_move.get("sidestep_time", 0.6))
+		repath_timer = 0.0
+		unstick_counts["sidestep"] += 1
+	elif before < hop_at and stuck_time >= hop_at:
+		_hop()
+	elif stuck_time >= respawn_at and player_d >= float(_move.get("respawn_min_distance", 8.0)) 			and not "boss_name" in self and not _on_screen():
+		state = State.DEAD
+		unstick_counts["respawn"] += 1
+		Game.on_zombie_lost(self)
+		queue_free()
+
+
+## Hops to the next point on its path (as if it climbed over whatever stopped it), or, before it
+## has got in, straight to the outside of its window.
+func _hop() -> void:
+	var to: Vector3
+	if state == State.APPROACH:
+		to = barrier.outside_point()
+	else:
+		to = agent.get_next_path_position()
+		if to.distance_to(global_position) > float(_move.get("hop_max", 2.0)):
+			var map := get_world_3d().navigation_map
+			to = NavigationServer3D.map_get_closest_point(map, global_position)
+	global_position = to + Vector3(0, 0.1, 0)
+	unstick_counts["hop"] += 1
+	velocity = Vector3.ZERO
+	progress_anchor = global_position
+	repath_timer = 0.0
+
+
+func _on_screen() -> bool:
+	var cam: Camera3D = Game.player.camera
+	return cam != null and cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0))
 
 
 func _do_approach() -> void:
