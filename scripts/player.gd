@@ -21,6 +21,14 @@ var viewmodel: Node3D
 ## Holds whichever gun is shown: the NZ:P model, or the box gun for weapons without one.
 var gun_root: Node3D
 var gun_mesh: MeshInstance3D
+## The NZ:P arm-and-knife model shown while knifing (data/weapon_models.json "knife"), and
+## its animation; the gun is hidden meanwhile. null if the model is missing.
+var knife_model: Node3D = null
+var knife_anim: AnimationPlayer = null
+## The knife move playing: its [first, last] NZ:P frame, its length and how far in it is.
+var knife_frames: Array = []
+var knife_time := 0.0
+var knife_elapsed := -1.0
 var gun_mat: StandardMaterial3D
 var gun_model: Node3D
 var gun_model_scene := ""
@@ -98,6 +106,7 @@ func _ready() -> void:
 	var parsed: Variant = JSON.parse_string(cfg_text)
 	if parsed is Dictionary:
 		model_cfg = parsed
+	_make_knife_model()
 	gun_mesh = MeshInstance3D.new()
 	var gm := BoxMesh.new()
 	gm.size = Vector3(0.08, 0.12, 0.5)
@@ -287,8 +296,6 @@ func _spawn_impact(pos: Vector3, color: Color, size: float) -> void:
 
 
 func _melee() -> void:
-	melee_cooldown = 0.6
-	Game.audio.play("knife_swing")
 	var fwd := -global_transform.basis.z
 	var best: Node3D = null
 	var best_d := MELEE_RANGE
@@ -299,9 +306,19 @@ func _melee() -> void:
 		if dist < best_d and fwd.dot(to.normalized()) > 0.4:
 			best = z
 			best_d = dist
-	var t := create_tween()
-	t.tween_property(gun_root, "position:x", -0.27, 0.08)
-	t.tween_property(gun_root, "position:x", 0.0, 0.15)
+	# As in NZ:P: a zombie in reach gets the lunging stab and a flesh hit; otherwise a quick
+	# slash, which clangs if it meets a wall and whooshes through the air if not.
+	var k: Dictionary = model_cfg.get("knife", {})
+	var move: Dictionary = k.get("lunge" if best else "slash", {"frames": [0, 3], "time": 0.45})
+	_start_knife(move["frames"], float(move["time"]))
+	if best:
+		Game.audio.play("knife_hit_body")
+	else:
+		var t := camera.global_transform
+		var q := PhysicsRayQueryParameters3D.create(t.origin, t.origin - t.basis.z * MELEE_RANGE, 1 | 2)
+		q.exclude = [get_rid()]
+		var wall := not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+		Game.audio.play("knife_hit_wall" if wall else "knife_swing")
 	if best:
 		best.take_damage(MELEE_DAMAGE, false, true)
 		if Game.hud:
@@ -424,6 +441,64 @@ func _refresh_gun() -> void:
 	(gun_mesh.mesh as BoxMesh).size = Vector3(0.08, 0.12, long)
 	_refresh_gun_model(w["id"], w["upgraded"])
 	_refresh_hud()
+
+
+## Builds the hidden knife model from data/weapon_models.json "knife", framed like the guns.
+func _make_knife_model() -> void:
+	var k: Dictionary = model_cfg.get("knife", {})
+	var path: String = k.get("scene", "")
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	knife_model = (load(path) as PackedScene).instantiate()
+	knife_model.visible = false
+	viewmodel.add_child(knife_model)
+	var fit := tan(deg_to_rad(BASE_FOV) * 0.5) / tan(deg_to_rad(float(k.get("source_fov", BASE_FOV))) * 0.5)
+	var size := float(k.get("scale", 30.0))
+	knife_model.scale = Vector3(size * fit, size * fit, size)
+	knife_model.position = _vec3(k.get("position", [0, 0, 0]))
+	for mi in knife_model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat:
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var players := knife_model.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		knife_anim = players[0]
+		knife_anim.play(knife_anim.get_animation_list()[0])
+		knife_anim.pause()
+
+
+## Starts a knife move: NZ:P frames [first, last] over `time` seconds. The gun is put away
+## until it ends, and the next knife or shot waits for it.
+func _start_knife(frames: Array, time: float) -> void:
+	melee_cooldown = time
+	fire_cooldown = maxf(fire_cooldown, time)
+	knife_frames = frames
+	knife_time = time
+	knife_elapsed = 0.0
+	if knife_model == null:
+		return
+	knife_model.visible = true
+	gun_root.visible = false
+	_update_knife(0.0)
+
+
+## Plays the knife move along, then hides the knife and brings the gun back.
+func _update_knife(delta: float) -> void:
+	if knife_elapsed < 0.0:
+		return
+	knife_elapsed += delta
+	if knife_elapsed >= knife_time:
+		knife_elapsed = -1.0
+		if knife_model:
+			knife_model.visible = false
+		gun_root.visible = true
+		return
+	if knife_anim:
+		var f := lerpf(float(knife_frames[0]), float(knife_frames[1]), knife_elapsed / knife_time)
+		knife_anim.seek(f / 10.0, true)
 
 
 ## Shows the NZ:P model for this weapon (data/weapon_models.json), or the box gun if it has none.
@@ -622,6 +697,7 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 	viewmodel.position = viewmodel.position.lerp(target, clampf(16.0 * delta, 0, 1))
 	viewmodel.rotation.x = lerpf(viewmodel.rotation.x, -0.6 if tilt else 0.0, clampf(10.0 * delta, 0, 1))
 	_update_gun_anim(delta)
+	_update_knife(delta)
 	var target_h := 0.45 if downed else 1.62
 	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
 

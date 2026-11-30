@@ -1,6 +1,6 @@
-# NZ:P gunshots and reload sounds
+# NZ:P gun and knife sounds
 
-Gunshot and reload recordings from **Nazi Zombies: Portable** by the NZ:P Team —
+Gunshot, reload and knife recordings from **Nazi Zombies: Portable** by the NZ:P Team —
 https://github.com/nzp-team/assets — licensed under **CC BY-SA 4.0**
 (see `LICENSE.md`, https://creativecommons.org/licenses/by-sa/4.0/).
 
@@ -15,6 +15,12 @@ https://github.com/nzp-team/assets — licensed under **CC BY-SA 4.0**
 | `gun_bar.wav` | `pc/nzp/sounds/weapons/bar/` | M60 |
 | `gun_ptrs.wav` | `pc/nzp/sounds/weapons/ptrs/` | Barrett .50 |
 | `gun_raygun.wav` | `pc/nzp/sounds/weapons/raygun/` | Plasma Popper |
+
+## Knife sounds
+
+From `common/sounds/weapons/knife/`: `knife_swing.wav` (`knife.wav`), `knife_hit_wall.wav`
+(`knife_hit.wav`) and `knife_hit_body.wav` (`knife_hitbod.wav`). Converted like the rest, with
+the peak set to -1.5 dBFS.
 
 ## Reload sounds
 

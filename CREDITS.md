@@ -9,17 +9,17 @@ Changed: converted to glTF, split into animation clips, swastika emblems removed
 skins. The changed files are shared under CC BY-SA 4.0. See
 `assets/models/zombies/nzp/README.md`.
 
-## First-person guns
+## First-person guns and knife
 
-The arms-and-gun models (`assets/models/weapons/nzp/`) are by the **NZ:P Team**, from Nazi
+The arms-and-gun models and the arm-and-knife model (`assets/models/weapons/nzp/`) are by the **NZ:P Team**, from Nazi
 Zombies: Portable — https://github.com/nzp-team/assets — licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Changed: frozen in their resting pose, moved into camera space and converted to glTF. The
 changed files are shared under CC BY-SA 4.0. See `assets/models/weapons/nzp/README.md`.
 
-## Gunshot and reload sounds
+## Gun and knife sounds
 
-The gunshot and reload sounds (`assets/audio/nzp/`) are by the **NZ:P Team**, from Nazi Zombies:
+The gunshot, reload and knife sounds (`assets/audio/nzp/`) are by the **NZ:P Team**, from Nazi Zombies:
 Portable — https://github.com/nzp-team/assets — licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Changed: trimmed, faded out, converted to 16-bit 44.1 kHz mono and level-matched. The changed

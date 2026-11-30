@@ -15,6 +15,7 @@ https://github.com/nzp-team/assets (`source/models/weapons/`). Licensed under **
 | `v_stg.glb` | `stg/v_stg` | AK-47 |
 | `v_bar.glb` | `bar/v_bar` | M60 |
 | `v_spring.glb` | `spring/v_spring` | Barrett .50 |
+| `v_bowie.glb` | `knife/v_bowie` | The knife (V) |
 
 The Plasma Popper has no NZ:P model and keeps its own look.
 

@@ -15,7 +15,7 @@ func _init() -> void:
 	_rng.seed = 20261128  # fixed so regenerated files are identical
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 
-	# Gunshots and reload sounds are NZ:P recordings in assets/audio/nzp/ (see its README),
+	# Gunshots, reload and knife sounds are NZ:P recordings in assets/audio/nzp/ (see its README),
 	# not generated here.
 
 	_save("zombie_groan_1", _groan(1.0, 85.0, 0.8, 4.0, 0.25))
@@ -23,7 +23,6 @@ func _init() -> void:
 	_save("zombie_groan_3", _groan(0.9, 70.0, 0.85, 6.0, 0.2))
 	_save("zombie_death", _groan(0.7, 120.0, 0.3, 7.0, 0.5))
 
-	_save("knife_swing", _whoosh(0.25))
 	_save("purchase", _purchase())
 	_save("powerup_pickup", _powerup())
 	_save("round_start", _round_jingle())
@@ -64,18 +63,6 @@ func _groan(dur: float, base: float, end_ratio: float, vib_hz: float, rasp: floa
 		var raw := (2.0 * fposmod(phase, 1.0) - 1.0) * (1.0 - rasp) + _rng.randf_range(-1.0, 1.0) * rasp
 		lp += (raw - lp) * 0.12
 		out[i] = lp * minf(k / 0.15, 1.0) * minf((1.0 - k) / 0.25, 1.0)
-	return out
-
-
-func _whoosh(dur: float) -> PackedFloat32Array:
-	var n := int(dur * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var lp := 0.0
-	for i in n:
-		var k := float(i) / n
-		lp += (_rng.randf_range(-1.0, 1.0) - lp) * lerpf(0.05, 0.5, sin(k * PI))
-		out[i] = lp * sin(k * PI)
 	return out
 
 
