@@ -265,10 +265,10 @@ func take_damage(amount: float, headshot: bool, melee: bool) -> void:
 	health -= int(amount)
 	skin_mat.albedo_color = Color(0.9, 0.2, 0.2)
 	flash_timer = 0.08
+	# +10 for every bullet or knife hit, the killing one included; the kill bonus comes after it.
+	Game.add_points(10)
 	if health <= 0:
 		die(headshot, melee, true)
-	else:
-		Game.add_points(10)
 
 
 func die(headshot: bool, melee: bool, award: bool) -> void:

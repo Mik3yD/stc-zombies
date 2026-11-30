@@ -29,7 +29,7 @@ The gameplay loop is modelled on NZ:P (nzp.gay). Everything is written from scra
   - Store names are generic stand-ins. Change them in `STORES` in `scripts/level_builder.gd`.
 - **Rounds:** Zombie count and health scale each round. Walkers turn into runners, then sprinters by round 10.
 - **Barriers:** There are 23 boarded windows, doors and storefronts. Zombies spawn outside, tear the boards off and climb in. Hold E to rebuild a board for +10 points.
-- **Points:** +10 per hit, +60 per kill, +100 per headshot kill, +130 per knife kill. You start with 500.
+- **Points:** +10 for every bullet or knife hit (the killing one too), then a kill bonus of +50, +90 for a headshot or +120 for a knife kill (60, 100 and 130 in all). You start with 500.
 - **Wall buys:** M14 (500) and Double Barrel (500) in the theatre, MP5 (1000) in the Cineplex, Remington 870 (1200) in the corridor, and another M14 in the upper loop.
 - **Mystery Box:** 950. It starts in the Cineplex, and the teddy bear can move it to the food court or the upper loop.
 - **Power switch:** In the food court. Turning it on powers the perks and Pack-a-Punch.

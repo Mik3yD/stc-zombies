@@ -387,12 +387,13 @@ func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool) -> vo
 	if headshot:
 		headshots += 1
 	if award:
+		# Kill bonus on top of the +10 the killing hit already gave (take_damage): 60 / 100 / 130 in all.
 		if melee:
-			add_points(130)
+			add_points(120)
 		elif headshot:
-			add_points(100)
+			add_points(90)
 		else:
-			add_points(60)
+			add_points(50)
 		_try_drop(z.global_position)
 
 

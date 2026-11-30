@@ -23,6 +23,9 @@ var help_label: Label
 var game_over_panel: Control
 var game_over_label: Label
 var popup_anchor: Control
+## Points popups made in the same frame (a kill's +10 and its bonus) stack downwards instead of overlapping.
+var _popup_frame := -1
+var _popup_stack := 0
 var message_tween: Tween
 var boss_label: Label
 var boss_bar: ProgressBar
@@ -190,7 +193,10 @@ func _on_points(total: int, delta: int) -> void:
 	points_label.text = str(total)
 	var p := _label(popup_anchor, ("+%d" % delta) if delta > 0 else str(delta), 24,
 		Color(1, 0.9, 0.3) if delta > 0 else Color(1, 0.3, 0.3))
-	p.position = Vector2(randf_range(-10, 30), randf_range(-10, 10))
+	var f := Engine.get_process_frames()
+	_popup_stack = _popup_stack + 1 if f == _popup_frame else 0
+	_popup_frame = f
+	p.position = Vector2(randf_range(-10, 30), randf_range(-6, 6) + _popup_stack * 28)
 	var t := p.create_tween()
 	t.set_parallel(true)
 	t.tween_property(p, "position", p.position + Vector2(60, -30), 0.8)
