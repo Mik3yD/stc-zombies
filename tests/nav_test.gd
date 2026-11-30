@@ -5,7 +5,11 @@ var game
 var stage := 0
 const SPOTS := {
 	"theatre cross aisle": Vector3(0, 0, 14.5),
-	"theatre back row (behind row J)": Vector3(-7, 4.05, 27.3),
+	"theatre back row (behind row J)": Vector3(-3.6, 4.05, 27.3),
+	"west exit hallway": Vector3(-7.9, 0, 24.0),
+	"east exit hallway": Vector3(7.9, 0, 24.0),
+	"west exit lobby": Vector3(-5.0, 0, 31.5),
+	"east exit lobby": Vector3(5.0, 0, 31.5),
 	"theatre stair aisle (rear)": Vector3(3.35, 1.82, 20.0),
 	"theatre front (pit)": Vector3(0, -1.6, 2.5),
 	"theatre side aisle (pit)": Vector3(8.5, -1.6, 6.5),

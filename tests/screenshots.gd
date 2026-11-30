@@ -11,10 +11,13 @@ const VIEWS := [
 	[22.0, Vector3(7.2, 0.55, 17.0), Vector3(-4, -0.4, 8.5), "1_theatre_ref1_side_stairs"],
 	[23.0, Vector3(-8.4, -1.5, 8.0), Vector3(6.5, 2.0, 18.5), "1_theatre_ref2_side_aisle"],
 	[24.0, Vector3(0, -1.5, 2.0), Vector3(0, 2.5, 20), "1_theatre_screen_looking_back"],
-	[25.0, Vector3(-14, 0.1, 20), Vector3(-34, 1.5, 8), "2_cineplex_lobby"],
-	[26.0, Vector3(-38, 0.1, 1.5), Vector3(-54, 1.6, -2), "3_corridor"],
-	[27.0, Vector3(-56, 0.1, -2), Vector3(-84, 1.6, 4), "3_food_court"],
-	[28.0, Vector3(-99, 0.1, 18), Vector3(-101, 1.6, -20), "4_upper_level"],
+	[25.0, Vector3(-4.0, 0.1, 14.2), Vector3(-8.2, 1.4, 21.0), "1_theatre_hallway_mouth"],
+	[26.0, Vector3(-7.9, 0.1, 20.6), Vector3(-6.0, 1.2, 33.0), "1_theatre_in_hallway"],
+	[27.0, Vector3(7.0, 0.1, 29.2), Vector3(5.0, 1.2, 33.2), "1_theatre_exit_lobby"],
+	[28.0, Vector3(-14, 0.1, 20), Vector3(-34, 1.5, 8), "2_cineplex_lobby"],
+	[29.0, Vector3(-38, 0.1, 1.5), Vector3(-54, 1.6, -2), "3_corridor"],
+	[30.0, Vector3(-56, 0.1, -2), Vector3(-84, 1.6, 4), "3_food_court"],
+	[31.0, Vector3(-99, 0.1, 18), Vector3(-101, 1.6, -20), "4_upper_level"],
 ]
 func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")

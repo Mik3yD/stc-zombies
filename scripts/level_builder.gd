@@ -6,6 +6,9 @@ extends RefCounted
 ##                          assets/models/theatre/stc_theatre.glb (floors, seats, details, colliders).
 ##                          Cross aisle (start) is level with the Cineplex at y=0; the front block
 ##                          AA–HH sits in a pit down to y=-1.6; the rear block A–J climbs to y=4.05.
+##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
+##                          opens into the room at row E (z 19.95), goes through the back wall and opens
+##                          up into an exit lobby (z 28.7..33.2) with a boarded exit door zombies break in.
 ##  Stage 2  CINEPLEX       Round lobby west of the theatre. Other auditorium doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
 ##  Stage 3  FOOD COURT     Curved corridor heading west, opening into the food court plaza.
@@ -23,6 +26,12 @@ const WIN_BOTTOM := 0.6
 const WIN_TOP := 2.2
 const THEATRE_MODEL := "res://assets/models/theatre/stc_theatre.glb"
 const THEATRE_PIT := -1.6  ## Screen-level floor of the theatre (the cross aisle is at 0).
+## Exit hallways. Must match HALL_* / VEST_* in art/blender/stc_theatre_blockout.py.
+const HALL_X := 6.0        ## |x| of the tunnel's inner wall; the tunnel runs out to the side wall
+const HALL_MOUTH_Z := 19.95  ## where the tunnel opens into the theatre (row E)
+const HALL_H := 3.2        ## tunnel / lobby ceiling height
+const LOBBY_X := 3.0       ## exit lobby runs from |x| = LOBBY_X to the side wall
+const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door)
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
 const C_CINEPLEX_WALL := Color(0.42, 0.36, 0.55)
@@ -255,8 +264,13 @@ func _theatre() -> void:
 	# East wall: two boarded side exits on the flat part of the side aisle.
 	_seg(Vector2(10, 0), Vector2(10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
 		[{"d": 5.0, "kind": "window"}, {"d": 8.0, "kind": "window"}], pit)
-	# South (back) wall, west wall with the cross-aisle exit into the Cineplex (opening at y 0..3).
-	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "", [], pit)
+	# South (back) wall with an opening where each exit hallway passes through (cross-aisle height).
+	var hall_w := 9.8 - HALL_X
+	var hall_d := 10.0 - (HALL_X + 9.8) * 0.5
+	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "",
+		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
+		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H}], pit)
+	# West wall with the cross-aisle exit into the Cineplex (opening at y 0..3).
 	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "",
 		[{"d": 14.0, "kind": "door", "w": 2.4, "b": -pit, "t": -pit + 3.0}], pit)
 	P.door(nav, Vector3(-10, 0, 14.5), Vector3.LEFT, 2.4, 3.0, 750, "cineplex", "Cinema Exit", Color(0.4, 0.15, 0.12))
@@ -274,6 +288,36 @@ func _theatre() -> void:
 	P.wall_buy(nav, Vector3(9.8, 0, 14.5), Vector3.LEFT, "m14", 500)
 	P.wall_buy(nav, Vector3(-9.8, pit, 3.5), Vector3.RIGHT, "double_barrel", 500)
 	P.perk(nav, Vector3(9.8, pit, 2.6), Vector3.LEFT, "second_chance")
+	_exit_hallways()
+
+
+## The two exit hallways' lobbies behind the theatre, plus signs and lights in the tunnels.
+## The tunnels themselves (floor, inner wall, ceiling) are in the Blender model.
+func _exit_hallways() -> void:
+	var hall_c := (HALL_X + 9.8) * 0.5
+	var lobby_d := LOBBY_Z - 28.3
+	for s in [-1.0, 1.0]:
+		var xi: float = s * (LOBBY_X - 0.2)
+		var xo: float = s * 10.0
+		var zf := LOBBY_Z + 0.2
+		var inside := Vector2(s * (LOBBY_X + 9.8) * 0.5, (28.7 + LOBBY_Z) * 0.5)
+		# Lobby walls; the far wall has the boarded exit door.
+		_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+		_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+		_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
+			[{"d": abs(xo - xi) * 0.5, "kind": "window", "label": "EXIT"}])
+		# Floor (through the doorway in the back wall) and ceiling.
+		var fc := Vector3(inside.x, -0.25, 28.3 + lobby_d * 0.5)
+		Geo.box(nav, fc, Vector3(abs(xo - xi), 0.5, lobby_d), Color(0.08, 0.07, 0.09))
+		Geo.box(root, Vector3(fc.x, HALL_H + 0.25, fc.z), Vector3(abs(xo - xi), 0.5, lobby_d), Color(0.1, 0.1, 0.12), 64)
+		# Lighting: dim warm strip in the tunnel, red emergency light in the lobby.
+		Geo.light(root, Vector3(s * hall_c, HALL_H - 0.4, 22.5), Color(1, 0.75, 0.45), 0.5, 7.0)
+		Geo.light(root, Vector3(s * hall_c, HALL_H - 0.4, 26.5), Color(1, 0.75, 0.45), 0.4, 6.0)
+		Geo.light(root, Vector3(inside.x, HALL_H - 0.4, LOBBY_Z - 1.5), Color(1, 0.2, 0.12), 1.0, 7.0)
+		var sign := Geo.label(root, "EXIT", Vector3(s * hall_c, HALL_H + 0.35, HALL_MOUTH_Z - 0.12), 70, Color(1, 0.15, 0.1))
+		sign.outline_size = 0
+		sign.rotation.y = PI  # face the cross aisle
+		Geo.light(root, Vector3(s * hall_c, HALL_H + 0.1, HALL_MOUTH_Z - 0.8), Color(1, 0.2, 0.15), 0.5, 4.0)
 
 
 # ================================================================ stage 2: cineplex

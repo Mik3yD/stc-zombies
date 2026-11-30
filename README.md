@@ -22,7 +22,7 @@ The gameplay loop is modelled on NZ:P (nzp.gay). Everything is written from scra
 
 ## What's in this version (greybox)
 - **Map (based on the real STC upper level):**
-  1. **Theatre (start):** Built in Blender from the real reference photos and seat map (`assets/models/theatre/stc_theatre.glb`). You spawn on the cross aisle, level with the Cineplex door. The front block AA–HH sits in a pit 1.6 m lower, and the stadium block A–J climbs to the back wall with two stair aisles. It has detailed seats, torn and broken seats, ripped-out seats lying around, wall panels with star lights, and a curved screen. Zombies come through the boarded emergency exits by the screen and the side exits.
+  1. **Theatre (start):** Built in Blender from the real reference photos and seat map (`assets/models/theatre/stc_theatre.glb`). You spawn on the cross aisle, level with the Cineplex door. The front block AA–HH sits in a pit 1.6 m lower, and the stadium block A–J climbs to the back wall with two stair aisles. It has detailed seats, torn and broken seats, ripped-out seats lying around, wall panels with star lights, and a curved screen. Zombies come through the boarded emergency exits by the screen and the side exits. **Exit hallways:** a tunnel runs down each side between the wall and the F–J side seats, at cross-aisle height. It opens into the room at row E, goes through the back wall and opens up into an exit lobby with a boarded EXIT door that zombies break through.
   2. **Cineplex lobby (750):** The round lobby with concessions. Zombies break out of Auditoriums 2–6.
   3. **Mall Entrance (1000):** The curved corridor west past the cheesecake shop, into the food court.
   4. **Debris (1250):** The upper-level loop around the central block of stores.

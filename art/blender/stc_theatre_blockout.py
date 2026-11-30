@@ -63,6 +63,19 @@ AISLES_X = [(-4.48, -2.80), (2.80, 4.48)]
 HALF_W = ROOM_W / 2
 TOP_Z = CROSS_Z + REAR_RISE * (len(REAR_ROWS) - 1)
 
+# Exit hallways (Mikey's sketch): a walled tunnel down each side, between the side wall and
+# the F-J side seats, at cross-aisle height. Each one opens into the theatre at row E, runs
+# past the back wall and opens up into a wider exit lobby behind the theatre.
+HALL_X = 6.0             # |x| of the tunnel's inner wall (hallway side); tunnel runs to the side wall
+HALL_WALL_T = 0.25       # inner wall thickness (it sits on the seat side of HALL_X)
+HALL_Y0 = CROSS_Y1 + 4 * REAR_PITCH   # tunnel mouth, level with row E
+HALL_H = 3.2             # tunnel ceiling height above the cross aisle
+# Exit lobby behind the back wall (walls, exit door and barrier are built in level_builder.gd;
+# the Blender copy is preview only and is not exported).
+VEST_X0 = 3.0            # lobby runs from |x| = VEST_X0 to the side wall line
+VEST_Y0 = ROOM_L + 0.4   # back of the theatre's back wall
+VEST_Y1 = VEST_Y0 + 4.5
+
 def col_x(c):
     return (c - (FRONT_COLS - 1) / 2) * SEAT_W
 
@@ -347,7 +360,7 @@ for i, label in enumerate(rear_labels):
     y0 = CROSS_Y1 + i * REAR_PITCH
     y1 = ROOM_L if i == len(rear_labels) - 1 else y0 + REAR_PITCH
     top = CROSS_Z + REAR_RISE * i
-    box_span(f"Floor_Riser_{label}-col", -HALF_W, HALF_W, y0, y1, -0.2, top, M["carpet"], R)
+    box_span(f"Floor_Riser_{label}-col", -HALL_X, HALL_X, y0, y1, -0.2, top, M["carpet"], R)
     if i > 0:
         for a, (ax0, ax1) in enumerate(AISLES_X):
             box_span(f"Step_{label}_{'LR'[a]}", ax0, ax1, y0 - REAR_PITCH / 2, y0,
@@ -357,12 +370,47 @@ for a, (ax0, ax1) in enumerate(AISLES_X):
     wedge(f"Ramp_Aisle_{'LR'[a]}-colonly", ax0, ax1, CROSS_Y1, TOP_ROW_Y,
           CROSS_Z, TOP_Z, M["step"])
 
+# exit hallways: flat walkway beside rows A-D, then the tunnel from row E to the back wall
+M["hall_wall"] = mat("TH_Hall_Wall", (0.10, 0.10, 0.12))
+M["hall_floor"] = mat("TH_Hall_Carpet", (0.07, 0.06, 0.08))
+for side, sgn in (("AudRight", -1), ("AudLeft", 1)):
+    ix, ox = sorted((sgn * HALL_X, sgn * HALF_W))
+    box_span(f"Hall_Floor_{side}-col", ix, ox, CROSS_Y1, ROOM_L + 0.4, -0.2, CROSS_Z, M["hall_floor"], R)
+    wx0, wx1 = sorted((sgn * (HALL_X - HALL_WALL_T), sgn * HALL_X))
+    box_span(f"Hall_InnerWall_{side}-col", wx0, wx1, HALL_Y0, ROOM_L, -0.4, ROOM_H, M["wall"], R)
+    # tunnel ceiling + the wall above the mouth (no collision: nobody can reach them,
+    # and collision on top would put stray navmesh up there)
+    box_span(f"Hall_Ceiling_{side}", ix, ox, HALL_Y0, ROOM_L, CROSS_Z + HALL_H, CROSS_Z + HALL_H + 0.2,
+             M["hall_wall"], R)
+    box_span(f"Hall_Header_{side}", ix, ox, HALL_Y0, HALL_Y0 + 0.25, CROSS_Z + HALL_H, ROOM_H, M["wall"], R)
+    # painted tunnel lining so it reads as a corridor, not the black auditorium
+    lx = sgn * (HALF_W - 0.02)
+    box_span(f"Hall_Lining_Outer_{side}", lx - 0.02, lx + 0.02, HALL_Y0, ROOM_L, CROSS_Z, CROSS_Z + HALL_H,
+             M["hall_wall"], R)
+    lx = sgn * (HALL_X + 0.02)
+    box_span(f"Hall_Lining_Inner_{side}", lx - 0.02, lx + 0.02, HALL_Y0, ROOM_L, CROSS_Z, CROSS_Z + HALL_H,
+             M["hall_wall"], R)
+    # preview-only exit lobby behind the back wall (the game builds its own)
+    vx0, vx1 = sorted((sgn * VEST_X0, sgn * HALF_W))
+    box_span(f"Preview_Lobby_Floor_{side}", vx0, vx1, VEST_Y0 - 0.4, VEST_Y1, -0.2, CROSS_Z, M["hall_floor"], R)
+    box_span(f"Preview_Lobby_Ceiling_{side}", vx0, vx1, VEST_Y0 - 0.4, VEST_Y1, CROSS_Z + HALL_H,
+             CROSS_Z + HALL_H + 0.2, M["hall_wall"], R)
+    box_span(f"Preview_Lobby_WallFar_{side}", vx0, vx1, VEST_Y1, VEST_Y1 + 0.3, CROSS_Z, CROSS_Z + HALL_H,
+             M["hall_wall"], R)
+    ex = sgn * VEST_X0
+    box_span(f"Preview_Lobby_WallIn_{side}", min(ex, ex - sgn * 0.3), max(ex, ex - sgn * 0.3),
+             VEST_Y0, VEST_Y1, CROSS_Z, CROSS_Z + HALL_H, M["hall_wall"], R)
+
 # walls + ceiling
 T = 0.3
 box_span("Wall_AudRight-col", -HALF_W - T, -HALF_W, -T, ROOM_L + T, -0.4, ROOM_H, M["wall"], R)
 box_span("Wall_AudLeft-col", HALF_W, HALF_W + T, -T, ROOM_L + T, -0.4, ROOM_H, M["wall"], R)
 box_span("Wall_Screen-col", -HALF_W, HALF_W, -T, 0, -0.4, ROOM_H, M["wall"], R)
-box_span("Wall_Back-col", -HALF_W, HALF_W, ROOM_L, ROOM_L + T, -0.4, ROOM_H, M["wall"], R)
+box_span("Wall_Back-col", -HALL_X, HALL_X, ROOM_L, ROOM_L + T, -0.4, ROOM_H, M["wall"], R)
+for side, sgn in (("AudRight", -1), ("AudLeft", 1)):
+    ix, ox = sorted((sgn * HALL_X, sgn * HALF_W))
+    box_span(f"Wall_Back_{side}_Below-col", ix, ox, ROOM_L, ROOM_L + T, -0.4, CROSS_Z, M["wall"], R)
+    box_span(f"Wall_Back_{side}_Above-col", ix, ox, ROOM_L, ROOM_L + T, CROSS_Z + HALL_H, ROOM_H, M["wall"], R)
 box_span("Ceiling-col", -HALF_W - T, HALF_W + T, -T, ROOM_L + T, ROOM_H, ROOM_H + 0.3, M["wall"], R)
 
 # ------------------------------------------------------------------ screen (curved)
@@ -516,7 +564,7 @@ LOOSE_SPOTS = [
     (-5.0, CROSS_Y0 + 0.6, CROSS_Z, 0, -90, 75),    # cross aisle, audience-right half
     (8.4, 7.0, 0.0, 15, 95, -40),                   # audience-left side aisle
     (0.6, 1.4, 0.0, 80, 0, 10),                     # flipped onto its back under the screen
-    (-7.1, CROSS_Y1 + 6.5 * REAR_PITCH, CROSS_Z + REAR_RISE * 6, 0, 90, -5),  # beside row G
+    (-8.9, HALL_Y0 + 3.2, CROSS_Z, 0, 90, -5),     # dumped against the wall in the AudRight tunnel
 ]
 for i, (x, y, fz, rx, ry, rz) in enumerate(LOOSE_SPOTS[:N_RIPPED_OUT]):
     ob = bpy.data.objects.new(f"SeatLoose_{i + 1}-convcol", LOOSE_MESH)
@@ -553,9 +601,15 @@ run = ROOM_L - CROSS_Y1
 rise = TOP_Z - CROSS_Z
 ang = math.atan2(rise, run)
 length = math.hypot(run, rise)
-for side, sx in (("AudR", -HALF_W + 0.03), ("AudL", HALF_W - 0.03)):
-    box(f"LED_Strip_{side}", (0.04, length, 0.05),
-        (sx, CROSS_Y1 + run / 2, CROSS_Z + 0.9 + rise / 2), M["led"], D, rot=(ang, 0, 0))
+def led_run(name, x, ya, yb):
+    za = CROSS_Z + 0.9 + (ya - CROSS_Y1) * rise / run
+    zb = CROSS_Z + 0.9 + (yb - CROSS_Y1) * rise / run
+    box(name, (0.04, math.hypot(yb - ya, zb - za), 0.05),
+        (x, (ya + yb) / 2, (za + zb) / 2), M["led"], D, rot=(ang, 0, 0))
+
+for side, sx, sgn in (("AudR", -HALF_W + 0.03, -1), ("AudL", HALF_W - 0.03, 1)):
+    led_run(f"LED_Strip_{side}", sx, CROSS_Y1, HALL_Y0)
+    led_run(f"LED_Strip_{side}_HallWall", sgn * (HALL_X - HALL_WALL_T - 0.03), HALL_Y0 + 0.3, ROOM_L)
     # flat strip along the cross aisle
     box_span(f"LED_Strip_Cross_{side}", sx - 0.02, sx + 0.02, CROSS_Y0, CROSS_Y1,
              CROSS_Z + 0.88, CROSS_Z + 0.93, M["led"], D)
@@ -590,11 +644,12 @@ for side, sgn in (("AudR", -1), ("AudL", 1)):
         y = 9.0 + p * (ROOM_L - 10.5) / (n_panels - 1)
         floor_here = CROSS_Z + max(0.0, (y - CROSS_Y1)) * (rise / run) if y > CROSS_Y0 else 1.0
         zc = floor_here + 4.2
+        wall_x = HALF_W if y < HALL_Y0 - 0.9 else HALL_X - HALL_WALL_T
         box(f"Panel_{side}{p + 1}", (0.18, 1.5, 3.2),
-            (sgn * (HALF_W - 0.25), y, zc), M["panel"], D,
+            (sgn * (wall_x - 0.25), y, zc), M["panel"], D,
             rot=(0, 0, math.radians(12 * -sgn)))
         st = bpy.data.objects.new(f"Star_{side}{p + 1}", STAR)
-        st.location = (sgn * (HALF_W - 0.12), y + 0.9, zc + 2.1)
+        st.location = (sgn * (wall_x - 0.12), y + 0.9, zc + 2.1)
         st.rotation_euler = (0, 0, math.radians(90))
         link(st, D)
 
@@ -628,6 +683,13 @@ barrier(1, (-HALF_W, 2.5, 0.0), math.radians(90), 1.6, 2.2, "ExitAudRight")
 barrier(2, (HALF_W, 2.5, 0.0), math.radians(-90), 1.6, 2.2, "ExitAudLeft")
 barrier(3, (0.0, ROOM_L, TOP_Z + 1.4), 0.0, 2.0, 0.9, "ProjectorBooth")
 barrier(4, (-5.8, ROOM_L, TOP_Z), 0.0, 1.2, 1.0, "BackVent")
+
+# lit EXIT sign over each tunnel mouth and a ceiling strip light down each tunnel
+for side, sgn in (("AudRight", -1), ("AudLeft", 1)):
+    cx = sgn * (HALL_X + HALF_W) / 2
+    box(f"HallExitSign_{side}", (0.7, 0.06, 0.25), (cx, HALL_Y0 - 0.05, CROSS_Z + HALL_H + 0.35), M["exit"], D)
+    box(f"HallStripLight_{side}", (0.12, ROOM_L - HALL_Y0 - 1.0, 0.04),
+        (cx, (HALL_Y0 + ROOM_L) / 2, CROSS_Z + HALL_H - 0.02), M["led"], D)
 
 # exit signs over the boarded emergency exits
 for idx, sx in ((1, -HALF_W + 0.06), (2, HALF_W - 0.06)):
@@ -681,6 +743,8 @@ CAMERAS = [
     ("Cam_ScreenLookingBack", (0.0, 1.0, 2.0), (0.0, 20.0, 4.0), 16),
     ("Cam_ZombieExitLeft",    (HALF_W - 0.8, 2.5, 0.9), (-3.0, 12.0, 1.5), 16),
     ("Cam_ProjectorBooth",    (0.0, ROOM_L - 0.4, TOP_Z + 2.0), (0.0, 6.0, 1.0), 16),
+    ("Cam_HallMouth_AudLeft", (0.0, 16.5, CROSS_Z + REAR_RISE + EYE), (8.0, HALL_Y0 + 2.0, CROSS_Z + 1.5), 18),
+    ("Cam_InHall_AudRight",  (-7.9, HALL_Y0 + 0.5, CROSS_Z + EYE), (-6.5, VEST_Y1, CROSS_Z + 1.2), 16),
     ("Cam_CrossAisleDoor",    (-6.8, 13.75, CROSS_Z + EYE), (HALF_W, 13.75, CROSS_Z + 1.2), 20),
 ]
 for name, loc, target, lens in CAMERAS:
@@ -714,7 +778,7 @@ GODOT_PROJECT = os.environ.get("STC_GODOT_PROJECT", r"C:\Users\Dyma Inc\Document
 GAME_GLB = os.path.join(GODOT_PROJECT, "assets", "models", "theatre", "stc_theatre.glb")
 
 def export_for_game(path):
-    skip_prefix = ("Wall_", "Ceiling", "ExitSign_")
+    skip_prefix = ("Wall_", "Ceiling", "ExitSign_", "Preview_")
     keep = []
     for cname in ("Room", "Seating", "Details"):
         for ob in COLS[cname].all_objects:
@@ -732,6 +796,8 @@ def export_for_game(path):
         ob.select_set(False)
     print(f"Exported {len(keep)} objects to {path}")
 
+if os.environ.get("STC_SAVE_BLEND"):
+    bpy.ops.wm.save_as_mainfile(filepath=os.environ["STC_SAVE_BLEND"])
 if os.path.isdir(GODOT_PROJECT):
     export_for_game(GAME_GLB)
 else:
