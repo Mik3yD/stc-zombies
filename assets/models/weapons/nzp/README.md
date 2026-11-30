@@ -1,0 +1,32 @@
+# NZ:P first-person guns
+
+Arms-and-gun viewmodels from **Nazi Zombies: Portable** by the NZ:P Team —
+https://github.com/nzp-team/assets (`source/models/weapons/`). Licensed under **CC BY-SA 4.0**
+(see `LICENSE.md`, https://creativecommons.org/licenses/by-sa/4.0/).
+
+| File | NZ:P source | Used for |
+|---|---|---|
+| `v_colt.glb` | `m1911/v_colt` | M1911 |
+| `v_mp5k.glb` | `mp5k/v_mp5k` | MP5 |
+| `v_db.glb` | `db_sawn/v_db` | Double Barrel |
+| `v_357.glb` | `357/v_357` | Python |
+| `v_trench.glb` | `trench/v_trench` | Remington 870, SPAS-12 |
+| `v_garand.glb` | `garand/v_garand` | M14 |
+| `v_stg.glb` | `stg/v_stg` | AK-47 |
+| `v_bar.glb` | `bar/v_bar` | M60 |
+| `v_spring.glb` | `spring/v_spring` | Barrett .50 |
+
+The Plasma Popper has no NZ:P model and keeps its own look.
+
+## Changes made for STC Zombies (2026-11-30)
+
+- Took the arms-and-gun mesh from each `mesh.blend` and froze it in its resting pose
+  (frame 1, NZ:P's idle frame), then exported it as a static `.glb` with the first skin
+  (`texture_0.png`, or `texture.png`) built in. The script is
+  `tools/asset-pipeline/nzp_viewmodel_to_glb.py`.
+- Moved each model into the view camera's space (x right, y up, looking down -z) and scaled it by 0.01.
+- Left out the spare meshes, rigs and test objects kept in the source files.
+- The `*_texture*.png` files next to the models are the built-in skins, which Godot copies
+  out on import.
+
+These changed files are shared under the same licence, CC BY-SA 4.0.

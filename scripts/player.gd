@@ -18,9 +18,17 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var head: Node3D
 var camera: Camera3D
 var viewmodel: Node3D
+## Holds whichever gun is shown: the NZ:P model, or the box gun for weapons without one.
+var gun_root: Node3D
 var gun_mesh: MeshInstance3D
 var gun_mat: StandardMaterial3D
+var gun_model: Node3D
+var gun_model_scene := ""
+## Viewmodel offset while aiming down sights for the current gun.
+var aim_offset := Vector3(-0.22, 0.08, 0.12)
 var muzzle_light: OmniLight3D
+## Loaded from data/weapon_models.json.
+var model_cfg: Dictionary = {}
 
 var max_health := 100
 var health := 100.0
@@ -71,6 +79,12 @@ func _ready() -> void:
 
 	viewmodel = Node3D.new()
 	camera.add_child(viewmodel)
+	gun_root = Node3D.new()
+	viewmodel.add_child(gun_root)
+	var cfg_text := FileAccess.get_file_as_string("res://data/weapon_models.json")
+	var parsed: Variant = JSON.parse_string(cfg_text)
+	if parsed is Dictionary:
+		model_cfg = parsed
 	gun_mesh = MeshInstance3D.new()
 	var gm := BoxMesh.new()
 	gm.size = Vector3(0.08, 0.12, 0.5)
@@ -78,7 +92,7 @@ func _ready() -> void:
 	gun_mat = StandardMaterial3D.new()
 	gun_mesh.material_override = gun_mat
 	gun_mesh.position = Vector3(0.22, -0.2, -0.45)
-	viewmodel.add_child(gun_mesh)
+	gun_root.add_child(gun_mesh)
 	var grip := MeshInstance3D.new()
 	var grm := BoxMesh.new()
 	grm.size = Vector3(0.06, 0.16, 0.08)
@@ -267,8 +281,8 @@ func _melee() -> void:
 			best = z
 			best_d = dist
 	var t := create_tween()
-	t.tween_property(gun_mesh, "position:x", -0.05, 0.08)
-	t.tween_property(gun_mesh, "position:x", 0.22, 0.15)
+	t.tween_property(gun_root, "position:x", -0.27, 0.08)
+	t.tween_property(gun_root, "position:x", 0.0, 0.15)
 	if best:
 		best.take_damage(MELEE_DAMAGE, false, true)
 		if Game.hud:
@@ -386,7 +400,81 @@ func _refresh_gun() -> void:
 		"double_barrel", "remington", "spas12", "ak47":
 			long = 0.65
 	(gun_mesh.mesh as BoxMesh).size = Vector3(0.08, 0.12, long)
+	_refresh_gun_model(w["id"], w["upgraded"])
 	_refresh_hud()
+
+
+## Shows the NZ:P model for this weapon (data/weapon_models.json), or the box gun if it has none.
+func _refresh_gun_model(id: String, upgraded: bool) -> void:
+	var models: Dictionary = model_cfg.get("models", {})
+	var entry: Dictionary = models.get(id, {})
+	var scene_path: String = entry.get("scene", "")
+	var cfg: Dictionary = model_cfg.get("default", {}).duplicate()
+	cfg.merge(entry, true)
+	if scene_path != gun_model_scene:
+		if gun_model:
+			gun_model.queue_free()
+			gun_model = null
+		gun_model_scene = scene_path
+		if scene_path != "" and ResourceLoader.exists(scene_path):
+			gun_model = (load(scene_path) as PackedScene).instantiate()
+			gun_root.add_child(gun_model)
+	gun_mesh.visible = gun_model == null
+	if gun_model == null:
+		aim_offset = Vector3(-0.22, 0.08, 0.12)
+		muzzle_light.position = Vector3(0.22, -0.15, -0.8)
+		return
+	# Squeeze sideways and up/down so the gun fills the screen as it did at its own field of view.
+	var fit := tan(deg_to_rad(BASE_FOV) * 0.5) / tan(deg_to_rad(float(cfg.get("source_fov", BASE_FOV))) * 0.5)
+	var size := float(cfg.get("scale", 30.0))
+	gun_model.scale = Vector3(size * fit, size * fit, size)
+	gun_model.position = _vec3(cfg.get("position", [0, 0, 0]))
+	# Front sight in camera space: aiming moves it onto the crosshair, the muzzle flash sits there.
+	var sight := gun_model.position + gun_model.scale * _front_sight(gun_model)
+	aim_offset = Vector3(-sight.x, -sight.y, 0.0) + _vec3(cfg.get("aim_position", [0, 0, 0]))
+	muzzle_light.position = sight + _vec3(cfg.get("muzzle", [0, 0, 0]))
+	# Pixel-art textures stay crisp; Pack-a-Punch adds a purple glow over the model.
+	var glow: StandardMaterial3D = null
+	if upgraded:
+		glow = StandardMaterial3D.new()
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color(0.45, 0.12, 0.8, 0.18)
+	for mi in gun_model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.material_overlay = glow
+		for s in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat:
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+
+
+## Highest point of the front tenth of the model (the barrel end), in the model's own space.
+static func _front_sight(model: Node3D) -> Vector3:
+	var verts := PackedVector3Array()
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for s in m.mesh.get_surface_count():
+			verts.append_array(m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+	if verts.is_empty():
+		return Vector3.ZERO
+	var min_z := INF
+	var max_z := -INF
+	for v in verts:
+		min_z = minf(min_z, v.z)
+		max_z = maxf(max_z, v.z)
+	var cut := min_z + (max_z - min_z) * 0.1
+	var best := Vector3(0, -INF, 0)
+	for v in verts:
+		if v.z <= cut and v.y > best.y:
+			best = v
+	return best
+
+
+static func _vec3(a: Variant) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a is Array and a.size() == 3 else Vector3.ZERO
 
 
 func _refresh_hud() -> void:
@@ -403,7 +491,7 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 	if moving:
 		bob_time += delta * (11.0 if sprinting else 7.5)
 	var bob := Vector3(sin(bob_time) * 0.012, abs(cos(bob_time)) * 0.012, 0) if moving else Vector3.ZERO
-	var target := Vector3(-0.22, 0.08, 0.12) if aiming else Vector3.ZERO
+	var target := aim_offset if aiming else Vector3.ZERO
 	target += bob + Vector3(0, 0, recoil)
 	if reloading > 0.0:
 		target += Vector3(0, -0.12, 0)
