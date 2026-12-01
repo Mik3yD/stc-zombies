@@ -17,7 +17,7 @@ const SHOTS := [
 	["east_lobby_soda_and_window", Vector3(6.3, 0.1, 29.0), Vector3(9.6, 0.8, 32.5)],
 	["corridor_from_door", Vector3(-10.6, 0.1, 30.95), Vector3(-15, 1.2, 30.95)],
 	["corridor_to_cineplex", Vector3(-14.3, 0.1, 31.5), Vector3(-14.3, 1.2, 22.0)],
-	["cineplex_to_corridor", Vector3(-20.0, 0.1, 17.0), Vector3(-14.3, 1.2, 24.3)],
+	["cineplex_to_corridor", Vector3(-17.0, 0.1, 22.0), Vector3(-14.3, 1.2, 24.3)],
 ]
 
 

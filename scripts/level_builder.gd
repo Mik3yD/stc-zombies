@@ -26,6 +26,7 @@ extends RefCounted
 const Geo := preload("res://scripts/geo.gd")
 const BarrierScript := preload("res://scripts/barrier.gd")
 const P := preload("res://scripts/purchasables.gd")
+const Atrium := preload("res://scripts/cineplex_atrium.gd")
 
 const WALL_T := 0.4
 const WIN_W := 1.6
@@ -60,7 +61,7 @@ const SCREEN_GLOW := 0.08        ## the screen's own glow outside the beam
 const BEAM_ROWS := ["F", "G", "H", "I", "J", "K", "L"]  ## seat rows under the beam, which cast no shadow
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
-const C_CINEPLEX_WALL := Color(0.42, 0.36, 0.55)
+const C_CINEPLEX_WALL := Color(0.32, 0.12, 0.26)
 const C_MALL_WALL := Color(0.78, 0.76, 0.72)
 const C_STORE_GLASS := Color(0.35, 0.5, 0.6)
 
@@ -248,8 +249,7 @@ func _barrier(pos: Vector3, outward: Vector3, zone: String) -> void:
 # ================================================================ floors / ceilings
 func _floors_and_ceilings() -> void:
 	# Theatre floors come from the Blender model (see _theatre).
-	# Cineplex rotunda (square slab under the circle)
-	Geo.box(nav, Vector3(-24.2, -0.25, 13.25), Vector3(28.0, 0.5, 30.5), Color(0.34, 0.24, 0.4))
+	# The Cineplex's upper floor is a ring round the atrium: see cineplex_atrium.gd.
 	# Corridor, food court plaza, connector, upper-level loop
 	Geo.box(nav, Vector3(-46.35, -0.25, -2.0), Vector3(16.3, 0.5, 12.0), Color(0.6, 0.58, 0.55))
 	# Food court plaza, x -86.2..-54.5, z -14.2..12.2, with the escalator well (RAMP_HOLE) cut out.
@@ -267,7 +267,6 @@ func _floors_and_ceilings() -> void:
 	# Ceilings (player-only layer so zombies never path over them)
 	Geo.box(root, Vector3(0, 10.25, 14.25), Vector3(20.4, 0.5, 28.9), Color(0.05, 0.05, 0.07), 64)
 	var cc := Color(0.7, 0.7, 0.68)
-	Geo.box(root, Vector3(-24.2, 7.25, 13.25), Vector3(28.0, 0.5, 30.5), Color(0.15, 0.12, 0.2), 64)
 	Geo.box(root, Vector3(-46.35, 7.3, -2.0), Vector3(16.3, 0.5, 12.0), cc, 64)
 	Geo.box(root, Vector3(-70.35, 7.3, -1.0), Vector3(31.7, 0.5, 26.4), cc, 64)
 	Geo.box(root, Vector3(-91.2, 7.3, 0.0), Vector3(10.0, 0.5, 8.4), cc, 64)
@@ -303,7 +302,7 @@ func _theatre() -> void:
 	# Zombies through the booth window drop onto row L's seats and clamber along them to a stair aisle.
 	var booth_window = Game.barriers.back()
 	booth_window.landing = Vector3(0, TOP_ROW_FLOOR + 0.5, TOP_ROW_SEAT_Z)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		booth_window.crawl_exits.append(Vector3(s * STAIR_AISLE_X, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z - 0.3))
 	# West wall (the way to the Cineplex is through the west exit lobby, see _exit_hallways).
 	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
@@ -338,7 +337,7 @@ func _projection_booth(model: Node3D) -> void:
 	var ze := BOOTH_LENS_Z + 1.6
 	var c := Color(0.12, 0.1, 0.1)
 	# Walls and ceiling: zombie-only collision (layer 8), outside the navigation region.
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		Geo.box(root, Vector3(s * (hw + 0.15), (fy + top) * 0.5, (zb + ze) * 0.5), Vector3(0.3, top - fy, ze - zb), c, 8)
 	Geo.box(root, Vector3(0, (fy + top) * 0.5, ze + 0.15), Vector3(hw * 2 + 0.6, top - fy, 0.3), c, 8)
 	Geo.deco(root, Vector3(0, top + 0.15, (zb + ze) * 0.5), Vector3(hw * 2 + 0.6, 0.3, ze - zb + 0.3), c)
@@ -427,7 +426,7 @@ func _beam_haze(lens: Vector3, win: Vector3, aim: Vector3) -> void:
 func _exit_hallways() -> void:
 	var hall_c := (HALL_X + 9.8) * 0.5
 	var lobby_d := LOBBY_Z - 28.3
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var xi: float = s * (LOBBY_X - 0.2)
 		var xo: float = s * 10.0
 		var zf := LOBBY_Z + 0.2
@@ -540,48 +539,49 @@ func _rot_mount(k: int, extra := 0.0) -> Array:
 	return [_v3(rot_c + d * r), _v3(-d)]
 
 
+## The Cineplex's upper level, after the real Scarborough cinema: a ring walkway round an open
+## atrium, with the auditorium doors round the outer wall. The atrium, the lobby below and the
+## escalators are scripts/cineplex_atrium.gd.
 func _cineplex() -> void:
-	var h := 7.0
-	# Auditorium doors (boarded) around the lobby: segment index → auditorium number
-	# Auditorium 2 is on segment 5: on segment 4 its outside area (where zombies spawn) would
-	# overlap the corridor from the theatre.
-	var auditoriums := {5: 2, 7: 3, 11: 4, 13: 5, 19: 6}
+	var h := Atrium.CEIL_Y
+	# Auditorium numbers round the ring, going clockwise from the theatre (1, through the corridor
+	# on CORRIDOR_SEG). Zombies break in through the boarded windows of 2, 3, 5, 6 and 8; the others
+	# are closed double doors. Auditorium 2 is on segment 5: on segment 4 its outside area (where
+	# zombies spawn) would overlap the corridor from the theatre.
+	var auditoriums := {5: 2, 7: 3, 10: 4, 11: 5, 13: 6, 18: 7, 19: 8, 20: 9, 22: 10, 23: 11, 1: 12}
+	var windows := [5, 7, 11, 13, 19]
 	for k in range(0, ROT_N):
 		var a := _rot_point(k)
 		var b := _rot_point(k + 1)
 		var seg_len := a.distance_to(b)
 		var feats: Array = []
-		if auditoriums.has(k):
-			feats.append({"d": seg_len * 0.5, "kind": "window", "label": "AUDITORIUM %d" % auditoriums[k]})
+		if k in windows:
+			feats.append({"d": seg_len * 0.5, "kind": "window"})
 		elif k == 15:
 			feats.append({"d": seg_len * 0.5, "kind": "door", "w": 3.0, "t": 3.5})
 		elif k == CORRIDOR_SEG:
 			feats.append({"d": seg_len * 0.5, "kind": "door", "w": seg_len + 0.1, "t": HALL_H + 0.2})
 		_seg(a, b, h, C_CINEPLEX_WALL, rot_c, "cineplex", feats)
+	auditoriums[CORRIDOR_SEG] = 1
+	for k in auditoriums:
+		_auditorium_sign(k, auditoriums[k], not (k in windows) and k != CORRIDOR_SEG)
+	_cineplex_wall_trim()
 	# Mall entrance shutter (north-west), into the corridor.
 	var m := _rot_mount(15, -0.2)
 	P.door(nav, m[0], -m[1], 3.0, 3.5, 1000, "food_court", "Mall Entrance", Color(0.45, 0.45, 0.5))
+	_wall_label(_rot_point(15).lerp(_rot_point(16), 0.5) - _rot_dir(15) * 0.25, -_rot_dir(15), "MALL", 4.4, 60, Color(1, 0.9, 0.6))
 
-	# Concession island
-	var cpos := _v3(rot_c)
-	Geo.box(nav, cpos + Vector3(0, 0.55, 0), Vector3(7.0, 1.1, 3.0), Color(0.6, 0.08, 0.1))
-	Geo.deco(root, cpos + Vector3(0, 1.12, 0), Vector3(7.05, 0.06, 3.05), Color(1, 0.8, 0.3), 1.5)
-	Geo.box(nav, cpos + Vector3(0, 2.4, 0), Vector3(1.0, 2.6, 1.0), Color(0.3, 0.05, 0.06))
-	Geo.label(root, "POPCORN · NACHOS · SLUSHIES", cpos + Vector3(0, 4.2, 0), 44, Color(1, 0.9, 0.6), true)
-	var sign_ := Geo.label(root, "SCARBOROUGH CINEMAS", cpos + Vector3(0, 5.6, 0), 90, Color(1, 0.85, 0.3), true)
-	sign_.outline_size = 12
-	# Ticket kiosks (north side)
-	for k in [21, 22]:
-		var mk := _rot_mount(k, 0.4)
-		Geo.box(nav, mk[0] + Vector3(0, 0.8, 0), Vector3(0.8, 1.6, 0.6), Color(0.15, 0.15, 0.2), 1, 0.0, _facing_basis(mk[1]))
+	Atrium.new().build(root, nav, rot_c, ROT_R * cos(deg_to_rad(180.0 / ROT_N)) - WALL_T * 0.5)
+
 	# Posters between doors
-	for k in [2, 8, 10, 18, 23]:
+	for k in [2, 8, 14, 16, 21]:
 		var mp := _rot_mount(k, -0.15)
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(k * 0.13, 0.6, 0.8), 0.6, _facing_basis(-mp[1]))
-	Geo.light(root, cpos + Vector3(0, 6.2, 0), Color(1, 0.85, 0.65), 2.0, 18.0)
-	for k in [0, 4, 8, 12, 16, 20]:
-		var ml := _rot_mount(k, 5.0)
-		Geo.light(root, ml[0] + Vector3(0, 5.5, 0), Color(0.9, 0.75, 1.0), 1.2, 11.0)
+		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0) - mp[1] * 0.01, Vector3(1.6, 2.2, 0.03), Color(0.95, 0.75, 0.3), 0.3, _facing_basis(-mp[1]))
+	# Walkway lights, under the ceiling over the ring.
+	for k in [0, 3, 6, 9, 12, 15, 18, 21]:
+		var ml := _rot_mount(k, 2.8)
+		Geo.light(root, ml[0] + Vector3(0, 6.5, 0), Color(1.0, 0.85, 0.9), 1.1, 10.0)
 
 	# Buyables
 	var mb := _rot_mount(6, 0.35)
@@ -590,6 +590,44 @@ func _cineplex() -> void:
 	P.perk(nav, mt[0], mt[1], "tough_nut")
 	var mw := _rot_mount(17)
 	P.wall_buy(nav, mw[0], mw[1], "mp5", 1000)
+
+
+## A big glowing auditorium number in a dark marquee box over segment k's door or window, with a
+## light strip under it. door: also build a closed double door (the auditorium isn't open).
+func _auditorium_sign(k: int, number: int, door: bool) -> void:
+	var mk := _rot_mount(k, -0.05)
+	var pos: Vector3 = mk[0]
+	var inward: Vector3 = mk[1]
+	var face := _facing_basis(-inward)
+	Geo.deco(root, pos + Vector3(0, 5.2, 0), Vector3(2.0, 1.9, 0.25), Color(0.05, 0.04, 0.07), 0.0, face)
+	Geo.deco(root, pos + Vector3(0, 4.15, 0) + inward * 0.1, Vector3(2.0, 0.08, 0.08), Color(1.0, 0.9, 0.7), 2.5, face)
+	var l := Geo.label(root, str(number), pos + Vector3(0, 5.25, 0) + inward * 0.14, 230, Color(1, 1, 1), false)
+	l.transform.basis = _facing_basis(-inward)
+	l.outline_size = 0
+	if door:
+		var dark := Color(0.12, 0.1, 0.13)
+		for s: float in [-1.0, 1.0]:
+			var side := inward.cross(Vector3.UP).normalized() * s * 0.62
+			Geo.deco(root, pos + Vector3(0, 1.4, 0) + side + inward * 0.02, Vector3(1.2, 2.8, 0.08), dark, 0.0, face)
+			Geo.deco(root, pos + Vector3(0, 1.3, 0) + side * 0.25 + inward * 0.08, Vector3(0.05, 0.6, 0.05), Color(0.8, 0.8, 0.82), 0.2, face)
+		Geo.deco(root, pos + Vector3(0, 2.95, 0) + inward * 0.03, Vector3(2.7, 0.3, 0.1), Color(0.95, 0.75, 0.3), 0.3, face)
+
+
+## The ring's outer wall trim, as in the real lobby: a cream band and a gold line high up, and a
+## dark baseboard.
+func _cineplex_wall_trim() -> void:
+	for k in range(0, ROT_N):
+		var a := _rot_point(k)
+		var b := _rot_point(k + 1)
+		var mid := (a + b) * 0.5
+		var inward := -_rot_dir(k)
+		var basis := _yaw_basis((b - a).normalized())
+		var w := a.distance_to(b)
+		var face := _v3(mid + inward * (WALL_T * 0.5 + 0.02))
+		Geo.deco(root, face + Vector3(0, 7.6, 0), Vector3(w, 0.7, 0.04), Color(0.93, 0.83, 0.55), 0.15, basis)
+		Geo.deco(root, face + Vector3(0, 8.1, 0), Vector3(w, 0.08, 0.05), Color(0.95, 0.72, 0.22), 0.6, basis)
+		if k != CORRIDOR_SEG and k != 15:
+			Geo.deco(root, face + Vector3(0, 0.1, 0), Vector3(w, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
 
 
 # ================================================================ stage 3: corridor + food court

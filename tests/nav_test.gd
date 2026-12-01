@@ -14,7 +14,7 @@ const SPOTS := {
 	"theatre stair aisle (rear)": Vector3(3.35, 1.82, 20.0),
 	"theatre front (pit)": Vector3(0, -1.6, 2.5),
 	"theatre side aisle (pit)": Vector3(8.5, -1.6, 6.5),
-	"cineplex": Vector3(-24, 0, 22),
+	"cineplex": Vector3(-24, 0, 25.5),
 	"corridor": Vector3(-46, 0, -2),
 	"food court": Vector3(-70, 0, 0),
 	"upper loop far side": Vector3(-131, 0, 10),
