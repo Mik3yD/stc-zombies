@@ -15,7 +15,7 @@ const SPOTS := {
 	"pit west side aisle": Vector3(-8.5, -1.6, 6.5),
 	"pit by double barrel": Vector3(-8.8, -1.6, 3.5),
 	"rear stair aisle": Vector3(3.35, 1.82, 20.0),
-	"behind row J": Vector3(-3.6, 4.05, 27.3),
+	"top of the stair aisle (row L)": Vector3(-3.64, 4.95, 27.5),
 	"east hallway": Vector3(7.9, 0, 24.0),
 	"east exit lobby": Vector3(7.5, 0, 31.5),
 	"west exit lobby": Vector3(-5.0, 0, 31.5),

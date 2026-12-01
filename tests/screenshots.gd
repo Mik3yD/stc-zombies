@@ -7,7 +7,7 @@ var game
 # [time, position, look-at target, name]
 const VIEWS := [
 	[20.0, Vector3(0, 0.1, 14.5), Vector3(0, 1.6, 0), "1_theatre_cross_aisle"],
-	[21.0, Vector3(3, 4.15, 27.4), Vector3(0, 1.0, 0), "1_theatre_back_row"],
+	[21.0, Vector3(3.64, 5.05, 27.5), Vector3(0, 1.0, 0), "1_theatre_back_row"],
 	[22.0, Vector3(7.2, 0.55, 17.0), Vector3(-4, -0.4, 8.5), "1_theatre_ref1_side_stairs"],
 	[23.0, Vector3(-8.4, -1.5, 8.0), Vector3(6.5, 2.0, 18.5), "1_theatre_ref2_side_aisle"],
 	[24.0, Vector3(0, -1.5, 2.0), Vector3(0, 2.5, 20), "1_theatre_screen_looking_back"],

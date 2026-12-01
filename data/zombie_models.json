@@ -1,5 +1,5 @@
 {
-	"_comment": "Zombie looks (scripts/zombie.gd). The NZ:P zombie is CC BY-SA 4.0, see assets/models/zombies/nzp/README.md. scale makes it about 1.8 m tall; head_height is metres above the feet where its head starts (hits above it are headshots); head_bone is hidden on a headshot kill. skins: one is picked per zombie. yaw_degrees turns the model to face the way it walks. animations lists, per role, the clip names to use; random_roles pick one of their clips per zombie.",
+	"_comment": "Zombie looks (scripts/zombie.gd). The NZ:P zombie is CC BY-SA 4.0, see assets/models/zombies/nzp/README.md. scale makes it about 1.8 m tall; head_height is metres above the feet where its head starts (hits above it are headshots); head_bone is hidden on a headshot kill. skins: one is picked per zombie. yaw_degrees turns the model to face the way it walks. animations lists, per role, the clip names to use; random_roles pick one of their clips per zombie. crawl is clambering along the seats from the projection booth window (there is no crawl clip, so it loops climb).",
 	"models": [
 		{
 			"name": "nzp",
@@ -28,8 +28,9 @@
 		"attack": ["swipe"],
 		"break": ["rip_board"],
 		"climb": ["climb"],
+		"crawl": ["climb"],
 		"death": ["death", "death_b", "death_c"]
 	},
 	"random_roles": ["walk", "death"],
-	"looping": ["idle", "walk", "run", "sprint", "attack", "break"]
+	"looping": ["idle", "walk", "run", "sprint", "attack", "break", "crawl"]
 }

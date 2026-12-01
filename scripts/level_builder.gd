@@ -5,14 +5,16 @@ extends RefCounted
 ##  Stage 1  THEATRE        x -10..10, z 0..28.5. Screen at the north wall. The room is the Blender model
 ##                          assets/models/theatre/stc_theatre.glb (floors, seats, details, colliders).
 ##                          Cross aisle (start) is level with the Cineplex at y=0; the front block
-##                          AA–HH sits in a pit down to y=-1.6; the rear block A–J climbs to y=4.05.
+##                          AA–HH sits in a pit down to y=-1.6; the rear block A–L climbs to y=4.95, and the
+##                          top row (L) backs onto the back wall.
 ##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
 ##                          opens into the room at row E (z 19.95), goes through the back wall and opens
 ##                          up into an exit lobby (z 28.7..33.2). The east lobby has a boarded exit door
 ##                          zombies break in, the Second Chance Soda machine and a pile of rubble; the west
 ##                          lobby has the Cinema Exit, a door into a corridor to the Cineplex.
-##                          Projection booth behind the back wall above row J: zombies break in through its
-##                          window, and the projector's beam throws their shadows on the screen.
+##                          Projection booth behind the back wall, above the top row: zombies break in
+##                          through its window, drop onto row L's seats and clamber along the row to a stair
+##                          aisle. The projector's beam throws their shadows on the screen.
 ##  Stage 2  CINEPLEX       Round lobby west of the theatre, reached by a corridor from the west exit lobby.
 ##                          Other auditorium doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
@@ -41,15 +43,21 @@ const RUBBLE_X := 5.6      ## the east lobby's rubble runs from its inner wall o
 const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → Cineplex corridor)
 const CINEMA_EXIT_H := 3.0
 const CORRIDOR_SEG := 3    ## Cineplex wall segment the corridor from the theatre opens through
-## Projection booth, behind the back wall above the top row. Must match the top riser (row J) in
-## art/blender/stc_theatre_blockout.py: CROSS_Z + REAR_RISE * 9 above the pit.
-const BOOTH_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 9  ## y 4.05, level with row J
+## The top seat row (L). Must match the rear rows in art/blender/stc_theatre_blockout.py:
+## CROSS_Z + REAR_RISE * 11 above the pit, the row starting at CROSS_Y1 + REAR_PITCH * 11.
+const TOP_ROW_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 11  ## y 4.95
+const TOP_ROW_SEAT_Z := 15.75 + 1.05 * 11 + 0.5       ## z 27.8, the seats' centre line
+const STAIR_AISLE_X := 3.64  ## |x| of the middle of each stair aisle
+## Projection booth, behind the back wall above the top row. Its floor is BOOTH_RAISE above row L
+## (BOOTH_RAISE in the Blender script), so the window looks out over the seats.
+const BOOTH_RAISE := 0.9
+const BOOTH_FLOOR := TOP_ROW_FLOOR + BOOTH_RAISE  ## y 5.85
 const BOOTH_LENS_Z := 38.0       ## where the projector's lens is (z)
 const SCREEN_CENTRE := Vector3(0, 2.8, 0.5)  ## middle of the curved screen
 const BOOTH_BEAM_ENERGY := 8.0   ## projector brightness
 const BOOTH_HAZE := 0.15         ## how much of the beam you see in the air (0 = none)
 const SCREEN_GLOW := 0.08        ## the screen's own glow outside the beam
-const BEAM_ROWS := ["F", "G", "H", "I", "J"]  ## seat rows under the beam, which cast no shadow
+const BEAM_ROWS := ["F", "G", "H", "I", "J", "K", "L"]  ## seat rows under the beam, which cast no shadow
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
 const C_CINEPLEX_WALL := Color(0.42, 0.36, 0.55)
@@ -292,6 +300,11 @@ func _theatre() -> void:
 		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION"}], pit)
+	# Zombies through the booth window drop onto row L's seats and clamber along them to a stair aisle.
+	var booth_window = Game.barriers.back()
+	booth_window.landing = Vector3(0, TOP_ROW_FLOOR + 0.5, TOP_ROW_SEAT_Z)
+	for s in [-1.0, 1.0]:
+		booth_window.crawl_exits.append(Vector3(s * STAIR_AISLE_X, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z - 0.3))
 	# West wall (the way to the Cineplex is through the west exit lobby, see _exit_hallways).
 	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
 
@@ -310,7 +323,7 @@ func _theatre() -> void:
 	_exit_hallways()
 
 
-## The projection booth behind the back wall, above the top row (J). Its projector shines through
+## The projection booth behind the back wall, above the top row (L). Its projector shines through
 ## the booth window onto the screen, so a zombie at the window, or climbing through it, casts its
 ## shadow on the screen. The window is a boarded barrier (built with the back wall).
 func _projection_booth(model: Node3D) -> void:
@@ -356,7 +369,7 @@ func _projection_booth(model: Node3D) -> void:
 		if bar.global_position.distance_to(Vector3(win.x, fy, win.z)) < 0.5:
 			for board in bar.board_meshes:
 				board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The back rows (F-J) sit in the bottom of the beam; their shadows would black out the lower
+	# The back rows (F-L) sit in the bottom of the beam; their shadows would black out the lower
 	# half of the screen, so they don't cast any.
 	for seat in model.find_children("Seat*", "", true, false):
 		var row := String(seat.name).get_slice("_", 1).rstrip("0123456789")

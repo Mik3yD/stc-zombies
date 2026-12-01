@@ -11,6 +11,11 @@ var boards := MAX_BOARDS
 var board_meshes: Array[MeshInstance3D] = []
 var board_rest: Array[Transform3D] = []
 var repair_timer := 0.0
+## For a window that opens over seats (the projection booth): where a zombie lands after climbing
+## through, and the points it clambers along the seats to before it starts chasing. Empty = a normal
+## window, climbed straight through to inside_point().
+var landing := Vector3.ZERO
+var crawl_exits: Array[Vector3] = []
 
 
 func _ready() -> void:

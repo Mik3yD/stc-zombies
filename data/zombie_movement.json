@@ -1,5 +1,5 @@
 {
-	"_comment": "Zombie movement (scripts/zombie.gd). step_height: the highest ledge a zombie steps up onto (the seat risers are 0.45 m; the navmesh assumes 0.25 m). A zombie counts as stuck when it hasn't moved progress_distance metres, and isn't within near_player metres of the player (zombies queueing to attack aren't stuck). After sidestep_after seconds stuck it sidesteps for sidestep_time and finds a new path; after hop_after it hops to the next point on its path (if within hop_max metres), or back to its window if it hasn't got in yet; after respawn_after, if it is at least respawn_min_distance from the player and off screen, it goes back into the spawn queue. The round's last zombie switches to last_zombie_speed.",
+	"_comment": "Zombie movement (scripts/zombie.gd). step_height: the highest ledge a zombie steps up onto (the seat risers are 0.45 m; the navmesh assumes 0.25 m). A zombie counts as stuck when it hasn't moved progress_distance metres, and isn't within near_player metres of the player (zombies queueing to attack aren't stuck). After sidestep_after seconds stuck it sidesteps for sidestep_time and finds a new path; after hop_after it hops to the next point on its path (if within hop_max metres), or back to its window if it hasn't got in yet; after respawn_after, if it is at least respawn_min_distance from the player and off screen, it goes back into the spawn queue. The round's last zombie switches to last_zombie_speed. crawl_speed: metres a second a zombie clambers along the seats from the projection booth window to a stair aisle.",
 	"step_height": 0.5,
 	"progress_distance": 0.5,
 	"near_player": 2.5,
@@ -9,5 +9,6 @@
 	"hop_max": 2.0,
 	"respawn_after": 10.0,
 	"respawn_min_distance": 8.0,
-	"last_zombie_speed": "sprint"
+	"last_zombie_speed": "sprint",
+	"crawl_speed": 0.9
 }

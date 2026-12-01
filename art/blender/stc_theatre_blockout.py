@@ -7,7 +7,7 @@ Re-running deletes and rebuilds the "STC_Theatre" collection only.
 Scale: 1 Blender unit = 1 metre. Screen at Y=0, seats run toward +Y.
 "AudLeft"/"AudRight" = left/right as seen by someone seated facing the screen.
 Layout follows the seat map: 8 front rows (AA-HH, 24 seats) on a gentle
-slope, a cross aisle with railing, then 10 stadium rows (A-J) with stair aisles.
+slope, a cross aisle with railing, then 12 stadium rows (A-L) with stair aisles. The top row (L) runs to the back wall.
 
 Godot 4 import hints used in names:
   "-col"      -> mesh + auto static collision (floors, walls, ramps, steps)
@@ -55,6 +55,8 @@ REAR_ROWS = {
     "H": [(2, 3), (8, 15), (20, 21)],
     "I": [(2, 3), (9, 15), (20, 21)],
     "J": [(2, 3), (7, 16), (20, 21)],
+    "K": [(2, 3), (7, 16), (20, 21)],
+    "L": [(2, 3), (7, 16), (20, 21)],   # backs against the back wall
 }
 WHEELCHAIR_COLS = [7, 8, 15, 16]
 # Stair aisles: 3 seat-widths (1.68 m) so zombies' navmesh fits through.
@@ -62,6 +64,9 @@ AISLES_X = [(-4.48, -2.80), (2.80, 4.48)]
 
 HALF_W = ROOM_W / 2
 TOP_Z = CROSS_Z + REAR_RISE * (len(REAR_ROWS) - 1)
+# The projection booth's floor is this far above the top row, so its window looks out over the
+# seats. Must match BOOTH_RAISE in scripts/level_builder.gd.
+BOOTH_RAISE = 0.9
 
 # Exit hallways (Mikey's sketch): a walled tunnel down each side, between the side wall and
 # the F-J side seats, at cross-aisle height. Each one opens into the theatre at row E, runs
@@ -354,7 +359,7 @@ box_span("Floor_CrossAisle-col", -HALF_W, HALF_W, CROSS_Y0, CROSS_Y1, -0.2, CROS
 box_span("Rail_Cross_Blocker-colonly", inner_x0, inner_x1, CROSS_Y0, CROSS_Y0 + 0.15,
          CROSS_Z, CROSS_Z + 1.0, M["rail"], R)
 
-# rear stadium risers (A-J) + visual half-steps + walkable ramps in the stair aisles
+# rear stadium risers (A-L) + visual half-steps + walkable ramps in the stair aisles
 rear_labels = list(REAR_ROWS.keys())
 for i, label in enumerate(rear_labels):
     y0 = CROSS_Y1 + i * REAR_PITCH
@@ -681,7 +686,7 @@ def barrier(idx, center, rot_z, w, h, label):
 # rot_z turns local -Y (into room) toward the room interior
 barrier(1, (-HALF_W, 2.5, 0.0), math.radians(90), 1.6, 2.2, "ExitAudRight")
 barrier(2, (HALF_W, 2.5, 0.0), math.radians(-90), 1.6, 2.2, "ExitAudLeft")
-barrier(3, (0.0, ROOM_L, TOP_Z + 1.4), 0.0, 2.0, 0.9, "ProjectorBooth")
+barrier(3, (0.0, ROOM_L, TOP_Z + BOOTH_RAISE + 0.6), 0.0, 1.6, 1.6, "ProjectorBooth")
 barrier(4, (-5.8, ROOM_L, TOP_Z), 0.0, 1.2, 1.0, "BackVent")
 
 # lit EXIT sign over each tunnel mouth and a ceiling strip light down each tunnel
