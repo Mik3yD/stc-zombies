@@ -1,6 +1,6 @@
 extends SceneTree
 ## Screenshots the boss health bar during a boss round: as the round starts, once the boss is in,
-## and after it has taken damage (half health, then a quarter).
+## and after it has taken damage (half health, then a quarter), and in the countdown's last 10 seconds.
 ## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/boss_bar_shots.gd -- <output dir>
 var t := 0.0
 var out_dir := ""
@@ -61,5 +61,10 @@ func _process(delta: float) -> bool:
 		5:
 			if t - started > 4.0:
 				_shot("bar_3_quarter")
+				boss.retreat_left = 8.0
+				step = 6
+		6:
+			if t - started > 4.5:
+				_shot("bar_4_last_seconds")
 				return true
 	return false

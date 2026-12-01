@@ -29,6 +29,8 @@ var _popup_stack := 0
 var message_tween: Tween
 var boss_label: Label
 var boss_bar: ProgressBar
+## Time left in the boss round, under the bar.
+var boss_timer_label: Label
 var victory_box: VBoxContainer
 var victory_label: Label
 var victory_sub_label: Label
@@ -117,8 +119,12 @@ func _ready() -> void:
 	boss_bar.add_theme_stylebox_override("fill", fill)
 	_place(boss_bar, Vector2(0.5, 0), Vector2(-300, 205), Vector2(600, 26))
 	root.add_child(boss_bar)
+	boss_timer_label = _label(root, "", 30, Color(1, 0.9, 0.8))
+	_place(boss_timer_label, Vector2(0.5, 0), Vector2(-100, 234), Vector2(200, 40))
+	boss_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_label.visible = false
 	boss_bar.visible = false
+	boss_timer_label.visible = false
 
 	# Spans the screen width (40 px margins) and wraps, so it can never run off an edge.
 	victory_box = VBoxContainer.new()
@@ -203,6 +209,13 @@ func _process(_delta: float) -> void:
 	if Game.double_points_time > 0.0:
 		parts.append("DOUBLE POINTS %d" % ceili(Game.double_points_time))
 	powerup_label.text = "    ".join(parts)
+	var left := Game.boss_time_left()
+	boss_timer_label.visible = left >= 0.0 and boss_bar.visible
+	if boss_timer_label.visible:
+		var secs := ceili(left)
+		boss_timer_label.text = "%d:%02d" % [secs / 60, secs % 60]
+		# The last 10 seconds turn red.
+		boss_timer_label.add_theme_color_override("font_color", Color(1, 0.25, 0.2) if secs <= 10 else Color(1, 0.9, 0.8))
 
 
 func _on_points(total: int, delta: int) -> void:

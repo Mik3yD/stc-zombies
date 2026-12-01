@@ -1,7 +1,8 @@
 extends SceneTree
 ## Boss rounds last retreat_seconds (90 s), and a boss that retreats comes back next boss round with
 ## the health it had left; once killed, the next boss is a new, bigger one at full health.
-##  1. Main boss: hurt it, wait for it to retreat; check it lasted 90 s and the round ended.
+##  1. Main boss: hurt it, wait for it to retreat; check it lasted 90 s and the round ended, and the
+##     HUD countdown read 1:00 thirty seconds in.
 ##  2. Next boss round: the boss health bar shows the carried health as soon as the round starts,
 ##     before the boss spawns; the main boss is back with the health it left with. Kill it.
 ##  3. Next boss round: the 1st later boss at full health. Hurt it, let it retreat (timer cut short).
@@ -17,6 +18,7 @@ var spawned_at := 0.0
 var expected := 0
 var fails := 0
 var bar_checked := false
+var timer_checked := false
 
 
 func _initialize() -> void:
@@ -62,12 +64,17 @@ func _process(delta: float) -> bool:
 				var bar = game.hud.boss_bar
 				check(bar.visible and int(bar.value) == expected and _find_boss() == null,
 					"the boss bar shows %d before the boss spawns (%d)" % [int(bar.value), expected])
+				check(is_equal_approx(game.boss_time_left(), 90.0), "the countdown starts at %.0f s (90)" % game.boss_time_left())
 			boss = _find_boss()
 			if boss and boss.is_inside_tree():
 				spawned_at = t
 				step += 1
 				_on_spawn()
 		2:  # main boss: wait for it to retreat
+			if not timer_checked and t - spawned_at > 30.2:
+				timer_checked = true
+				var lbl = game.hud.boss_timer_label
+				check(lbl.visible and lbl.text in ["1:00", "0:59"], "the countdown reads %s 30 s in (1:00)" % lbl.text)
 			if not is_instance_valid(boss) or boss.state == boss.State.DEAD:
 				var lasted := t - spawned_at
 				check(absf(lasted - 90.0) < 1.0, "the main boss round lasted %.1f s (90 s)" % lasted)

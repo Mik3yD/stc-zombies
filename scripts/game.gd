@@ -66,6 +66,8 @@ var main_boss_dead := false
 ## Later bosses killed (this run). The next later boss is one size up from the last one killed.
 var later_bosses := 0
 var boss_stats: Dictionary = {}
+## The boss of the current boss round, once it has spawned.
+var current_boss: Node3D = null
 ## data/lower_level.json merged over LOWER_LEVEL_DEFAULTS (defaults mean: no slowdown, no hordes).
 var lower_config: Dictionary = {}
 ## True while the current round is a lower-level horde round.
@@ -284,6 +286,18 @@ func is_horde_round(r: int) -> bool:
 	return every > 0 and r % every == 0 and not is_boss_round(r) 		and player != null and LevelBuilder.in_lower_level(player.global_position)
 
 
+## Seconds left in the boss round: the boss's time until it retreats, or the full round before
+## it has spawned. -1 when it isn't a boss round, or the boss has gone.
+func boss_time_left() -> float:
+	if not running or not is_boss_round(current_round) or intermission > 0.0:
+		return -1.0
+	if is_instance_valid(current_boss):
+		return current_boss.retreat_left if current_boss.retreats and current_boss.state != current_boss.State.DEAD else -1.0
+	if to_spawn > 0:
+		return float(boss_stats.get("retreat_seconds", -1.0))
+	return -1.0
+
+
 ## True if round r is a boss round (every boss_rounds.json "interval"-th round).
 func is_boss_round(r: int) -> bool:
 	return not boss_config.is_empty() and r % int(boss_config["interval"]) == 0
@@ -343,6 +357,7 @@ func _spawn_zombie() -> bool:
 	var z
 	if is_boss_round(current_round):
 		z = BossScript.new()
+		current_boss = z
 		var health: int = boss_stats["health"]
 		if boss_health >= 0:
 			health = boss_health  # damage dealt in earlier fights carries over
