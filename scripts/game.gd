@@ -59,10 +59,11 @@ var kills := 0
 var headshots := 0
 ## data/boss_rounds.json (empty if it failed to load: then there are no boss rounds).
 var boss_config: Dictionary = {}
-## Health the main boss has left; -1 until it has been fought. Lasts for this run only.
-var main_boss_health := -1
+## Health the current boss has left after retreating; it comes back with it next boss round.
+## -1 means the next boss starts at full health. Lasts for this run only.
+var boss_health := -1
 var main_boss_dead := false
-## Bosses fought after the main boss died (this run).
+## Later bosses killed (this run). The next later boss is one size up from the last one killed.
 var later_bosses := 0
 var boss_stats: Dictionary = {}
 ## data/lower_level.json merged over LOWER_LEVEL_DEFAULTS (defaults mean: no slowdown, no hordes).
@@ -115,7 +116,7 @@ func reset() -> void:
 	drops_this_round = 0
 	kills = 0
 	headshots = 0
-	main_boss_health = -1
+	boss_health = -1
 	main_boss_dead = false
 	later_bosses = 0
 	boss_stats = {}
@@ -260,8 +261,6 @@ func _begin_round(r: int) -> void:
 	if is_boss_round(r):
 		to_spawn = 1
 		boss_stats = BossScript.stats_for(boss_config, later_bosses + 1 if main_boss_dead else 0)
-		if main_boss_dead:
-			later_bosses += 1
 	else:
 		to_spawn = zombie_count_for(r)
 	horde_active = is_horde_round(r)
@@ -341,9 +340,9 @@ func _spawn_zombie() -> bool:
 	if is_boss_round(current_round):
 		z = BossScript.new()
 		var health: int = boss_stats["health"]
-		if not main_boss_dead and main_boss_health >= 0:
-			health = main_boss_health  # damage dealt in earlier fights carries over
-		z.configure(boss_stats, "BOSS" if main_boss_dead else "MAIN BOSS", not main_boss_dead)
+		if boss_health >= 0:
+			health = boss_health  # damage dealt in earlier fights carries over
+		z.configure(boss_stats, "BOSS" if main_boss_dead else "MAIN BOSS", true)
 		z.setup(pick, health, boss_stats["speed_type"])
 	else:
 		z = ZombieScript.new()
@@ -400,15 +399,14 @@ func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool) -> vo
 
 ## Called by a boss when it spawns and each time it is hurt.
 func on_boss_hurt(boss: Node3D) -> void:
-	if not main_boss_dead:
-		main_boss_health = boss.health
+	boss_health = boss.health
 	boss_health_changed.emit(boss.boss_name, boss.health, boss.max_health)
 
 
-## Called when the main boss runs out of time and leaves with its remaining health.
+## Called when a boss runs out of time and leaves; it comes back next boss round with this health.
 func on_boss_retreated(boss: Node3D) -> void:
 	zombies_alive = maxi(zombies_alive - 1, 0)
-	main_boss_health = boss.health
+	boss_health = boss.health
 	boss_left.emit()
 	message.emit("THE BOSS RETREATS... IT WILL BE BACK")
 
@@ -416,9 +414,12 @@ func on_boss_retreated(boss: Node3D) -> void:
 ## Called when a boss is killed. Killing the main boss is the main-quest end.
 func on_boss_killed(_boss: Node3D) -> void:
 	boss_left.emit()
+	boss_health = -1  # the next boss is a new one, at full health
 	if not main_boss_dead:
 		main_boss_dead = true
 		main_quest_won.emit()
+	else:
+		later_bosses += 1
 
 
 func on_zombie_lost(_z: Node3D) -> void:

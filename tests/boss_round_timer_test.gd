@@ -1,0 +1,108 @@
+extends SceneTree
+## Boss rounds last retreat_seconds (90 s), and a boss that retreats comes back next boss round with
+## the health it had left; once killed, the next boss is a new, bigger one at full health.
+##  1. Main boss: hurt it, wait for it to retreat; check it lasted 90 s and the round ended.
+##  2. Next boss round: the main boss is back with the health it left with. Kill it.
+##  3. Next boss round: the 1st later boss at full health. Hurt it, let it retreat (timer cut short).
+##  4. Next boss round: the same later boss is back with the health it left with.
+## Run: godot --headless --path . --fixed-fps 60 -s res://tests/boss_round_timer_test.gd
+const MAIN_DAMAGE := 5000.0
+const LATER_DAMAGE := 10000.0
+var t := 0.0
+var game
+var step := 0
+var boss: Node3D
+var spawned_at := 0.0
+var expected := 0
+var fails := 0
+
+
+func _initialize() -> void:
+	change_scene_to_file("res://scenes/main.tscn")
+
+
+func check(ok: bool, what: String) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	if not ok:
+		fails += 1
+
+
+func _find_boss() -> Node3D:
+	for z in get_nodes_in_group("zombies"):
+		if "boss_name" in z:
+			return z
+	return null
+
+
+func _next_boss_round() -> void:
+	game._cheat_skip_to_boss()
+	boss = null
+
+
+func _process(delta: float) -> bool:
+	t += delta
+	game = root.get_node("/root/Game")
+	game.cheats_used = true
+	var p = game.player
+	if p == null or not game.running or t < 3.0:
+		return false
+	p.invulnerable = 1.0
+	if t > 1000.0:
+		check(false, "finished in time (stuck at step %d)" % step)
+		step = 99
+	match step:
+		0:
+			_next_boss_round()
+			step = 1
+		1, 3, 5, 7:  # wait for the boss to spawn
+			boss = _find_boss()
+			if boss and boss.is_inside_tree():
+				spawned_at = t
+				step += 1
+				_on_spawn()
+		2:  # main boss: wait for it to retreat
+			if not is_instance_valid(boss) or boss.state == boss.State.DEAD:
+				var lasted := t - spawned_at
+				check(absf(lasted - 90.0) < 1.0, "the main boss round lasted %.1f s (90 s)" % lasted)
+				check(game.boss_health == expected, "it left with %d health (%d)" % [game.boss_health, expected])
+				step = 25
+		25:  # the round ends once the boss has gone
+			if game.intermission > 0.0 and game.zombies_alive == 0:
+				check(true, "the round ended after the boss retreated")
+				_next_boss_round()
+				step = 3
+		4:  # main boss is back, now kill it
+			boss.take_damage(1000000.0, false, false)
+			check(game.main_boss_dead and game.boss_health == -1, "killing the main boss resets the carried health")
+			_next_boss_round()
+			step = 5
+		6:  # later boss: wait for it to retreat (timer cut short)
+			if not is_instance_valid(boss) or boss.state == boss.State.DEAD:
+				check(game.boss_health == expected, "the later boss left with %d health (%d)" % [game.boss_health, expected])
+				_next_boss_round()
+				step = 7
+		8, 99:
+			print("DONE fails=%d" % fails)
+			return true
+	return false
+
+
+func _on_spawn() -> void:
+	var stats: Dictionary = game.BossScript.stats_for(game.boss_config, 0)
+	var later: Dictionary = game.BossScript.stats_for(game.boss_config, 1)
+	match step:
+		2:
+			check(boss.health == int(stats["health"]) and boss.boss_name == "MAIN BOSS", "the main boss starts at full health (%d)" % boss.health)
+			boss.take_damage(MAIN_DAMAGE, false, false)
+			expected = int(stats["health"] - MAIN_DAMAGE)
+		4:
+			check(boss.health == expected and boss.boss_name == "MAIN BOSS", "the main boss came back with %d health (%d)" % [boss.health, expected])
+			check(boss.max_health == int(stats["health"]), "its health bar is out of its full health (%d)" % boss.max_health)
+		6:
+			check(boss.health == int(later["health"]) and boss.boss_name == "BOSS", "the 1st later boss starts at full health (%d of %d)" % [boss.health, int(later["health"])])
+			boss.take_damage(LATER_DAMAGE, false, false)
+			expected = int(later["health"] - LATER_DAMAGE)
+			boss.retreat_left = 2.0
+		8:
+			check(boss.health == expected and is_equal_approx(boss.body_size, float(later["size"])),
+				"the same later boss came back with %d health (%d), size %.2f" % [boss.health, expected, boss.body_size])

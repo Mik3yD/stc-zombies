@@ -8,7 +8,8 @@ extends "res://scripts/zombie.gd"
 ##   main_boss.damage           damage of one of its hits
 ##   main_boss.size             body scale (1.0 = normal zombie)
 ##   main_boss.speed_type       "walk", "run" or "sprint" (zombie speed table)
-##   main_boss.retreat_seconds  the main boss leaves after this long, keeping its remaining health
+##   main_boss.retreat_seconds  how long a boss round lasts: the boss then leaves, and comes back next
+##                              boss round with the health it has left (main and later bosses alike)
 ##   later_boss_growth          per-boss multiplier on health, damage and size, applied once for
 ##                              each boss after the main boss is dead (1st later boss = main * g^1)
 ##   max_size                   no boss grows past this size, so it fits under doors and hallway ceilings
@@ -17,7 +18,7 @@ const CONFIG_PATH := "res://data/boss_rounds.json"
 
 var boss_name := "BOSS"
 var max_health := 1
-## Main boss only: it retreats when retreat_left runs out. Later bosses fight to the death.
+## The boss retreats when retreat_left runs out (tests can turn this off).
 var retreats := false
 var retreat_left := 0.0
 var body_size := 1.0
