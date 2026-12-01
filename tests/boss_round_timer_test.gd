@@ -7,6 +7,8 @@ extends SceneTree
 ##     before the boss spawns; the main boss is back with the health it left with. Kill it.
 ##  3. Next boss round: the 1st later boss at full health. Hurt it, let it retreat (timer cut short).
 ##  4. Next boss round: the same later boss is back with the health it left with.
+## Each retreat (1 and 3, the boss in and still outside its window) leaves a Max Ammo on the navmesh,
+## and walking onto it refills the player's ammo.
 ## Run: godot --headless --path . --fixed-fps 60 -s res://tests/boss_round_timer_test.gd
 const MAIN_DAMAGE := 5000.0
 const LATER_DAMAGE := 10000.0
@@ -19,6 +21,9 @@ var expected := 0
 var fails := 0
 var bar_checked := false
 var timer_checked := false
+var drop: Node3D
+## Step to go on to once the retreat's Max Ammo has been checked.
+var after_drop := 0
 
 
 func _initialize() -> void:
@@ -36,6 +41,19 @@ func _find_boss() -> Node3D:
 		if "boss_name" in z:
 			return z
 	return null
+
+
+## Finds the Max Ammo a retreating boss left, and checks it is where the player can get to it.
+func _find_drop(who: String) -> void:
+	drop = null
+	for n in game.world.get_children():
+		if "kind" in n and n.kind == "max_ammo" and not n.is_queued_for_deletion():
+			drop = n
+	check(drop != null, who + " left a Max Ammo when it retreated")
+	if drop:
+		var floor_pos: Vector3 = drop.global_position - Vector3(0, 0.9, 0)
+		var on_nav: Vector3 = NavigationServer3D.map_get_closest_point(game.nav_region.get_navigation_map(), floor_pos)
+		check(on_nav.distance_to(floor_pos) < 0.6, "the Max Ammo at %s is on the navmesh (%.2f m off)" % [floor_pos.snapped(Vector3(0.1, 0.1, 0.1)), on_nav.distance_to(floor_pos)])
 
 
 func _next_boss_round() -> void:
@@ -79,7 +97,19 @@ func _process(delta: float) -> bool:
 				var lasted := t - spawned_at
 				check(absf(lasted - 90.0) < 1.0, "the main boss round lasted %.1f s (90 s)" % lasted)
 				check(game.boss_health == expected, "it left with %d health (%d)" % [game.boss_health, expected])
-				step = 25
+				_find_drop("the main boss (in the theatre)")
+				after_drop = 25
+				step = 20
+		20:  # walk onto the drop with no spare ammo
+			if drop:
+				p.weapons[0]["reserve"] = 0
+				p.global_position = drop.global_position - Vector3(0, 0.9, 0)
+				p.velocity = Vector3.ZERO
+			step = 21
+		21:
+			check(drop == null or not is_instance_valid(drop), "walking onto the Max Ammo picks it up")
+			check(int(p.weapons[0]["reserve"]) > 0, "it refilled the ammo (%d spare)" % int(p.weapons[0]["reserve"]))
+			step = after_drop
 		25:  # the round ends once the boss has gone
 			if game.intermission > 0.0 and game.zombies_alive == 0:
 				check(true, "the round ended after the boss retreated")
@@ -93,8 +123,12 @@ func _process(delta: float) -> bool:
 		6:  # later boss: wait for it to retreat (timer cut short)
 			if not is_instance_valid(boss) or boss.state == boss.State.DEAD:
 				check(game.boss_health == expected, "the later boss left with %d health (%d)" % [game.boss_health, expected])
-				_next_boss_round()
-				step = 7
+				_find_drop("the later boss (still outside its window)")
+				after_drop = 65
+				step = 20
+		65:
+			_next_boss_round()
+			step = 7
 		8, 99:
 			print("DONE fails=%d" % fails)
 			return true

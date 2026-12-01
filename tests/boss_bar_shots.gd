@@ -1,12 +1,15 @@
 extends SceneTree
 ## Screenshots the boss health bar during a boss round: as the round starts, once the boss is in,
-## and after it has taken damage (half health, then a quarter), and in the countdown's last 10 seconds.
+## and after it has taken damage (half health, then a quarter), in the countdown's last 10 seconds, and
+## once it has retreated, leaving a Max Ammo behind.
 ## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/boss_bar_shots.gd -- <output dir>
 var t := 0.0
 var out_dir := ""
 var step := 0
 var started := 0.0
 var boss: Node3D
+var look_from := Vector3.ZERO
+var look_at := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -29,10 +32,16 @@ func _process(delta: float) -> bool:
 	if p == null or not game.running or t < 3.0:
 		return false
 	p.invulnerable = 1.0
-	p.global_position = Vector3(0, 0.1, 14.5)
 	p.velocity = Vector3.ZERO
-	p.rotation.y = PI
-	p.head.rotation.x = 0.1
+	if look_from == Vector3.ZERO:
+		p.global_position = Vector3(0, 0.1, 14.5)
+		p.rotation.y = PI
+		p.head.rotation.x = 0.1
+	else:
+		p.global_position = look_from
+		var to := look_at - (look_from + Vector3(0, 1.6, 0))
+		p.rotation.y = atan2(-to.x, -to.z)
+		p.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 	match step:
 		0:
 			game._cheat_skip_to_boss()
@@ -66,5 +75,19 @@ func _process(delta: float) -> bool:
 		6:
 			if t - started > 4.5:
 				_shot("bar_4_last_seconds")
+				boss.retreat_left = 0.05
+				step = 7
+		7:  # the boss has gone: look at the Max Ammo it left from 3 m away
+			for n in game.world.get_children():
+				if "kind" in n and n.kind == "max_ammo":
+					var floor_pos: Vector3 = n.global_position - Vector3(0, 0.9, 0)
+					var away := (Vector3(0, 0.1, 14.5) - floor_pos) * Vector3(1, 0, 1)
+					look_from = floor_pos + away.normalized() * 3.0 + Vector3(0, 0.1, 0)
+					look_at = n.global_position
+					step = 8
+					started = t
+		8:
+			if t - started > 0.4:
+				_shot("bar_5_retreat_max_ammo")
 				return true
 	return false

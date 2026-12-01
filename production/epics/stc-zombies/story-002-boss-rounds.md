@@ -92,6 +92,7 @@ No ADR at this tier. Round flow lives in `game.gd` (`_begin_round`, `zombie_coun
 - Main boss: 30000 health, 100 damage, size 1.6, walk speed (`data/boss_rounds.json`) · kept 2026-11-29; size 2.0 → 1.6 on 2026-11-30: at 2.0 (3.6 m tall) the boss got stuck under the 3.2 m theatre hallways and never reached the player
 - No boss is bigger than size 1.6 (`max_size`, 2.9 m tall), so later bosses fit under every door · 2026-11-30
 - Main boss retreats after 120 s keeping its health; carry-over lasts this run only (`data/boss_rounds.json`, `scripts/boss.gd`, `scripts/game.gd`) · kept 2026-11-29; changed 2026-11-30: every boss round lasts 90 s, and every boss (later bosses too) retreats and comes back next boss round with the health it had left. The next later boss is a new, bigger one only once the current one is killed
+- A retreating boss drops a Max Ammo where it stood, or just inside its window if it hadn't got in (`retreat_drop` in `data/boss_rounds.json`) · 2026-11-30
 - Later bosses ×1.5 health, ×1.25 damage, ×1.15 size per boss (`data/boss_rounds.json`) · kept 2026-11-29
 - A boss round is the boss alone; Nuke and Insta-Kill don't kill it; normal kill points, no special reward (`scripts/game.gd`, `scripts/boss.gd`) · kept 2026-11-29
 - HUD: MAIN BOSS / BOSS name and health bar top centre; "BOSS ROUND n" and retreat messages (`scripts/hud.gd`, `scripts/game.gd`) · kept 2026-11-29

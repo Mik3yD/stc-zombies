@@ -22,6 +22,8 @@ var max_health := 1
 var retreats := false
 var retreat_left := 0.0
 var body_size := 1.0
+## Where the boss's retreat drop (boss_rounds.json "retreat_drop") goes: set as it retreats.
+var retreat_point := Vector3.ZERO
 
 
 ## Loads data/boss_rounds.json; returns {} (and warns) if it is missing or invalid.
@@ -119,10 +121,26 @@ func _process(delta: float) -> void:
 		return
 	retreat_left -= delta
 	if retreat_left <= 0.0:
+		retreat_point = _drop_point()
 		state = State.DEAD
 		remove_from_group("zombies")
 		Game.on_boss_retreated(self)
 		queue_free()
+
+
+## Where the player can reach: where the boss stands once it is in, otherwise just inside the
+## window it was coming through (for the projection booth, the top of the stair aisle nearer the
+## player, where it would have climbed down).
+func _drop_point() -> Vector3:
+	if state == State.CHASE:
+		return global_position
+	if not barrier.crawl_exits.is_empty():
+		var best: Vector3 = barrier.crawl_exits[0]
+		for e in barrier.crawl_exits:
+			if e.distance_to(Game.player.global_position) < best.distance_to(Game.player.global_position):
+				best = e
+		return best
+	return barrier.inside_point()
 
 
 func take_damage(amount: float, headshot: bool, melee: bool) -> void:

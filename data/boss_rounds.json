@@ -1,7 +1,8 @@
 {
-	"_comment": "retreat_seconds: how long a boss round lasts; the boss then leaves and comes back next boss round with the health it has left, until it is killed. max_size caps every boss's size (1.0 = a normal 1.8 m zombie). At 1.6 a boss is 2.9 m tall, under the 3.0 m doors and the 3.2 m theatre hallways; any taller and it gets stuck and never reaches the player.",
+	"_comment": "retreat_seconds: how long a boss round lasts; the boss then leaves and comes back next boss round with the health it has left, until it is killed. retreat_drop: the power-up the boss leaves behind when it retreats (\"\" for none). max_size caps every boss's size (1.0 = a normal 1.8 m zombie). At 1.6 a boss is 2.9 m tall, under the 3.0 m doors and the 3.2 m theatre hallways; any taller and it gets stuck and never reaches the player.",
 	"interval": 15,
 	"max_size": 1.6,
+	"retreat_drop": "max_ammo",
 	"main_boss": {
 		"health": 30000,
 		"damage": 100,

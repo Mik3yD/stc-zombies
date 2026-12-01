@@ -428,6 +428,9 @@ func on_boss_retreated(boss: Node3D) -> void:
 	boss_health = boss.health
 	boss_left.emit()
 	message.emit("THE BOSS RETREATS... IT WILL BE BACK")
+	var drop: String = boss_config.get("retreat_drop", "")
+	if drop in POWERUP_KINDS:
+		spawn_powerup(drop, boss.retreat_point)
 
 
 ## Called when a boss is killed. Killing the main boss is the main-quest end.
@@ -467,7 +470,9 @@ func spawn_powerup(kind: String, pos: Vector3) -> void:
 	var p = PowerupScript.new()
 	p.kind = kind
 	world.add_child(p)
-	p.global_position = Vector3(pos.x, 0.9, pos.z)
+	# 0.9 m above the floor it drops on (pos is at floor level: a zombie's feet). It used to be at
+	# y 0.9 everywhere, which put drops on the theatre's raised rows and in the pit out of reach.
+	p.global_position = pos + Vector3(0, 0.9, 0)
 
 
 func apply_powerup(kind: String) -> void:
