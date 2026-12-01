@@ -26,6 +26,10 @@ func _ready() -> void:
 	# across ledge and wall corners (beside the seating block, by the hallway walls) and zombies
 	# walked into them.
 	nm.edge_max_error = 0.3
+	# Drop walkable scraps that connect to nothing (up to 1 m², 4 x 4 cells), such as the top of
+	# a row of seat backs. A zombie knocked onto the seats snapped its path to one and had nowhere
+	# to go; without them, its nearest navmesh is the aisle beside it.
+	nm.region_min_size = 4.0
 	nav.navigation_mesh = nm
 	add_child(nav)
 	Game.nav_region = nav

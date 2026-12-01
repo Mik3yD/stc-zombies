@@ -55,8 +55,14 @@ func _send_wave() -> void:
 			z.setup(b, 100000, "run" if i == 0 else "walk")
 			game.world.add_child(z)
 			z.global_position = b.inside_point() + b.global_transform.basis.x * (i - 0.5) * 0.8
-			z.state = z.State.CHASE
-			z.collision_mask = 1 | 8
+			if b.crawl_exits.is_empty():
+				z.state = z.State.CHASE
+				z.collision_mask = 1 | 8
+			else:
+				# As in the game: booth zombies land on row L's seats and clamber to a stair aisle.
+				z.global_position = b.landing + Vector3((i - 0.5) * 0.8, 0, 0)
+				z.collision_mask = 0
+				z._start_crawl()
 			sent += 1
 
 
@@ -101,7 +107,8 @@ func _process(delta: float) -> bool:
 		w[1] += delta
 		if w[1] >= STUCK_TIME:
 			var pos: Vector3 = z.global_position
-			var key := "%s | stuck at (%.1f, %.1f, %.1f)" % [names[spot], pos.x, pos.y, pos.z]
+			var from: Vector3 = z.barrier.global_position
+			var key := "%s | from window (%.0f, %.0f) %s | stuck at (%.1f, %.1f, %.1f)" % [names[spot], from.x, from.z, z.zombie_type if "zombie_type" in z else "", pos.x, pos.y, pos.z]
 			var hits := []
 			for i in z.get_slide_collision_count():
 				var c = z.get_slide_collision(i)
