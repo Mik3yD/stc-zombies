@@ -2,7 +2,8 @@ extends SceneTree
 ## Boss rounds last retreat_seconds (90 s), and a boss that retreats comes back next boss round with
 ## the health it had left; once killed, the next boss is a new, bigger one at full health.
 ##  1. Main boss: hurt it, wait for it to retreat; check it lasted 90 s and the round ended.
-##  2. Next boss round: the main boss is back with the health it left with. Kill it.
+##  2. Next boss round: the boss health bar shows the carried health as soon as the round starts,
+##     before the boss spawns; the main boss is back with the health it left with. Kill it.
 ##  3. Next boss round: the 1st later boss at full health. Hurt it, let it retreat (timer cut short).
 ##  4. Next boss round: the same later boss is back with the health it left with.
 ## Run: godot --headless --path . --fixed-fps 60 -s res://tests/boss_round_timer_test.gd
@@ -15,6 +16,7 @@ var boss: Node3D
 var spawned_at := 0.0
 var expected := 0
 var fails := 0
+var bar_checked := false
 
 
 func _initialize() -> void:
@@ -55,6 +57,11 @@ func _process(delta: float) -> bool:
 			_next_boss_round()
 			step = 1
 		1, 3, 5, 7:  # wait for the boss to spawn
+			if step == 3 and not bar_checked and game.is_boss_round(game.current_round) and game.intermission <= 0.0:
+				bar_checked = true
+				var bar = game.hud.boss_bar
+				check(bar.visible and int(bar.value) == expected and _find_boss() == null,
+					"the boss bar shows %d before the boss spawns (%d)" % [int(bar.value), expected])
 			boss = _find_boss()
 			if boss and boss.is_inside_tree():
 				spawned_at = t

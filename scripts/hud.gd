@@ -99,7 +99,23 @@ func _ready() -> void:
 	boss_bar = ProgressBar.new()
 	boss_bar.show_percentage = false
 	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(boss_bar, Vector2(0.5, 0), Vector2(-300, 205), Vector2(600, 22))
+	# A dark, outlined track with a red fill, so the boss's health reads at a glance.
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.05, 0.02, 0.02, 0.85)
+	track.border_color = Color(0.9, 0.75, 0.6, 0.9)
+	track.set_border_width_all(2)
+	track.set_corner_radius_all(3)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.85, 0.08, 0.06)
+	fill.set_corner_radius_all(2)
+	fill.set_content_margin_all(0)
+	fill.expand_margin_top = -3
+	fill.expand_margin_bottom = -3
+	fill.expand_margin_left = -3
+	fill.expand_margin_right = -3
+	boss_bar.add_theme_stylebox_override("background", track)
+	boss_bar.add_theme_stylebox_override("fill", fill)
+	_place(boss_bar, Vector2(0.5, 0), Vector2(-300, 205), Vector2(600, 26))
 	root.add_child(boss_bar)
 	boss_label.visible = false
 	boss_bar.visible = false

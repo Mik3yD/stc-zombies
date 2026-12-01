@@ -269,6 +269,10 @@ func _begin_round(r: int) -> void:
 	drops_this_round = 0
 	spawn_timer = 1.0
 	round_changed.emit(r)
+	if is_boss_round(r):
+		# Show the boss's bar (with any health it carried over) from the start of the round.
+		var full: int = boss_stats["health"]
+		boss_health_changed.emit("BOSS" if main_boss_dead else "MAIN BOSS", boss_health if boss_health >= 0 else full, full)
 	if horde_active:
 		message.emit("HORDE INCOMING!")
 
