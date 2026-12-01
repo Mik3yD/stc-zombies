@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots every gun held in first person, normal then Pack-a-Punched, and one while aiming.
 ## Run windowed: godot --path . --resolution 1280x720 -s res://tests/gun_shots.gd -- <output dir>
-const GUNS := ["m1911", "mp5", "double_barrel", "python", "remington", "spas12", "m14", "ak47", "m60", "barrett", "plasma_popper"]
+const GUNS := ["m1911", "mp5", "double_barrel", "python", "remington", "spas12", "m14", "ak47", "m60", "barrett", "ray_gun"]
 var t := 0.0
 var step := 0
 var out_dir := ""

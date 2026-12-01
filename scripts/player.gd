@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## First-person player: movement, guns, melee, perks, health and getting downed.
 
 const W := preload("res://scripts/weapons.gd")
+const RayGunModel := preload("res://scripts/ray_gun_model.gd")
 
 const WALK_SPEED := 4.6
 const SPRINT_SPEED := 6.6
@@ -506,16 +507,22 @@ func _refresh_gun_model(id: String, upgraded: bool) -> void:
 	var models: Dictionary = model_cfg.get("models", {})
 	var entry: Dictionary = models.get(id, {})
 	var scene_path: String = entry.get("scene", "")
+	var builder: String = entry.get("builder", "")
+	var model_key := scene_path if builder == "" else "builder:" + builder
 	var cfg: Dictionary = model_cfg.get("default", {}).duplicate()
 	cfg.merge(entry, true)
-	if scene_path != gun_model_scene:
+	if model_key != gun_model_scene:
 		if gun_model:
 			gun_model.queue_free()
 			gun_model = null
-		gun_model_scene = scene_path
-		if scene_path != "" and ResourceLoader.exists(scene_path):
+		gun_model_scene = model_key
+		if builder == "ray_gun":
+			gun_model = RayGunModel.build()
+			gun_root.add_child(gun_model)
+		elif scene_path != "" and ResourceLoader.exists(scene_path):
 			gun_model = (load(scene_path) as PackedScene).instantiate()
 			gun_root.add_child(gun_model)
+	muzzle_light.light_color = Color.html(String(cfg.get("muzzle_color", "#ffbf4d")))
 	gun_mesh.visible = gun_model == null
 	gun_anim = null
 	reload_frames = cfg.get("reload_frames", [])

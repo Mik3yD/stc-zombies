@@ -4,6 +4,7 @@ extends Node3D
 
 const Geo := preload("res://scripts/geo.gd")
 const W := preload("res://scripts/weapons.gd")
+const RayGunModel := preload("res://scripts/ray_gun_model.gd")
 const InteractArea := preload("res://scripts/interact_area.gd")
 const COST := 950
 const ROLL_TIME := 3.5
@@ -151,7 +152,11 @@ func _show_gun(id: String) -> void:
 	if path != "" and not _scenes.has(path):
 		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
 	var scene: PackedScene = _scenes.get(path)
-	if scene:
+	if entry.get("builder", "") == "ray_gun":
+		var built := RayGunModel.build_box()
+		built.scale = Vector3.ONE * length
+		gun_display.add_child(built)
+	elif scene:
 		var gun := scene.instantiate() as Node3D
 		gun.scale = Vector3.ONE * length
 		gun_display.add_child(gun)

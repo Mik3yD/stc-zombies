@@ -14,7 +14,7 @@ https://github.com/nzp-team/assets — licensed under **CC BY-SA 4.0**
 | `gun_stg.wav` | `common/sounds/weapons/stg/` | AK-47 |
 | `gun_bar.wav` | `pc/nzp/sounds/weapons/bar/` | M60 |
 | `gun_ptrs.wav` | `pc/nzp/sounds/weapons/ptrs/` | Barrett .50 |
-| `gun_raygun.wav` | `pc/nzp/sounds/weapons/raygun/` | Plasma Popper |
+| `gun_raygun.wav` | `pc/nzp/sounds/weapons/raygun/` | Ray Gun |
 
 ## Knife sounds
 
@@ -52,11 +52,11 @@ Converted like the rest, with the peak set to -1.5 dBFS.
 | Python | 357 open (5), out (9), in (15), close (20) |
 | M60 | bar magout (6), magin (19), maghit (23) |
 | Barrett .50 | boltaction boltup (15), boltback (16), insert (20), boltforward (25), boltdown (27) |
-| Plasma Popper | raygun open (10), out (19), in (33), close (41) |
+| Ray Gun | raygun open (10), out (19), in (33), close (41) |
 
 The frames are the ones NZ:P plays each sound on (`source/shared/weapon_stats.qc` in
 https://github.com/nzp-team/quakec), so each sound lands on the matching moment of the gun's
-NZ:P reload animation. The Plasma Popper has no NZ:P model, so it uses the Ray Gun's sounds and
+NZ:P reload animation. The Ray Gun has no NZ:P model, so it uses the NZ:P Ray Gun's sounds and
 frames over its own reload.
 
 ## Changes made for STC Zombies (2026-11-30)

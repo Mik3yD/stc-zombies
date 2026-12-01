@@ -11,7 +11,7 @@ const LIVE := [
 	["m1911", 0, ["reload_colt_magout", "reload_colt_magin", "reload_colt_slide"]],
 	["remington", 3, ["reload_shotgun_insert", "reload_shotgun_insert", "reload_shotgun_insert"]],
 	["barrett", 0, ["reload_bolt_boltup", "reload_bolt_boltback", "reload_bolt_insert", "reload_bolt_boltforward", "reload_bolt_boltdown"]],
-	["plasma_popper", 0, ["reload_raygun_open", "reload_raygun_out", "reload_raygun_in", "reload_raygun_close"]],
+	["ray_gun", 0, ["reload_raygun_open", "reload_raygun_out", "reload_raygun_in", "reload_raygun_close"]],
 ]
 var fails := 0
 var frame := 0

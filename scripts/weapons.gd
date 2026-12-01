@@ -23,13 +23,13 @@ const DATA := {
 		"rpm": 550, "auto": true, "reload": 5.0, "spread": 2.2, "pellets": 1, "color": Color(0.25, 0.28, 0.2)},
 	"barrett": {"name": "Barrett .50", "pap": "Scarborough Skyline", "damage": 1000, "head": 3.0, "mag": 10, "reserve": 50,
 		"rpm": 90, "auto": false, "reload": 3.5, "spread": 0.1, "pellets": 1, "color": Color(0.22, 0.22, 0.24)},
-	"plasma_popper": {"name": "Plasma Popper", "pap": "Popcorn Apocalypse", "damage": 1000, "head": 1.0, "mag": 20, "reserve": 160,
+	"ray_gun": {"name": "Ray Gun", "pap": "Popcorn Apocalypse", "damage": 1000, "head": 1.0, "mag": 20, "reserve": 160,
 		"rpm": 180, "auto": false, "reload": 3.0, "spread": 0.3, "pellets": 1, "color": Color(0.1, 0.9, 0.4),
 		"splash": 3.0, "splash_damage": 800},
 }
 
 ## Weapons the Mystery Box can give.
-const BOX_POOL := ["ak47", "spas12", "python", "m60", "barrett", "plasma_popper", "mp5", "m14", "remington", "double_barrel"]
+const BOX_POOL := ["ak47", "spas12", "python", "m60", "barrett", "ray_gun", "mp5", "m14", "remington", "double_barrel"]
 
 static func get_stats(id: String) -> Dictionary:
 	return DATA[id]

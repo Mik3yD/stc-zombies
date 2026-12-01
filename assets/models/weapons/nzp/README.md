@@ -17,7 +17,7 @@ https://github.com/nzp-team/assets (`source/models/weapons/`). Licensed under **
 | `v_spring.glb` | `spring/v_spring` | Barrett .50 |
 | `v_bowie.glb` | `knife/v_bowie` | The knife (V) |
 
-The Plasma Popper has no NZ:P model and keeps its own look.
+The Ray Gun has no NZ:P model: it is built from meshes in `scripts/ray_gun_model.gd`.
 
 `g_*.glb` (same sources) are the guns alone, lying on their side, for the Mystery Box: the
 arms and loose props (a speedloader, a spare shell) are cut away, and each gun is 1 unit long

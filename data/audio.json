@@ -93,6 +93,6 @@
 		"python": {"fire": "gun_357", "reload": [[5, "reload_357_open"], [9, "reload_357_out"], [15, "reload_357_in"], [20, "reload_357_close"]]},
 		"m60": {"fire": "gun_bar", "reload": [[6, "reload_bar_magout"], [19, "reload_bar_magin"], [23, "reload_bar_maghit"]]},
 		"barrett": {"fire": "gun_ptrs", "reload": [[15, "reload_bolt_boltup"], [16, "reload_bolt_boltback"], [20, "reload_bolt_insert"], [25, "reload_bolt_boltforward"], [27, "reload_bolt_boltdown"]]},
-		"plasma_popper": {"fire": "gun_raygun", "reload": [[10, "reload_raygun_open"], [19, "reload_raygun_out"], [33, "reload_raygun_in"], [41, "reload_raygun_close"]], "reload_frames": [4, 46]}
+		"ray_gun": {"fire": "gun_raygun", "reload": [[10, "reload_raygun_open"], [19, "reload_raygun_out"], [33, "reload_raygun_in"], [41, "reload_raygun_close"]], "reload_frames": [4, 46]}
 	}
 }
