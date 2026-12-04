@@ -15,6 +15,7 @@ const SPEEDS := {"walk": 1.2, "run": 3.2, "sprint": 4.6}
 const MODELS_PATH := "res://data/zombie_models.json"
 ## Stepping up ledges, getting unstuck and the last zombie's speed.
 const MOVEMENT_PATH := "res://data/zombie_movement.json"
+const Variants := preload("res://scripts/zombie_variants.gd")
 
 ## Shared by all zombies: data/zombie_models.json and the loaded model scenes.
 static var _models_cfg: Dictionary = {}
@@ -26,8 +27,6 @@ static var _move: Dictionary = {}
 ## How many times zombies have stepped up, sidestepped, hopped and been sent back to the spawn
 ## queue (for tests and tuning).
 static var unstick_counts := {"step": 0, "sidestep": 0, "hop": 0, "respawn": 0}
-## One material per skin texture path, shared by every zombie wearing it.
-static var _skin_mats := {}
 
 var state: State = State.APPROACH
 var barrier: Node3D
@@ -84,6 +83,16 @@ var body_shape: CollisionShape3D = null
 ## Crawling, bullets hit this instead of the small body it moves with: a capsule lying along it,
 ## on its own physics layer (HITBOX_LAYER) so nothing walks into it. Its meta "hit_owner" is us.
 var crawl_hitbox: StaticBody3D = null
+## How this zombie looks and moves (data/zombie_variants.json), picked in _build_body.
+var variant: Dictionary = {}
+## Animation and movement speed from the variant (1 = normal).
+var tempo := 1.0
+## The variant's posture, laid over every animation frame (Variants.make_posture).
+var posture: Dictionary = {}
+var posture_time := 0.0
+## How high its neck (the head bone's joint) is above its feet standing straight: set when it is
+## built, before any posture. current_head_height measures from it.
+var neck_rest_height := 0.0
 const HITBOX_LAYER := 128
 
 
@@ -133,9 +142,28 @@ func _ready() -> void:
 
 ## Uses a model from data/zombie_models.json; falls back to simple shapes if none loads.
 func _build_body() -> void:
+	variant = _pick_variant()
+	tempo = float(variant.get("tempo", 1.0))
+	speed *= tempo
 	var entry := _pick_model()
 	if entry.is_empty() or not _build_model(entry):
 		_build_shapes()
+	var h: Array = variant.get("height", [1.0, 1.0])
+	var size := randf_range(float(h[0]), float(h[1]))
+	if model:
+		model.scale *= size
+	head_height *= size
+	if skeleton and head_bone >= 0:
+		if anim:
+			anim.advance(0.0)  # pose it (no posture yet) before measuring
+		neck_rest_height = head_position().y - global_position.y
+
+
+## A random variant; a boss overrides this.
+func _pick_variant() -> Dictionary:
+	if has_meta("force_variant"):
+		return get_meta("force_variant")  # tests and screenshots
+	return Variants.pick(false)
 
 
 static func _load_models() -> Dictionary:
@@ -178,7 +206,7 @@ func _build_model(entry: Dictionary) -> bool:
 		model_meshes.append(n as MeshInstance3D)
 	var skins: Array = entry.get("skins", [])
 	if not skins.is_empty():
-		var skin := _skin_material(String(skins[randi() % skins.size()]))
+		var skin := Variants.material(String(skins[randi() % skins.size()]), variant)
 		if skin:
 			for m in model_meshes:
 				m.material_override = skin
@@ -206,23 +234,11 @@ func _build_model(entry: Dictionary) -> bool:
 				anim.get_animation(anim_names[role]).loop_mode = Animation.LOOP_LINEAR
 		_add_crawler_clip()
 		_play("idle")
+	if skeleton:
+		posture = Variants.make_posture(self, skeleton, variant)
+		if variant.get("armor", false):
+			Variants.add_armor(self, skeleton, variant)
 	return true
-
-
-## Pixel-sharp material for a skin texture, or null if it can't be loaded.
-static func _skin_material(path: String) -> StandardMaterial3D:
-	if _skin_mats.has(path):
-		return _skin_mats[path]
-	var mat: StandardMaterial3D = null
-	if ResourceLoader.exists(path):
-		mat = StandardMaterial3D.new()
-		mat.albedo_texture = load(path)
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		mat.roughness = 1.0
-	else:
-		push_warning("Zombie: skin %s is missing, keeping the model's own" % path)
-	_skin_mats[path] = mat
-	return mat
 
 
 func _play(role: String) -> void:
@@ -263,7 +279,10 @@ func _process(delta: float) -> void:
 			anim.pause()  # lies still where it died
 	else:
 		_process_anim()
-	anim.advance(delta)
+	anim.advance(delta * tempo)
+	posture_time += delta * tempo
+	if not posture.is_empty() and not legless:
+		Variants.apply_posture(skeleton, posture, posture_time, Vector2(velocity.x, velocity.z).length())
 	if head_popped and head_bone >= 0:
 		skeleton.set_bone_pose_scale(head_bone, Vector3.ONE * 0.001)
 
@@ -287,7 +306,7 @@ func _process_anim() -> void:
 
 ## The original look, used when no model loads.
 func _build_shapes() -> void:
-	skin_color = Color(0.35, 0.45, 0.3).lerp(Color(0.45, 0.42, 0.35), randf())
+	skin_color = Color(0.35, 0.45, 0.3).lerp(Color(0.45, 0.42, 0.35), randf()) * Variants.tint(variant)
 	skin_mat = StandardMaterial3D.new()
 	skin_mat.albedo_color = skin_color
 	var shirt := StandardMaterial3D.new()
@@ -652,11 +671,19 @@ func hit_region(pos: Vector3) -> String:
 		var r := float(_move.get("crawler", {}).get("head_radius", 0.3))
 		return "head" if pos.distance_to(head_position()) < r else "body"
 	var up := pos.y - global_position.y
-	if up > head_height:
+	if up > current_head_height():
 		return "head"
 	if up < float(_move.get("crawler", {}).get("leg_height", 0.8)) and not "boss_name" in self:
 		return "legs"
 	return "body"
+
+
+## Where its head starts, in metres above its feet, as it stands right now: head_height moved up
+## or down with its neck, so a hunched or drooping zombie's lowered head still takes headshots.
+func current_head_height() -> float:
+	if skeleton == null or head_bone < 0:
+		return head_height
+	return head_height + (head_position().y - global_position.y) - neck_rest_height
 
 
 ## The middle of its head, in the world.

@@ -92,6 +92,7 @@ func _ready() -> void:
 	super()
 	attack_range *= body_size
 	head_height *= body_size  # the head mesh is scaled and raised by body_size below
+	neck_rest_height *= body_size
 	for c in get_children():
 		if c is MeshInstance3D or c == model:
 			c.scale *= body_size
@@ -104,6 +105,12 @@ func _ready() -> void:
 	agent.radius *= body_size
 	agent.height *= body_size
 	Game.on_boss_hurt(self)
+
+
+## The boss is its own variant: data/zombie_variants.json "boss" (its look, its heavy walk, its
+## armour and glowing eyes).
+func _pick_variant() -> Dictionary:
+	return Variants.pick(true)
 
 
 ## The boss always uses data/zombie_models.json's "boss_model".

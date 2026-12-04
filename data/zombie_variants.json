@@ -1,0 +1,86 @@
+{
+	"_comment": "Zombie variants (scripts/zombie_variants.gd). Each zombie picks one of \"variants\" by weight; bosses always use \"boss\". Look: tint multiplies the skin's colours; texture is a treatment painted over the skin (\"\" none, mold, blood, veins, burn, brute); glow is how bright the texture's glowing parts are (burn embers, brute cracks). Movement: tempo speeds up or slows down its animations and its speed with them (1 = normal); hunch_degrees bends the upper back forward; lean_degrees bends the lower back forward; head_tilt_degrees cocks the head to one side (the side is random); head_droop_degrees drops the chin; limp_degrees rocks the body side to side as it walks; height is the range its size is picked from (1 = 1.8 m). Boss only: armor adds scrap-metal shoulder plates and back spikes; eye_color lights its eyes.",
+	"variants": [
+		{
+			"name": "fresh",
+			"weight": 3,
+			"tint": [1.0, 1.0, 1.0],
+			"texture": "",
+			"tempo": 1.0,
+			"hunch_degrees": 4,
+			"lean_degrees": 0,
+			"head_tilt_degrees": 0,
+			"head_droop_degrees": 0,
+			"limp_degrees": 0,
+			"height": [0.97, 1.04]
+		},
+		{
+			"name": "rotten",
+			"weight": 2,
+			"tint": [0.82, 0.95, 0.7],
+			"texture": "mold",
+			"tempo": 0.88,
+			"hunch_degrees": 18,
+			"lean_degrees": 6,
+			"head_tilt_degrees": 14,
+			"head_droop_degrees": 10,
+			"limp_degrees": 0,
+			"height": [0.93, 1.0]
+		},
+		{
+			"name": "bloody",
+			"weight": 2,
+			"tint": [1.0, 0.92, 0.9],
+			"texture": "blood",
+			"tempo": 1.1,
+			"hunch_degrees": 10,
+			"lean_degrees": 12,
+			"head_tilt_degrees": 0,
+			"head_droop_degrees": -8,
+			"limp_degrees": 0,
+			"height": [0.98, 1.06]
+		},
+		{
+			"name": "pale",
+			"weight": 2,
+			"tint": [0.92, 0.95, 1.08],
+			"texture": "veins",
+			"tempo": 0.94,
+			"hunch_degrees": 0,
+			"lean_degrees": -4,
+			"head_tilt_degrees": 22,
+			"head_droop_degrees": 0,
+			"limp_degrees": 7,
+			"height": [1.02, 1.1]
+		},
+		{
+			"name": "charred",
+			"weight": 1,
+			"tint": [0.55, 0.5, 0.47],
+			"texture": "burn",
+			"glow": 1.6,
+			"tempo": 1.05,
+			"hunch_degrees": 14,
+			"lean_degrees": 4,
+			"head_tilt_degrees": 8,
+			"head_droop_degrees": 6,
+			"limp_degrees": 5,
+			"height": [0.95, 1.02]
+		}
+	],
+	"boss": {
+		"name": "brute",
+		"tint": [0.62, 0.6, 0.66],
+		"texture": "brute",
+		"glow": 2.5,
+		"tempo": 0.82,
+		"hunch_degrees": 22,
+		"lean_degrees": 8,
+		"head_tilt_degrees": 0,
+		"head_droop_degrees": -12,
+		"limp_degrees": 3,
+		"height": [1.0, 1.0],
+		"armor": true,
+		"eye_color": [1.0, 0.15, 0.05]
+	}
+}
