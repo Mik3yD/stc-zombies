@@ -77,3 +77,7 @@ Regression:
 - `tests/feature_test.gd`: `DONE fails=0`.
 - `tests/smoke_test.gd`: round 3 cleared, 27 kills, no script errors.
 - `tests/stuck_test.gd`: 176 sent, 112 reached the player, stuck=0.
+- `tests/boss_reach_test.gd`: 6 cases, `DONE fails=0`.
+- `tests/crawler_test.gd`: `DONE fails=0`.
+- `tests/nav_test.gd`: the same 17 failures as before, all from the booth window. Booth zombies
+  walk along row L, off the navmesh, until they reach a stair aisle.
