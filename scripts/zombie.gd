@@ -73,11 +73,24 @@ var sidestep_left := 0.0
 var sidestep_dir := Vector3.ZERO
 ## True once it has become the round's last zombie and sped up.
 var is_last := false
+## Health it spawned with, and the damage its legs have taken (see leg_hit).
+var spawn_health := 150
+var leg_damage := 0.0
+## True once its legs are shot out: it crawls along the ground (data/zombie_movement.json "crawler").
+var legless := false
+## Holds the model while legless, pitched forward so it lies on the ground.
+var crawl_pivot: Node3D = null
+var body_shape: CollisionShape3D = null
+## Crawling, bullets hit this instead of the small body it moves with: a capsule lying along it,
+## on its own physics layer (HITBOX_LAYER) so nothing walks into it. Its meta "hit_owner" is us.
+var crawl_hitbox: StaticBody3D = null
+const HITBOX_LAYER := 128
 
 
 func setup(b: Node3D, hp: int, spd: String) -> void:
 	barrier = b
 	health = hp
+	spawn_health = hp
 	speed_type = spd
 	speed = SPEEDS[spd] * randf_range(0.9, 1.1)
 
@@ -97,6 +110,7 @@ func _ready() -> void:
 	col.shape = shape
 	col.position.y = 0.9
 	add_child(col)
+	body_shape = col
 	_build_body()
 
 	agent = NavigationAgent3D.new()
@@ -190,6 +204,7 @@ func _build_model(entry: Dictionary) -> bool:
 		for role in _models_cfg.get("looping", []):
 			if anim_names.has(role):
 				anim.get_animation(anim_names[role]).loop_mode = Animation.LOOP_LINEAR
+		_add_crawler_clip()
 		_play("idle")
 	return true
 
@@ -241,6 +256,19 @@ func _process(delta: float) -> void:
 			_set_flash(false)
 	if anim == null:
 		return
+	if legless:
+		if state != State.DEAD:
+			_play("crawler")
+		elif anim.is_playing():
+			anim.pause()  # lies still where it died
+	else:
+		_process_anim()
+	anim.advance(delta)
+	if head_popped and head_bone >= 0:
+		skeleton.set_bone_pose_scale(head_bone, Vector3.ONE * 0.001)
+
+
+func _process_anim() -> void:
 	match state:
 		State.DEAD:
 			_play("death")
@@ -257,9 +285,6 @@ func _process(delta: float) -> void:
 				_play("idle")
 			else:
 				_play(speed_type if anim_names.has(speed_type) else ("walk" if speed_type == "walk" else "run"))
-	anim.advance(delta)
-	if head_popped and head_bone >= 0:
-		skeleton.set_bone_pose_scale(head_bone, Vector3.ONE * 0.001)
 
 
 ## The original look, used when no model loads.
@@ -366,7 +391,7 @@ func _physics_process(delta: float) -> void:
 
 ## The round's last zombie (once no more are left to spawn) speeds up to last_zombie_speed.
 func _check_last_zombie() -> void:
-	if is_last or "boss_name" in self or Game.to_spawn > 0 or Game.zombies_alive != 1:
+	if is_last or legless or "boss_name" in self or Game.to_spawn > 0 or Game.zombies_alive != 1:
 		return
 	is_last = true
 	var fast: String = _move.get("last_zombie_speed", "sprint")
@@ -599,6 +624,174 @@ func take_damage(amount: float, headshot: bool, melee: bool) -> void:
 		die(headshot, melee, true)
 
 
+## Where a bullet hitting at pos struck: "head", "legs" or "body". Standing, by height above the
+## feet (head_height, and data/zombie_movement.json "crawler" "leg_height"); crawling, the head is
+## whatever is near the head bone and the rest is body.
+func hit_region(pos: Vector3) -> String:
+	if legless:
+		var r := float(_move.get("crawler", {}).get("head_radius", 0.3))
+		return "head" if pos.distance_to(head_position()) < r else "body"
+	var up := pos.y - global_position.y
+	if up > head_height:
+		return "head"
+	if up < float(_move.get("crawler", {}).get("leg_height", 0.8)) and not "boss_name" in self:
+		return "legs"
+	return "body"
+
+
+## The middle of its head, in the world.
+func head_position() -> Vector3:
+	if skeleton and head_bone >= 0:
+		return skeleton.global_transform * skeleton.get_bone_global_pose(head_bone).origin
+	if head_mesh:
+		return head_mesh.global_position
+	return global_position + Vector3(0, head_height + 0.15, 0)
+
+
+## A hit to the legs that it survived (after take_damage). Once its legs have taken
+## data/zombie_movement.json "crawler" "leg_damage_fraction" of the health it spawned with, it
+## drops to the ground and crawls. Bosses never do.
+func leg_hit(amount: float) -> void:
+	if state == State.DEAD or legless or "boss_name" in self:
+		return
+	leg_damage += amount
+	if leg_damage >= spawn_health * float(_move.get("crawler", {}).get("leg_damage_fraction", 0.6)):
+		become_crawler()
+
+
+## Drops to the ground: the model lies face down and the arms drag it along (the "crawler" clip),
+## its body shrinks to a low ball at the shoulders, and it crawls at "crawler" "speed".
+func become_crawler() -> void:
+	if legless:
+		return
+	legless = true
+	var cfg: Dictionary = _move.get("crawler", {})
+	speed = float(cfg.get("speed", 0.8))
+	if agent:
+		agent.max_speed = speed
+		agent.height = 0.7
+	if body_shape:
+		var cap := body_shape.shape as CapsuleShape3D
+		cap.radius = 0.35
+		cap.height = 0.7
+		body_shape.position.y = 0.35
+	crawl_pivot = Node3D.new()
+	crawl_pivot.name = "CrawlPivot"
+	add_child(crawl_pivot)
+	for c in get_children():
+		if c != crawl_pivot and (c == model or (model == null and c is MeshInstance3D)):
+			c.reparent(crawl_pivot, false)
+	crawl_pivot.rotation.x = -deg_to_rad(float(cfg.get("pitch_degrees", 80.0)))
+	var off: Array = cfg.get("model_offset", [0.0, 0.15, 1.1])
+	crawl_pivot.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
+	current_anim = ""
+	# The body lies from the feet (at the pivot) forward to the head, about 1.8 m.
+	var pitch := deg_to_rad(float(cfg.get("pitch_degrees", 80.0)))
+	var head_z := float(off[2]) - 1.8 * sin(pitch)
+	var lying := CapsuleShape3D.new()
+	lying.radius = 0.3
+	lying.height = absf(float(off[2]) - head_z) + 0.3
+	var hs := CollisionShape3D.new()
+	hs.shape = lying
+	hs.rotation.x = PI / 2
+	crawl_hitbox = StaticBody3D.new()
+	crawl_hitbox.name = "CrawlHitbox"
+	crawl_hitbox.collision_layer = HITBOX_LAYER
+	crawl_hitbox.collision_mask = 0
+	crawl_hitbox.set_meta("hit_owner", self)
+	crawl_hitbox.position = Vector3(0, 0.3, (float(off[2]) + head_z) * 0.5)
+	crawl_hitbox.add_child(hs)
+	add_child(crawl_hitbox)
+
+
+## Adds the "crawler" clip to the model (once: every zombie shares the model's animations). It is
+## built from the skeleton's rest pose, for a body pitched face down by become_crawler: the arms
+## reach out ahead and pull back in turns, the head is raised to look ahead, the spine twists a
+## little with each pull, and the legs trail straight. Directions are worked out in the zombie's
+## own space (forward -Z, up +Y) and turned into the skeleton's, whatever way the model is rigged.
+func _add_crawler_clip() -> void:
+	if skeleton == null:
+		return
+	var lib := anim.get_animation_library("")
+	if lib == null:
+		return
+	if not lib.has_animation("crawler"):
+		lib.add_animation("crawler", _make_crawler_clip())
+	anim_names["crawler"] = "crawler"
+
+
+func _make_crawler_clip() -> Animation:
+	var cfg: Dictionary = _move.get("crawler", {})
+	var cycle := float(cfg.get("stroke_seconds", 1.3))
+	var keys := 12
+	# Zombie space to skeleton space (directions only).
+	var to_skel := (global_transform.affine_inverse() * skeleton.global_transform).basis.orthonormalized().inverse()
+	var up := (to_skel * Vector3.UP).normalized()
+	var fwd := (to_skel * Vector3.FORWARD).normalized()
+	var side_axis := (to_skel * Vector3.RIGHT).normalized()
+	var n := skeleton.get_bone_count()
+	var clip := Animation.new()
+	clip.length = cycle
+	clip.loop_mode = Animation.LOOP_LINEAR
+	var root_node: Node = anim.get_node(anim.root_node)
+	var skel_path := String(root_node.get_path_to(skeleton))
+	var rot_tracks := {}
+	for i in n:
+		var tp := clip.add_track(Animation.TYPE_POSITION_3D)
+		clip.track_set_path(tp, NodePath("%s:%s" % [skel_path, skeleton.get_bone_name(i)]))
+		clip.position_track_insert_key(tp, 0.0, skeleton.get_bone_rest(i).origin)
+		var tr := clip.add_track(Animation.TYPE_ROTATION_3D)
+		clip.track_set_path(tr, NodePath("%s:%s" % [skel_path, skeleton.get_bone_name(i)]))
+		rot_tracks[i] = tr
+	var arms := []  # [upper arm, lower arm, hand, phase]
+	for pair in [["u_arm_L", "l_arm_L", "hand_L", 0.0], ["u_arm_R", "l_arm_R", "hand_R", 0.5]]:
+		var u := skeleton.find_bone(pair[0])
+		var l := skeleton.find_bone(pair[1])
+		var h := skeleton.find_bone(pair[2])
+		if u >= 0 and l >= 0 and h >= 0:
+			arms.append([u, l, h, pair[3]])
+	var head := skeleton.find_bone(String(_load_models()["models"][0].get("head_bone", "head")))
+	var spine := skeleton.find_bone("spine2")
+	var reach := deg_to_rad(float(cfg.get("reach_degrees", 15.0)))
+	var pull := deg_to_rad(float(cfg.get("pull_degrees", 95.0)))
+	for k in keys + 1:
+		var time := cycle * k / keys
+		var posed := {}
+		var overrides := {}
+		var twist := 0.0
+		for a in arms:
+			# 0..1 through this arm's stroke: reach out (quick), then pull back (slow).
+			var ph := fmod(float(k) / keys + a[3], 1.0)
+			var ang := lerpf(pull, reach, ph / 0.35) if ph < 0.35 else lerpf(reach, pull, (ph - 0.35) / 0.65)
+			var out_x := signf((skeleton.get_bone_global_rest(a[2]).origin - skeleton.get_bone_global_rest(a[0]).origin).dot(side_axis))
+			# Standing up is "ahead" once face down; forward is "down into the floor".
+			var dir_u := (up * cos(ang) + fwd * sin(ang) + side_axis * out_x * 0.3).normalized()
+			var dir_l := (up * cos(ang + 0.35) + fwd * sin(ang + 0.35) + side_axis * out_x * 0.15).normalized()
+			overrides[a[0]] = dir_u
+			overrides[a[1]] = dir_l
+			twist += (0.5 - absf(ph - 0.5)) * (1.0 if a[3] == 0.0 else -1.0)
+		for i in n:
+			var parent := skeleton.get_bone_parent(i)
+			var chained: Basis = skeleton.get_bone_rest(i).basis
+			if parent >= 0:
+				chained = (posed[parent] as Basis) * chained
+			if overrides.has(i):
+				# Turn the bone about its joint so it points at the wanted direction.
+				var child := -1
+				for c in skeleton.get_bone_children(i):
+					child = c
+				var cur := (chained * skeleton.get_bone_rest(child).origin).normalized()
+				chained = Basis(Quaternion(cur, overrides[i])) * chained
+			elif i == head:
+				chained = Basis(side_axis, deg_to_rad(float(cfg.get("head_up_degrees", 60.0)))) * chained
+			elif i == spine:
+				chained = Basis(up, twist * 0.35) * Basis(side_axis, deg_to_rad(10.0)) * chained
+			posed[i] = chained
+			var local: Basis = chained if parent < 0 else (posed[parent] as Basis).inverse() * chained
+			clip.rotation_track_insert_key(rot_tracks[i], time, local.get_rotation_quaternion())
+	return clip
+
+
 func die(headshot: bool, melee: bool, award: bool) -> void:
 	if state == State.DEAD:
 		return
@@ -606,6 +799,8 @@ func die(headshot: bool, melee: bool, award: bool) -> void:
 	remove_from_group("zombies")
 	collision_layer = 0
 	collision_mask = 1
+	if crawl_hitbox:
+		crawl_hitbox.collision_layer = 0
 	Game.audio.play_at("zombie_death", global_position)
 	Game.on_zombie_killed(self, headshot, melee, award)
 	_set_flash(false)

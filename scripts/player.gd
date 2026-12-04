@@ -256,7 +256,7 @@ func _shoot_ray(d: Dictionary, upgraded: bool, spread_deg: float) -> void:
 	var s := deg_to_rad(spread_deg)
 	var dir := -t.basis.z
 	dir = dir.rotated(t.basis.x, randf_range(-s, s)).rotated(t.basis.y, randf_range(-s, s))
-	var q := PhysicsRayQueryParameters3D.create(t.origin, t.origin + dir * 150.0, 1 | 2)
+	var q := PhysicsRayQueryParameters3D.create(t.origin, t.origin + dir * 150.0, 1 | 2 | 128)  # 128: crawlers' hitboxes
 	q.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
@@ -266,11 +266,19 @@ func _shoot_ray(d: Dictionary, upgraded: bool, spread_deg: float) -> void:
 		Game.explode(hit["position"], d["splash"], float(d["splash_damage"]) * mult)
 		_spawn_impact(hit["position"], Color(0.3, 1.0, 0.5), 0.5)
 	var col: Object = hit["collider"]
+	if col and col.has_meta("hit_owner"):
+		col = col.get_meta("hit_owner")  # a crawler's lying hitbox
 	if col and col.has_method("take_damage"):
-		var head_y: float = col.head_height if "head_height" in col else 1.42
-		var headshot: bool = hit["position"].y > col.global_position.y + head_y
+		var region := "body"
+		if col.has_method("hit_region"):
+			region = col.hit_region(hit["position"])
+		elif hit["position"].y > col.global_position.y + (col.head_height if "head_height" in col else 1.42):
+			region = "head"
+		var headshot := region == "head"
 		var dmg := float(d["damage"]) * mult * (float(d["head"]) if headshot else 1.0)
 		col.take_damage(dmg, headshot, false)
+		if region == "legs" and col.has_method("leg_hit"):
+			col.leg_hit(dmg)  # enough to the legs and it crawls (if it lived)
 		if Game.hud:
 			Game.hud.hitmarker(headshot)
 	else:
