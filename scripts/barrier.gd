@@ -15,7 +15,7 @@ var repair_timer := 0.0
 ## through, and the points it clambers along the seats to before it starts chasing. Empty = a normal
 ## window, climbed straight through to inside_point().
 var landing := Vector3.ZERO
-var crawl_exits: Array[Vector3] = []
+var row_exits: Array[Vector3] = []
 
 
 func _ready() -> void:

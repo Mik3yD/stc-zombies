@@ -55,14 +55,14 @@ func _send_wave() -> void:
 			z.setup(b, 100000, "run" if i == 0 else "walk")
 			game.world.add_child(z)
 			z.global_position = b.inside_point() + b.global_transform.basis.x * (i - 0.5) * 0.8
-			if b.crawl_exits.is_empty():
+			if b.row_exits.is_empty():
 				z.state = z.State.CHASE
 				z.collision_mask = 1 | 8
 			else:
-				# As in the game: booth zombies land on row L's seats and clamber to a stair aisle.
+				# As in the game: booth zombies land on row L (its middle seats are ripped out) and walk to a stair aisle.
 				z.global_position = b.landing + Vector3((i - 0.5) * 0.8, 0, 0)
 				z.collision_mask = 0
-				z._start_crawl()
+				z._start_row_walk()
 			sent += 1
 
 

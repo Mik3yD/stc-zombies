@@ -10,11 +10,11 @@ extends RefCounted
 ##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
 ##                          opens into the room at row E (z 19.95), goes through the back wall and opens
 ##                          up into an exit lobby (z 28.7..33.2). The east lobby has a boarded exit door
-##                          zombies break in, the Second Chance Soda machine and a pile of rubble; the west
+##                          zombies break in, the Second Chance Soda machine and a pile of ripped-out seats; the west
 ##                          lobby has the Cinema Exit, a door into a corridor to the Cineplex.
 ##                          Projection booth behind the back wall, above the top row: zombies break in
-##                          through its window, drop onto row L's seats and clamber along the row to a stair
-##                          aisle. The projector's beam throws their shadows on the screen.
+##                          through its window, drop onto row L, whose middle seats are ripped out, and walk
+##                          along the row to a stair aisle. The projector's beam throws their shadows on the screen.
 ##  Stage 2  CINEPLEX       Round lobby west of the theatre, reached by a corridor from the west exit lobby.
 ##                          Other auditorium doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
@@ -40,7 +40,7 @@ const HALL_MOUTH_Z := 19.95  ## where the tunnel opens into the theatre (row E)
 const HALL_H := 3.2        ## tunnel / lobby ceiling height
 const LOBBY_X := 3.0       ## exit lobby runs from |x| = LOBBY_X to the side wall
 const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door)
-const RUBBLE_X := 5.6      ## the east lobby's rubble runs from its inner wall out to this x
+const RUBBLE_X := 5.6      ## the east lobby's seat pile runs from its inner wall out to this x
 const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → Cineplex corridor)
 const CINEMA_EXIT_H := 3.0
 const CORRIDOR_SEG := 3    ## Cineplex wall segment the corridor from the theatre opens through
@@ -121,6 +121,7 @@ static func in_water(pos: Vector3) -> bool:
 var root: Node3D
 var nav: NavigationRegion3D
 var box_spots: Array = []
+var theatre_model: Node3D  ## the theatre room model (its seat meshes are reused for the lobby seat pile)
 
 
 func build(root_node: Node3D, nav_region: NavigationRegion3D) -> void:
@@ -285,6 +286,7 @@ func _theatre() -> void:
 	model.name = "TheatreModel"
 	model.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, pit, 0))
 	nav.add_child(model)
+	theatre_model = model
 
 	# North (screen) wall.
 	_seg(Vector2(-10, 0), Vector2(10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
@@ -299,11 +301,12 @@ func _theatre() -> void:
 		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION"}], pit)
-	# Zombies through the booth window drop onto row L's seats and clamber along them to a stair aisle.
+	# Row L's middle seats are ripped out (art/blender/stc_theatre_blockout.py): zombies through the
+	# booth window drop onto the floor there and walk along the row to a stair aisle.
 	var booth_window = Game.barriers.back()
-	booth_window.landing = Vector3(0, TOP_ROW_FLOOR + 0.5, TOP_ROW_SEAT_Z)
+	booth_window.landing = Vector3(0, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z)
 	for s: float in [-1.0, 1.0]:
-		booth_window.crawl_exits.append(Vector3(s * STAIR_AISLE_X, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z - 0.3))
+		booth_window.row_exits.append(Vector3(s * STAIR_AISLE_X, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z - 0.3))
 	# West wall (the way to the Cineplex is through the west exit lobby, see _exit_hallways).
 	_seg(Vector2(-10, 28.5), Vector2(-10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
 
@@ -444,13 +447,13 @@ func _exit_hallways() -> void:
 			_cineplex_corridor(lobby_mid)
 		else:
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
-			# The exit door is centred on the floor the rubble leaves, so zombies coming in head
+			# The exit door is centred on the floor the seat pile leaves, so zombies coming in head
 			# straight for the hallway rather than catching on the corner where it meets the lobby.
 			var door_x := (RUBBLE_X + absf(xo) - 0.2) * 0.5
 			_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
 				[{"d": door_x - absf(xi), "kind": "window", "label": "EXIT"}])
 			P.perk(nav, Vector3(xo - 0.2, 0, lobby_mid), Vector3.LEFT, "second_chance")
-			_lobby_rubble(xi)
+			_seat_blockade(xi)
 		# Floor (through the doorway in the back wall) and ceiling.
 		var fc := Vector3(inside.x, -0.25, 28.3 + lobby_d * 0.5)
 		Geo.box(nav, fc, Vector3(abs(xo - xi), 0.5, lobby_d), Color(0.08, 0.07, 0.09))
@@ -465,33 +468,70 @@ func _exit_hallways() -> void:
 		Geo.light(root, Vector3(s * hall_c, HALL_H + 0.1, HALL_MOUTH_Z - 0.8), Color(1, 0.2, 0.15), 0.5, 4.0)
 
 
-## Rubble filling the inner end of the east exit lobby, from its inner wall (x = xi) out to
-## RUBBLE_X: a fallen slab, broken chunks and a ceiling beam. Solid and permanent; it sits under
-## the navigation region so zombies path around it.
-func _lobby_rubble(xi: float) -> void:
-	var concrete := Color(0.32, 0.3, 0.28)
-	var dark := Color(0.2, 0.19, 0.18)
+## A barricade of ripped-out theatre seats filling the inner end of the east exit lobby, from
+## its inner wall (x = xi) out to RUBBLE_X, as if someone had blocked it off with them. The seats
+## are the theatre model's own seat meshes (intact, torn, broken and ripped out with a standard
+## still on), heaped up to about 2.3 m. One invisible box carries the collision: solid and
+## permanent, under the navigation region so zombies path around it, and too tall to stand on.
+func _seat_blockade(xi: float) -> void:
 	var x0 := xi + 0.2
 	var w := RUBBLE_X - x0
-	var zc := (28.7 + LOBBY_Z) * 0.5
+	var z0 := 28.7
+	var d := LOBBY_Z - z0
 	var cx := x0 + w * 0.5
-	# [centre offset from (cx, 0, zc), size, yaw, roll, colour]
-	var pieces := [
-		[Vector3(0.0, 0.25, 0.0), Vector3(w, 0.5, LOBBY_Z - 28.7), 0.0, 0.0, dark],
-		[Vector3(-0.2, 0.9, -0.9), Vector3(w * 0.9, 0.35, 2.6), 0.15, 0.35, concrete],
-		[Vector3(-0.5, 0.95, 1.4), Vector3(1.3, 1.0, 1.2), 0.35, 0.0, concrete],
-		[Vector3(0.7, 0.75, 1.5), Vector3(0.9, 0.6, 0.9), -0.5, 0.1, dark],
-		[Vector3(0.6, 0.7, -1.7), Vector3(0.8, 0.5, 0.7), 0.6, -0.15, concrete],
-		[Vector3(-0.6, 1.6, 0.4), Vector3(1.0, 0.8, 1.0), -0.25, 0.2, concrete],
-	]
-	for pc in pieces:
-		var b := Basis(Vector3.UP, pc[2]) * Basis(Vector3.BACK, pc[3])
-		Geo.box(nav, Vector3(cx, 0, zc) + pc[0], pc[1], pc[4], 1, 0.0, b)
-	# A ceiling beam come down at one end, resting on the pile.
-	var beam_b := Basis(Vector3.UP, 0.2) * Basis(Vector3.RIGHT, -0.45)
-	Geo.box(nav, Vector3(cx + 0.3, 1.7, zc - 0.3), Vector3(0.3, 0.35, 4.2), Color(0.35, 0.22, 0.12), 1, 0.0, beam_b)
-	# The hole it fell out of.
-	Geo.deco(root, Vector3(cx, HALL_H - 0.02, zc), Vector3(w * 0.8, 0.04, 2.6), Color(0.02, 0.02, 0.02))
+	var zc := z0 + d * 0.5
+	var height := 2.3
+	var body := StaticBody3D.new()
+	body.name = "SeatBlockade"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(w, height, d)
+	cs.shape = box
+	body.add_child(cs)
+	body.position = Vector3(cx, height * 0.5, zc)
+	nav.add_child(body)
+	var meshes: Array[Mesh] = []
+	for prefix in ["SeatLoose", "SeatBroken", "SeatTorn", "Seat_"]:
+		var mi := theatre_model.find_child(prefix + "*", true, false) as MeshInstance3D
+		if mi and mi.mesh:
+			meshes.append(mi.mesh)
+	if meshes.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2611
+	var pile := Node3D.new()
+	pile.name = "SeatPile"
+	root.add_child(pile)
+	# Layers of seats, fewer on each one up, the top ones tipped every which way. The seats' own
+	# origin is the floor under the cushion, so each is lifted to its layer.
+	var layers := [[4, 6, 0.0], [3, 5, 0.55], [3, 4, 1.1], [2, 3, 1.6]]
+	for li in layers.size():
+		var cols: int = layers[li][0]
+		var rows: int = layers[li][1]
+		var y: float = layers[li][2]
+		var shrink := 1.0 - li * 0.15
+		for r in rows:
+			for c in cols:
+				var px := cx + ((c + 0.5) / cols - 0.5) * w * shrink + rng.randf_range(-0.15, 0.15)
+				var pz := zc + ((r + 0.5) / rows - 0.5) * d * shrink + rng.randf_range(-0.2, 0.2)
+				var tip := 0.25 if li == 0 else 1.6
+				var b := Basis.from_euler(Vector3(rng.randf_range(-tip, tip), rng.randf_range(-PI, PI),
+					rng.randf_range(-tip, tip)))
+				var seat := MeshInstance3D.new()
+				seat.mesh = meshes[rng.randi() % meshes.size()]
+				# Tipped seats sit their middle on the layer, upright ones their feet.
+				var lift := 0.0 if li == 0 else -0.35
+				seat.transform = Transform3D(b, Vector3(px, y + lift + (0.0 if li == 0 else 0.4), pz))
+				pile.add_child(seat)
+	# Two more on top, one hanging over the front.
+	for spot in [Vector3(cx - 0.2, 2.0, zc - 0.6), Vector3(cx + 0.4, 1.95, zc + 0.9)]:
+		var seat := MeshInstance3D.new()
+		seat.mesh = meshes[0]
+		seat.transform = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-1.2, 1.2),
+			rng.randf_range(-PI, PI), rng.randf_range(-1.2, 1.2))), spot)
+		pile.add_child(seat)
 
 
 ## Corridor from the west exit lobby's Cinema Exit (x = -10, z = door_z) to the Cineplex: west

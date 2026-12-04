@@ -1,9 +1,9 @@
 extends CharacterBody3D
 ## Zombie: spawns outside a boarded window, tears the boards off, climbs in, then hunts the player.
 
-## CRAWLING: through a window that opens over seats (the projection booth), clambering along the
-## seats to a stair aisle.
-enum State { APPROACH, BREAKING, CLIMBING, CHASE, DEAD, CRAWLING }
+## ROW_WALK: through a window that opens over the top row (the projection booth), where the seats
+## have been ripped out: it drops onto the floor and walks along the row to a stair aisle.
+enum State { APPROACH, BREAKING, CLIMBING, CHASE, DEAD, ROW_WALK }
 
 const ATTACK_RANGE := 1.3
 const ATTACK_DAMAGE := 50
@@ -38,9 +38,9 @@ var agent: NavigationAgent3D
 var attack_timer := 0.0
 var board_timer := 1.0
 var repath_timer := 0.0
-## While CRAWLING: the end of the seats it is clambering along, then where it steps down into the aisle.
-var crawl_to := Vector3.ZERO
-var crawl_exit := Vector3.ZERO
+## While ROW_WALK: the end of the cleared row it is walking along, then where it steps into the aisle.
+var row_to := Vector3.ZERO
+var row_exit := Vector3.ZERO
 var safe_velocity := Vector3.ZERO
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var skin_mat: StandardMaterial3D
@@ -274,8 +274,6 @@ func _process_anim() -> void:
 			_play("death")
 		State.CLIMBING:
 			_play("climb")
-		State.CRAWLING:
-			_play("crawl" if anim_names.has("crawl") else "climb")
 		State.BREAKING:
 			_play("break" if anim_names.has("break") else "attack")
 		_:
@@ -354,8 +352,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if Game.player == null:
 		return
-	if state == State.CRAWLING:
-		_do_crawl(delta)
+	if state == State.ROW_WALK:
+		_do_row_walk(delta)
 		return
 
 	if global_position.y < -10.0:
@@ -513,9 +511,9 @@ func _start_climb() -> void:
 	velocity = Vector3.ZERO
 	var start := global_position
 	var inside: Vector3 = barrier.inside_point()
-	var crawling: bool = not barrier.crawl_exits.is_empty()
-	if crawling:
-		inside = barrier.landing  # drops onto the seats below the window
+	var onto_row: bool = not barrier.row_exits.is_empty()
+	if onto_row:
+		inside = barrier.landing  # drops onto the cleared row below the window
 	var mid := (start + inside) * 0.5 + Vector3(0, 0.7, 0)
 	mid.y = maxf(mid.y, start.y + 0.7)
 	var t := create_tween()
@@ -524,8 +522,8 @@ func _start_climb() -> void:
 	t.tween_callback(func():
 		if state != State.CLIMBING:
 			return
-		if crawling:
-			_start_crawl()
+		if onto_row:
+			_start_row_walk()
 			return
 		collision_mask = 1 | 8
 		state = State.CHASE
@@ -533,31 +531,53 @@ func _start_climb() -> void:
 
 
 ## Picks the stair aisle on the player's side (or either, if the player is straight ahead) and
-## clambers along the seats toward it.
-func _start_crawl() -> void:
-	state = State.CRAWLING
-	var exits: Array = barrier.crawl_exits
+## walks along the cleared row toward it, at its own speed.
+func _start_row_walk() -> void:
+	state = State.ROW_WALK
+	var exits: Array = barrier.row_exits
 	var best: Vector3 = exits[randi() % exits.size()]
 	var px: float = Game.player.global_position.x - global_position.x
 	if absf(px) > 1.0:
 		for e in exits:
 			if signf(e.x - global_position.x) == signf(px):
 				best = e
-	crawl_exit = best
-	# Along the seats to the end of the row, keeping to the seat cushions' height.
-	crawl_to = Vector3(best.x - signf(best.x - global_position.x) * 0.6, global_position.y, global_position.z)
+	row_exit = best
+	# Along the row to its end, then into the aisle.
+	row_to = Vector3(best.x - signf(best.x - global_position.x) * 0.6, global_position.y, global_position.z)
 
 
-func _do_crawl(delta: float) -> void:
-	var to := crawl_to - global_position
-	_face(Vector3(to.x, 0.0, to.z) if Vector2(to.x, to.z).length() > 0.01 else crawl_exit - global_position)
-	var step := float(_move.get("crawl_speed", 0.9)) * Game.water_speed(global_position) * delta
+func _do_row_walk(delta: float) -> void:
+	attack_timer -= delta
+	var step := speed * Game.water_speed(global_position) * delta
+	# The row is too narrow for the navmesh, so it walks straight along it. If the player is up on
+	# the row too, it goes along the row to them and attacks there.
+	var pp := Game.player.global_position
+	var end_x := absf(row_exit.x)
+	if absf(pp.y - global_position.y) < 0.8 and absf(pp.z - global_position.z) < 1.0 and absf(pp.x) < end_x:
+		var along := Vector3(pp.x - global_position.x, 0.0, 0.0)
+		_face(pp - global_position)
+		attacking = Vector2(pp.x - global_position.x, pp.z - global_position.z).length() < attack_range
+		if attacking:
+			velocity = Vector3.ZERO
+			if attack_timer <= 0.0:
+				attack_timer = ATTACK_COOLDOWN
+				Game.player.take_hit(attack_damage)
+			return
+		global_position += along.normalized() * minf(step, along.length())
+		velocity = along.normalized() * speed
+		# Afterwards, carry on to the aisle on that side.
+		row_exit = row_exit if signf(row_exit.x) == signf(along.x) else Vector3(-row_exit.x, row_exit.y, row_exit.z)
+		row_to = Vector3(row_exit.x - signf(row_exit.x) * 0.6, global_position.y, global_position.z)
+		return
+	attacking = false
+	var to := row_to - global_position
+	_face(Vector3(to.x, 0.0, to.z) if Vector2(to.x, to.z).length() > 0.01 else row_exit - global_position)
 	if to.length() > step:
 		global_position += to.normalized() * step
 		velocity = to.normalized() * step / delta  # so the idle/walk check sees it moving
 		return
-	global_position = crawl_to
-	if crawl_to.is_equal_approx(crawl_exit):
+	global_position = row_to
+	if row_to.is_equal_approx(row_exit):
 		collision_mask = 1 | 8
 		velocity = Vector3.ZERO
 		state = State.CHASE
@@ -565,8 +585,8 @@ func _do_crawl(delta: float) -> void:
 		progress_anchor = global_position
 		stuck_time = 0.0
 		return
-	# At the end of the seats: step down into the aisle.
-	crawl_to = crawl_exit
+	# At the end of the row: step into the aisle.
+	row_to = row_exit
 
 
 func _do_chase(delta: float) -> void:

@@ -134,9 +134,9 @@ func _process(delta: float) -> void:
 func _drop_point() -> Vector3:
 	if state == State.CHASE:
 		return global_position
-	if not barrier.crawl_exits.is_empty():
-		var best: Vector3 = barrier.crawl_exits[0]
-		for e in barrier.crawl_exits:
+	if not barrier.row_exits.is_empty():
+		var best: Vector3 = barrier.row_exits[0]
+		for e in barrier.row_exits:
 			if e.distance_to(Game.player.global_position) < best.distance_to(Game.player.global_position):
 				best = e
 		return best

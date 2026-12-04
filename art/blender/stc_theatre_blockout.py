@@ -585,6 +585,75 @@ for i, ob in enumerate(torn[:14]):
              (x + rng.uniform(-0.3, 0.3), y - rng.uniform(0.35, 0.55), z + 0.02),
              M["foam"], COLS["Seating"], rot=(0, 0, rng.uniform(0, math.pi)))
 
+# ------------------------------------------------------------------ row L ripped out
+# The middle of the top row (L), under the projection booth window, has been torn out so zombies
+# dropping from the booth land on the floor and walk to a stair aisle, and players can run along
+# the row from one aisle to the other. What's left: torn bolt plates where each seat stood,
+# snapped-off arm standards, scraps of fabric and foam, and a few of the ripped-out seats thrown
+# onto row K's seats. None of it has collision; it's all low enough to walk over.
+# (The rest of the ripped-out seats are piled up in the east exit lobby by the game:
+# scripts/level_builder.gd _seat_blockade.)
+RIPPED_ROW = "L"
+RIPPED_RUN = (7, 16)
+ripped_i = rear_labels.index(RIPPED_ROW)
+ripped_y = CROSS_Y1 + ripped_i * REAR_PITCH + 0.50
+ripped_z = CROSS_Z + REAR_RISE * ripped_i
+ripped_x0, ripped_x1 = col_x(RIPPED_RUN[0]), col_x(RIPPED_RUN[1])
+for ob in list(COLS["Seating"].objects):
+    n = ob.name
+    in_run = ripped_x0 - 0.3 < ob.location.x < ripped_x1 + 0.3 and abs(ob.location.y - ripped_y) < 0.6
+    if n.startswith(("Seat_", "SeatTorn_", "SeatBroken_", "SeatGap_")) and in_run:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    elif n in (f"SeatRow_{RIPPED_ROW}_{RIPPED_RUN[0]}-colonly", f"SeatFrame_{RIPPED_ROW}_{RIPPED_RUN[0]}"):
+        bpy.data.objects.remove(ob, do_unlink=True)
+
+def build_ripped_row():
+    bm = bmesh.new()
+    rr = random.Random(11)
+    n = RIPPED_RUN[1] - RIPPED_RUN[0] + 1
+    for k in range(n):
+        x = ripped_x0 + k * SEAT_W
+        # two torn bolt plates where the seat's hinge block was bolted down
+        for sx in (-0.12, 0.12):
+            rbox(bm, (x + sx, 0.10, 0.006), (0.09, 0.16, 0.012), 1, 0.003, 1)
+            cyl(bm, (x + sx, 0.06, 0.02), 0.012, 0.03, 2, 6)
+        # the odd strip of fabric left on the floor
+        if rr.random() < 0.5:
+            rbox(bm, (x + rr.uniform(-0.15, 0.15), rr.uniform(-0.25, 0.25), 0.008),
+                 (rr.uniform(0.12, 0.25), rr.uniform(0.08, 0.18), 0.012), 0, 0.004, 1)
+        if rr.random() < 0.6:
+            rbox(bm, (x + rr.uniform(-0.2, 0.2), rr.uniform(-0.35, 0.3), 0.02),
+                 (rr.uniform(0.06, 0.14), rr.uniform(0.05, 0.12), 0.04), 5, 0.01, 1)
+    for b in range(n + 1):
+        x = ripped_x0 - SEAT_W / 2 + b * SEAT_W
+        # snapped-off arm standard: a jagged stub, some bent over
+        h = rr.uniform(0.07, 0.17)
+        bend = rr.uniform(-0.5, 0.5) if rr.random() < 0.5 else 0.0
+        rbox(bm, (x, 0.04, h / 2), (0.06, 0.22, h), 1, 0.01, 1, rot_x=bend)
+        rbox(bm, (x, 0.04, 0.008), (0.10, 0.30, 0.016), 1, 0.004, 1)
+    return finish_mesh("TH_Row_Ripped_Mesh", bm)
+
+ob = bpy.data.objects.new(f"SeatRipped_{RIPPED_ROW}", build_ripped_row())
+ob.location = (0, ripped_y, ripped_z)
+link(ob, COLS["Seating"])
+
+# ripped-out seats thrown onto row K's seat tops (no collision: out of everyone's way)
+k_i = ripped_i - 1
+k_y = CROSS_Y1 + k_i * REAR_PITCH + 0.50
+k_z = CROSS_Z + REAR_RISE * k_i
+THROWN = [
+    # (x, rot_x, rot_y, rot_z) degrees
+    (-1.7, 180, 0, 20),     # upside down across two seats
+    (0.4, 0, 95, -70),      # on its side
+    (2.0, -100, 0, 170),    # face down, legs in the air
+]
+for i, (x, rx, ry, rz) in enumerate(THROWN):
+    ob = bpy.data.objects.new(f"SeatThrown_K{i + 1}", LOOSE_MESH)
+    ob.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
+    ob.location = (x, k_y + 0.05, 0)
+    link(ob, COLS["Seating"])
+    rest_on_floor(ob, k_z + 0.62)   # on the seat cushions and arm tops
+
 # ------------------------------------------------------------------ details
 D = COLS["Details"]
 # cross-aisle railing (overlooks the front section)

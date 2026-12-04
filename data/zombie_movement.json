@@ -1,5 +1,5 @@
 {
-	"_comment": "Zombie movement (scripts/zombie.gd). step_height: the highest ledge a zombie steps up onto (the seat risers are 0.45 m; the navmesh assumes 0.25 m). A zombie counts as stuck when it hasn't moved progress_distance metres, and isn't within near_player metres of the player (zombies queueing to attack aren't stuck). After sidestep_after seconds stuck it sidesteps for sidestep_time and finds a new path; after hop_after it hops to the next point on its path (if within hop_max metres), or back to its window if it hasn't got in yet; after respawn_after, if it is at least respawn_min_distance from the player and off screen, it goes back into the spawn queue. The round's last zombie switches to last_zombie_speed. crawl_speed: metres a second a zombie clambers along the seats from the projection booth window to a stair aisle.",
+	"_comment": "Zombie movement (scripts/zombie.gd). step_height: the highest ledge a zombie steps up onto (the seat risers are 0.45 m; the navmesh assumes 0.25 m). A zombie counts as stuck when it hasn't moved progress_distance metres, and isn't within near_player metres of the player (zombies queueing to attack aren't stuck). After sidestep_after seconds stuck it sidesteps for sidestep_time and finds a new path; after hop_after it hops to the next point on its path (if within hop_max metres), or back to its window if it hasn't got in yet; after respawn_after, if it is at least respawn_min_distance from the player and off screen, it goes back into the spawn queue. The round's last zombie switches to last_zombie_speed.",
 	"step_height": 0.5,
 	"progress_distance": 0.5,
 	"near_player": 2.5,
@@ -10,7 +10,6 @@
 	"respawn_after": 10.0,
 	"respawn_min_distance": 8.0,
 	"last_zombie_speed": "sprint",
-	"crawl_speed": 0.9,
 	"crawler": {
 		"_comment": "Shooting a zombie in the legs (below leg_height metres above its feet) without killing it: once its legs have taken leg_damage_fraction of the health it spawned with, it drops and crawls at speed metres a second. Bosses never crawl. Lying down, its model is pitched forward pitch_degrees and moved by model_offset [x, y, z] (z back from its middle); Its crawl clip is built from the skeleton: each arm reaches out ahead (reach_degrees from straight ahead) and pulls back to pull_degrees (90 is straight down) over stroke_seconds, the arms in turn; the head is raised head_up_degrees; the legs trail straight. Its headshots are hits within head_radius metres of its head.",
 		"leg_height": 0.8,
