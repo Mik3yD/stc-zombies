@@ -44,7 +44,7 @@ func _process(delta: float) -> bool:
 	if t > 30.0 and not bought:
 		bought = true
 		game.points += 2000
-		for n in game.nav_region.get_children():
+		for n in game.nav_region.find_children("*", "", true, false):
 			if n.has_method("interact") and "opens_zone" in n and n.opens_zone == "cineplex":
 				n.interact(p)
 				print("BUY DOOR -> points now ", game.points)

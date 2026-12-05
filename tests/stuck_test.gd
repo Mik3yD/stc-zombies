@@ -77,7 +77,7 @@ func _process(delta: float) -> bool:
 	game.to_spawn = 0
 	if spot == -1:
 		game.points = 100000
-		for n in game.nav_region.get_children():
+		for n in game.nav_region.find_children("*", "", true, false):
 			if "opens_zone" in n and n.opens_zone == "cineplex":
 				n.interact(p)
 		if t < 6.0:

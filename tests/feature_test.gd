@@ -14,18 +14,20 @@ func check(cond: bool, what: String) -> void:
 	if not cond: fails += 1
 
 func find(prop: String, value) -> Node:
-	for n in game.nav_region.get_children() + game.world.get_children():
+	for n in game.nav_region.find_children("*", "", true, false) + game.world.get_children():
 		if prop in n and n.get(prop) == value:
 			return n
 	return null
 
 func _process(delta: float) -> bool:
-	t += delta
 	game = root.get_node("/root/Game")
 	# Test runs never count toward the live community kill counter. Set every frame: restart() clears it.
 	game.cheats_used = true
 	var p = game.player
 	if p == null or not game.running: return false
+	# Timed from when the game starts: the first navmesh bake runs in real time, so how many
+	# fixed-fps frames pass before it is done varies from run to run.
+	t += delta
 	p.invulnerable = 1.0
 	match step:
 		0:
@@ -39,7 +41,7 @@ func _process(delta: float) -> bool:
 				check(game.open_zones.has("cineplex") and game.open_zones.has("food_court") and game.open_zones.has("upper_level"), "doors open zones")
 				var perk = find("perk_id", "tough_nut")
 				check(perk.get_prompt(p).contains("power"), "perk needs power: " + perk.get_prompt(p))
-				for n in game.nav_region.get_children():
+				for n in game.nav_region.find_children("*", "", true, false):
 					if n.has_method("get_prompt") and n.get_prompt(p) == "Press E to turn on the power":
 						n.interact(p)
 				check(game.power_on, "power switch")
@@ -55,7 +57,7 @@ func _process(delta: float) -> bool:
 				p.weapons[p.current]["reserve"] = 0
 				wb.interact(p)
 				check(p.weapons[p.current]["reserve"] == 150, "wall buy ammo refill")
-				for n in game.nav_region.get_children():
+				for n in game.nav_region.find_children("*", "", true, false):
 					if n.has_method("upgrade_current") == false and "busy" in n:
 						n.interact(p)
 				check(p.is_upgraded("mp5") and p.weapons[p.current]["reserve"] == 300, "Pack-a-Punch upgrades MP5")

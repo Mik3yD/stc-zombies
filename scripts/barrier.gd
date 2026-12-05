@@ -16,6 +16,9 @@ var repair_timer := 0.0
 ## window, climbed straight through to inside_point().
 var landing := Vector3.ZERO
 var row_exits: Array[Vector3] = []
+## How far outside the window zombies appear (metres, min..max). The booth window's is short: the
+## booth behind it is only a few metres deep.
+var spawn_range := Vector2(6.0, 8.0)
 
 
 func _ready() -> void:
@@ -62,7 +65,7 @@ func inside_point() -> Vector3:
 
 
 func spawn_point() -> Vector3:
-	var p := global_position + outward * randf_range(6.0, 8.0)
+	var p := global_position + outward * randf_range(spawn_range.x, spawn_range.y)
 	p.y = global_position.y + 0.1
 	return p
 

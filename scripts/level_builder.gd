@@ -10,18 +10,24 @@ extends RefCounted
 ##                          Exit hallways: a tunnel down each side (|x| 6..10) at cross-aisle height. Each
 ##                          opens into the room at row E (z 19.95), goes through the back wall and opens
 ##                          up into an exit lobby (z 28.7..33.2). The east lobby has a boarded exit door
-##                          zombies break in, the Second Chance Soda machine and a pile of ripped-out seats; the west
-##                          lobby has the Cinema Exit, a door into a corridor to the Cineplex.
+##                          zombies break in (on its east wall), the Second Chance Soda machine and a pile
+##                          of ripped-out seats. The west lobby has the Cinema Exit on its inner wall: double
+##                          doors into the orange "8" alcove between the lobbies, which opens straight onto
+##                          the Cineplex ring (the real auditorium 8's doors, from Mikey's photos).
 ##                          Projection booth behind the back wall, above the top row: zombies break in
 ##                          through its window, drop onto row L, whose middle seats are ripped out, and walk
 ##                          along the row to a stair aisle. The projector's beam throws their shadows on the screen.
-##  Stage 2  CINEPLEX       Round lobby west of the theatre, reached by a corridor from the west exit lobby.
-##                          Other auditorium doors are boarded windows.
+##  Stage 2  CINEPLEX       Round lobby behind (south of) the theatre, reached through the Cinema Exit alcove.
+##                          Some other auditoriums' doors are boarded windows.
 ##                          Exit to the mall at the north-west, like the real entrance by the cheesecake shop.
 ##  Stage 3  FOOD COURT     Curved corridor heading west, opening into the food court plaza.
 ##  Stage 4  UPPER LEVEL    The store loop around a central block of shops.
 ##
 ## Store signs use generic names. Rename them in STORES.
+##
+## Stages 2-5 are built in their own frame, under a node moved by MALL_OFFSET, so that the
+## Cineplex ring's north wall lands on the Cinema Exit alcove. Their coordinates below are in that
+## frame; add MALL_OFFSET for world positions.
 
 const Geo := preload("res://scripts/geo.gd")
 const BarrierScript := preload("res://scripts/barrier.gd")
@@ -41,9 +47,12 @@ const HALL_H := 3.2        ## tunnel / lobby ceiling height
 const LOBBY_X := 3.0       ## exit lobby runs from |x| = LOBBY_X to the side wall
 const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door)
 const RUBBLE_X := 5.6      ## the east lobby's seat pile runs from its inner wall out to this x
-const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → Cineplex corridor)
+const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → the alcove onto the Cineplex)
 const CINEMA_EXIT_H := 3.0
-const CORRIDOR_SEG := 3    ## Cineplex wall segment the corridor from the theatre opens through
+const THEATRE_SEG := 18    ## Cineplex wall segment (north) that opens onto the Cinema Exit alcove
+const THEATRE_NUMBER := 8  ## the theatre's auditorium number, on its sign over the ring opening
+const C_ALCOVE_WALL := Color(0.93, 0.6, 0.16)  ## the alcove's orange tiled walls
+const C_ALCOVE_FLOOR := Color(0.23, 0.23, 0.24)
 ## The top seat row (L). Must match the rear rows in art/blender/stc_theatre_blockout.py:
 ## CROSS_Z + REAR_RISE * 11 above the pit, the row starting at CROSS_Y1 + REAR_PITCH * 11.
 const TOP_ROW_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 11  ## y 4.95
@@ -53,7 +62,17 @@ const STAIR_AISLE_X := 3.64  ## |x| of the middle of each stair aisle
 ## (BOOTH_RAISE in the Blender script), so the window looks out over the seats.
 const BOOTH_RAISE := 0.9
 const BOOTH_FLOOR := TOP_ROW_FLOOR + BOOTH_RAISE  ## y 5.85
-const BOOTH_LENS_Z := 38.0       ## where the projector's lens is (z)
+## Where the projector's lens is (z). The booth ends 1.6 m behind it, short of the Cineplex ring
+## (whose north wall is at z LOBBY_Z + 0.2).
+const BOOTH_LENS_Z := 31.4
+const BOOTH_SPAWN := Vector2(2.4, 3.4)  ## how far behind the booth window its zombies appear
+## Where the beam's light really starts (z), on the same line from the screen through the window:
+## further back than the booth goes, so the beam and the shadows in it are the size they were when
+## the booth was deep. What stands between it and the window (the booth's back wall, the Cineplex
+## wall above the alcove, the projector) is on BEAM_SKIP_LAYER, which the beam neither lights nor
+## takes shadows from.
+const BEAM_ORIGIN_Z := 38.0
+const BEAM_SKIP_LAYER := 1 << 19  ## render layer 20
 const SCREEN_CENTRE := Vector3(0, 2.8, 0.5)  ## middle of the curved screen
 const BOOTH_BEAM_ENERGY := 8.0   ## projector brightness
 const BOOTH_HAZE := 0.15         ## how much of the beam you see in the air (0 = none)
@@ -96,7 +115,12 @@ const STORES := {
 # Cineplex rotunda: 24-sided, segment k is centred at angle k*15° (0° = east, 90° = south).
 const ROT_R := 14.0
 const ROT_N := 24
+## Centre in the mall frame (see MALL_OFFSET).
 var rot_c := Vector2(-10.2 - 14.0 * cos(deg_to_rad(7.5)), 14.5)
+const ROT_APOTHEM := 13.880230  ## ROT_R * cos(7.5°): centre to the middle of a wall segment
+## Where stages 2-5 are moved to: the Cineplex centre goes to x 0, ROT_APOTHEM south of the
+## lobbies' far walls (z LOBBY_Z + 0.2), so its north segment (THEATRE_SEG) meets the alcove.
+const MALL_OFFSET := Vector3(10.2 + ROT_APOTHEM, 0.0, LOBBY_Z + 0.2 - 14.5 + ROT_APOTHEM)
 
 # Flooded lower level, under the food court. Reached by a ramp down the old escalator well.
 const LOWER_Y := -5.0  ## Lower-level floor height.
@@ -109,17 +133,17 @@ const LOWER_RECT := Rect2(-86.0, -14.0, 31.5, 26.0)
 const C_LOWER_WALL := Color(0.3, 0.33, 0.31)
 
 
-## True when pos is anywhere in the lower level (floor, water or the bottom of the ramp).
+## True when pos (world) is anywhere in the lower level (floor, water or the bottom of the ramp).
 static func in_lower_level(pos: Vector3) -> bool:
-	return pos.y < LOWER_Y + 2.0 and LOWER_RECT.has_point(Vector2(pos.x, pos.z))
+	return pos.y < LOWER_Y + 2.0 and LOWER_RECT.has_point(Vector2(pos.x - MALL_OFFSET.x, pos.z - MALL_OFFSET.z))
 
 
-## True when pos (feet) is standing in the flood water.
+## True when pos (world, feet) is standing in the flood water.
 static func in_water(pos: Vector3) -> bool:
-	return pos.y < LOWER_Y + WATER_DEPTH and LOWER_RECT.has_point(Vector2(pos.x, pos.z))
+	return pos.y < LOWER_Y + WATER_DEPTH and LOWER_RECT.has_point(Vector2(pos.x - MALL_OFFSET.x, pos.z - MALL_OFFSET.z))
 
 var root: Node3D
-var nav: NavigationRegion3D
+var nav: Node3D  ## the navigation region, or (for stages 2-5) the node under it moved by MALL_OFFSET
 var box_spots: Array = []
 var theatre_model: Node3D  ## the theatre room model (its seat meshes are reused for the lobby seat pile)
 
@@ -127,13 +151,29 @@ var theatre_model: Node3D  ## the theatre room model (its seat meshes are reused
 func build(root_node: Node3D, nav_region: NavigationRegion3D) -> void:
 	root = root_node
 	nav = nav_region
-	_floors_and_ceilings()
 	_theatre()
+	# Stages 2-5, in the mall frame: one node under the scene root and one under the navigation
+	# region (so their colliders are baked into the navmesh), both moved by MALL_OFFSET.
+	var mall_root := Node3D.new()
+	mall_root.name = "Mall"
+	mall_root.position = MALL_OFFSET
+	root_node.add_child(mall_root)
+	var mall_nav := Node3D.new()
+	mall_nav.name = "MallNav"
+	mall_nav.position = MALL_OFFSET
+	nav_region.add_child(mall_nav)
+	root = mall_root
+	nav = mall_nav
+	_floors_and_ceilings()
 	_cineplex()
 	_corridor()
 	_food_court()
 	_upper_level()
 	_lower_level()
+	root = root_node
+	nav = nav_region
+	for spot in box_spots:
+		spot[0] += MALL_OFFSET
 
 
 func box_locations() -> Array:
@@ -155,7 +195,8 @@ func _facing_basis(dir: Vector3) -> Basis:
 
 ## Wall from a to b (x,z). interior is any point on the play side, used to work out "outward".
 ## feats: {"d": distance from a, "kind": "window" | "door", "w": width, "t": top, "label": text}
-## A window feat may set "y": the height of the floor it sits on, above the wall's base (default 0).
+## A window feat may set "y": the height of the floor it sits on, above the wall's base (default 0),
+## and "depth": how far the zombies' ground behind it reaches (default 10 m).
 ## Returns the outward normal.
 ## base: y of the bottom of the wall (windows sit WIN_BOTTOM above it). Door feats may set "b" (bottom
 ## of the opening above base) and "t" (top of the opening above base).
@@ -195,7 +236,7 @@ func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zon
 		var p2: Vector2 = a + u * float(f["d"])
 		var fy: float = base + float(f.get("y", 0.0))
 		if f["kind"] == "window":
-			_barrier(_v3(p2, fy), _v3(n), zone)
+			_barrier(_v3(p2, fy), _v3(n), zone, f.get("depth", 10.0))
 		if f.has("label"):
 			_wall_label(p2 - n * 0.22, -n, f["label"], fy + 3.0, 44, Color(1, 0.85, 0.5))
 	return n
@@ -235,7 +276,8 @@ func _storefront(a: Vector2, b: Vector2, d: float, width: float, store_key: Stri
 	l.transform.basis = basis
 
 
-func _barrier(pos: Vector3, outward: Vector3, zone: String) -> void:
+## depth: how far out the zombies' ground behind the window reaches.
+func _barrier(pos: Vector3, outward: Vector3, zone: String, depth := 10.0) -> void:
 	var b = BarrierScript.new()
 	b.zone = zone
 	var basis := _facing_basis(outward)
@@ -243,13 +285,13 @@ func _barrier(pos: Vector3, outward: Vector3, zone: String) -> void:
 	root.add_child(b)
 	Game.barriers.append(b)
 	# Ground behind the window (inside the closed store / auditorium). Zombies only.
-	Geo.box(root, pos + outward * 5.2 + Vector3(0, -0.25, 0), Vector3(5.0, 0.5, 9.6), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
+	Geo.box(root, pos + outward * (0.4 + depth) * 0.5 + Vector3(0, -0.25, 0), Vector3(5.0, 0.5, depth - 0.4), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
 	Geo.light(root, pos + outward * 3.0 + Vector3(0, 2.5, 0), Color(0.5, 0.6, 0.8), 0.5, 7.0)
 
 
 # ================================================================ floors / ceilings
 func _floors_and_ceilings() -> void:
-	# Theatre floors come from the Blender model (see _theatre).
+	# Stages 2-5 only (mall frame): the theatre's floors come from the Blender model (see _theatre).
 	# The Cineplex's upper floor is a ring round the atrium: see cineplex_atrium.gd.
 	# Corridor, food court plaza, connector, upper-level loop
 	Geo.box(nav, Vector3(-46.35, -0.25, -2.0), Vector3(16.3, 0.5, 12.0), Color(0.6, 0.58, 0.55))
@@ -266,7 +308,6 @@ func _floors_and_ceilings() -> void:
 	Geo.box(nav, Vector3(-91.2, -0.25, 0.0), Vector3(10.0, 0.5, 8.4), Color(0.6, 0.58, 0.55))
 	Geo.box(nav, Vector3(-116.1, -0.25, 0.0), Vector3(40.2, 0.5, 48.4), Color(0.64, 0.62, 0.58))
 	# Ceilings (player-only layer so zombies never path over them)
-	Geo.box(root, Vector3(0, 10.25, 14.25), Vector3(20.4, 0.5, 28.9), Color(0.05, 0.05, 0.07), 64)
 	var cc := Color(0.7, 0.7, 0.68)
 	Geo.box(root, Vector3(-46.35, 7.3, -2.0), Vector3(16.3, 0.5, 12.0), cc, 64)
 	Geo.box(root, Vector3(-70.35, 7.3, -1.0), Vector3(31.7, 0.5, 26.4), cc, 64)
@@ -287,6 +328,8 @@ func _theatre() -> void:
 	model.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, pit, 0))
 	nav.add_child(model)
 	theatre_model = model
+	# Ceiling (player-only layer so zombies never path over it).
+	Geo.box(root, Vector3(0, 10.25, 14.25), Vector3(20.4, 0.5, 28.9), Color(0.05, 0.05, 0.07), 64)
 
 	# North (screen) wall.
 	_seg(Vector2(-10, 0), Vector2(10, 0), h, C_THEATRE_WALL, inside, "", [], pit)
@@ -300,10 +343,11 @@ func _theatre() -> void:
 	_seg(Vector2(10, 28.5), Vector2(-10, 28.5), h, C_THEATRE_WALL, inside, "theatre",
 		[{"d": hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
 		{"d": 20.0 - hall_d, "kind": "door", "w": hall_w, "b": -pit, "t": -pit + HALL_H},
-		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION"}], pit)
+		{"d": 10.0, "kind": "window", "y": BOOTH_FLOOR - pit, "label": "PROJECTION", "depth": BOOTH_LENS_Z + 1.6 - 28.5}], pit)
 	# Row L's middle seats are ripped out (art/blender/stc_theatre_blockout.py): zombies through the
 	# booth window drop onto the floor there and walk along the row to a stair aisle.
 	var booth_window = Game.barriers.back()
+	booth_window.spawn_range = BOOTH_SPAWN
 	booth_window.landing = Vector3(0, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z)
 	for s: float in [-1.0, 1.0]:
 		booth_window.row_exits.append(Vector3(s * STAIR_AISLE_X, TOP_ROW_FLOOR + 0.05, TOP_ROW_SEAT_Z - 0.3))
@@ -342,29 +386,33 @@ func _projection_booth(model: Node3D) -> void:
 	# Walls and ceiling: zombie-only collision (layer 8), outside the navigation region.
 	for s: float in [-1.0, 1.0]:
 		Geo.box(root, Vector3(s * (hw + 0.15), (fy + top) * 0.5, (zb + ze) * 0.5), Vector3(0.3, top - fy, ze - zb), c, 8)
-	Geo.box(root, Vector3(0, (fy + top) * 0.5, ze + 0.15), Vector3(hw * 2 + 0.6, top - fy, 0.3), c, 8)
+	_skip_beam(Geo.box(root, Vector3(0, (fy + top) * 0.5, ze + 0.15), Vector3(hw * 2 + 0.6, top - fy, 0.3), c, 8))
 	Geo.deco(root, Vector3(0, top + 0.15, (zb + ze) * 0.5), Vector3(hw * 2 + 0.6, 0.3, ze - zb + 0.3), c)
 	# The projector: a body on a stand, with a lit lens.
 	var dir := (aim - lens).normalized()
 	var pb := Basis.looking_at(dir, Vector3.UP)
-	Geo.deco(root, lens + pb * Vector3(0, 0, 0.6), Vector3(0.7, 0.6, 1.0), Color(0.18, 0.18, 0.2), 0.0, pb)
-	Geo.deco(root, Vector3(lens.x, (fy + lens.y - 0.3) * 0.5, lens.z + 0.6), Vector3(0.25, lens.y - 0.3 - fy, 0.25), Color(0.1, 0.1, 0.1))
-	Geo.deco(root, lens + pb * Vector3(0, 0, 0.08), Vector3(0.24, 0.24, 0.06), Color(1, 0.97, 0.85), 4.0, pb)
-	# The beam: a shadowed spotlight just in front of the lens, wide enough that the window frames it.
+	_skip_beam(Geo.deco(root, lens + pb * Vector3(0, 0, 0.6), Vector3(0.7, 0.6, 1.0), Color(0.18, 0.18, 0.2), 0.0, pb))
+	_skip_beam(Geo.deco(root, Vector3(lens.x, (fy + lens.y - 0.3) * 0.5, lens.z + 0.6), Vector3(0.25, lens.y - 0.3 - fy, 0.25), Color(0.1, 0.1, 0.1)))
+	_skip_beam(Geo.deco(root, lens + pb * Vector3(0, 0, 0.08), Vector3(0.24, 0.24, 0.06), Color(1, 0.97, 0.85), 4.0, pb))
+	# The beam: a shadowed spotlight at BEAM_ORIGIN_Z, behind the lens on the same line, wide
+	# enough that the window frames it.
+	var origin := win + (win - aim) / (win.z - aim.z) * (BEAM_ORIGIN_Z - win.z)
 	var spot := SpotLight3D.new()
-	spot.transform = Transform3D(pb, lens + dir * 0.05)
+	spot.transform = Transform3D(pb, origin + dir * 0.05)
+	spot.light_cull_mask = 0xFFFFF & ~BEAM_SKIP_LAYER
+	spot.shadow_caster_mask = 0xFFFFF & ~BEAM_SKIP_LAYER
 	spot.light_color = Color(1.0, 0.96, 0.86)
 	spot.light_energy = BOOTH_BEAM_ENERGY
 	# Range well past the screen: Godot's falloff reaches zero at the range, so a range just past
 	# the screen would leave it almost unlit.
-	spot.spot_range = (aim - lens).length() * 1.6
+	spot.spot_range = (aim - origin).length() * 1.6
 	spot.spot_attenuation = 0.2
-	spot.spot_angle = rad_to_deg(atan(1.4 / absf(win.z - lens.z)))
+	spot.spot_angle = rad_to_deg(atan(1.4 / absf(win.z - origin.z)))
 	spot.spot_angle_attenuation = 0.4
 	spot.shadow_enabled = true
 	spot.shadow_bias = 0.05
 	root.add_child(spot)
-	_beam_haze(lens, win, aim)
+	_beam_haze(origin, win, aim)
 	# The boards on the booth window let the light through (gaps between them), so only zombies
 	# in the beam cast shadows on the screen.
 	for bar in Game.barriers:
@@ -389,6 +437,15 @@ func _projection_booth(model: Node3D) -> void:
 		screen.material_override = sm
 		# The screen catches the beam; casting a shadow of its own, it would shade itself.
 		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Puts node (a mesh, or a body's meshes) on BEAM_SKIP_LAYER: the projector beam passes through it.
+func _skip_beam(node: Node) -> void:
+	var meshes: Array = [node] if node is VisualInstance3D else node.find_children("*", "VisualInstance3D", true, false)
+	for m: VisualInstance3D in meshes:
+		m.layers = BEAM_SKIP_LAYER
+		if m is GeometryInstance3D:
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A faint see-through wedge of light from the booth window to the screen (the dust in the beam).
@@ -435,24 +492,22 @@ func _exit_hallways() -> void:
 		var zf := LOBBY_Z + 0.2
 		var inside := Vector2(s * (LOBBY_X + 9.8) * 0.5, (28.7 + LOBBY_Z) * 0.5)
 		var lobby_mid := (28.7 + LOBBY_Z) * 0.5
-		# Lobby walls. West: the outer wall has the Cinema Exit into the Cineplex corridor.
-		# East: the far wall has the boarded exit door zombies break in.
-		_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+		# Lobby walls. West: the inner wall has the Cinema Exit, double doors into the alcove onto
+		# the Cineplex. East: the outer wall has the boarded exit door zombies break in (its far wall
+		# backs onto the Cineplex), and the far wall has the Second Chance Soda.
+		_seg(Vector2(xo, zf), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
 		if s < 0.0:
-			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
+			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
 				[{"d": lobby_mid - 28.5, "kind": "door", "w": CINEMA_EXIT_W, "t": CINEMA_EXIT_H}])
-			P.door(nav, Vector3(xo, 0, lobby_mid), Vector3.LEFT, CINEMA_EXIT_W, CINEMA_EXIT_H, 750, "cineplex",
-				"Cinema Exit", Color(0.4, 0.15, 0.12))
-			_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
-			_cineplex_corridor(lobby_mid)
-		else:
+			P.door(nav, Vector3(xi, 0, lobby_mid), Vector3.RIGHT, CINEMA_EXIT_W, CINEMA_EXIT_H, 750, "cineplex",
+				"Cinema Exit", Color(0.07, 0.07, 0.09))
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
-			# The exit door is centred on the floor the seat pile leaves, so zombies coming in head
-			# straight for the hallway rather than catching on the corner where it meets the lobby.
-			var door_x := (RUBBLE_X + absf(xo) - 0.2) * 0.5
-			_seg(Vector2(xi, zf), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
-				[{"d": door_x - absf(xi), "kind": "window", "label": "EXIT"}])
-			P.perk(nav, Vector3(xo - 0.2, 0, lobby_mid), Vector3.LEFT, "second_chance")
+		else:
+			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
+				[{"d": lobby_mid - 28.5, "kind": "window", "label": "EXIT"}])
+			# The soda machine stands on the far wall, over the floor the seat pile leaves.
+			P.perk(nav, Vector3((RUBBLE_X + absf(xo) - 0.2) * 0.5, 0, LOBBY_Z), Vector3.FORWARD, "second_chance")
 			_seat_blockade(xi)
 		# Floor (through the doorway in the back wall) and ceiling.
 		var fc := Vector3(inside.x, -0.25, 28.3 + lobby_d * 0.5)
@@ -466,6 +521,77 @@ func _exit_hallways() -> void:
 		sign.outline_size = 0
 		sign.rotation.y = PI  # face the cross aisle
 		Geo.light(root, Vector3(s * hall_c, HALL_H + 0.1, HALL_MOUTH_Z - 0.8), Color(1, 0.2, 0.15), 0.5, 4.0)
+	_cinema_exit_alcove()
+
+
+## The alcove outside the Cinema Exit, as in Mikey's photos of auditorium 8: between the two exit
+## lobbies, under the projection booth. The Cinema Exit's double doors are in its west wall (the west
+## lobby's inner wall); its south side opens onto the Cineplex ring through THEATRE_SEG. Orange walls
+## with a white diagonal grid, a grey floor, a white ceiling with downlights, and a big "8".
+## Its west and east walls are the lobbies' inner walls; the north wall is the theatre's back wall.
+func _cinema_exit_alcove() -> void:
+	var x0 := -(LOBBY_X - 0.4)  # inside faces of the lobbies' inner walls
+	var x1 := LOBBY_X - 0.4
+	var z0 := 28.7  # inside face of the theatre's back wall
+	var z1 := LOBBY_Z + 0.2  # the Cineplex ring's north wall
+	var w := x1 - x0
+	var zc := (z0 + z1) * 0.5
+	var h := HALL_H + 0.2
+	# Floor, just under the Cineplex carpet where the two meet; and the ceiling.
+	Geo.box(nav, Vector3(0, -0.27, (z0 - 0.2 + z1 + 0.3) * 0.5), Vector3(w + 0.4, 0.5, z1 + 0.3 - z0 + 0.2), C_ALCOVE_FLOOR)
+	Geo.box(root, Vector3(0, h + 0.25, (z0 - 0.2 + z1) * 0.5), Vector3(w + 0.4, 0.5, z1 - z0 + 0.2), Color(0.86, 0.86, 0.84), 64)
+	# Orange tiled lining on the three walls (the west one has a gap for the doors).
+	var tile := _tile_mat()
+	var lin := 0.03
+	var door_z := (28.7 + LOBBY_Z) * 0.5
+	var dz0 := door_z - CINEMA_EXIT_W * 0.5 - 0.1
+	var dz1 := door_z + CINEMA_EXIT_W * 0.5 + 0.1
+	var panels := [
+		[Vector3(0, h * 0.5, z0 + lin), Vector3(w, h, 0.04)],
+		[Vector3(x1 - lin, h * 0.5, zc), Vector3(0.04, h, z1 - z0)],
+		[Vector3(x0 + lin, h * 0.5, (z0 + dz0) * 0.5), Vector3(0.04, h, dz0 - z0)],
+		[Vector3(x0 + lin, h * 0.5, (dz1 + z1) * 0.5), Vector3(0.04, h, z1 - dz1)],
+		[Vector3(x0 + lin, (CINEMA_EXIT_H + 0.1 + h) * 0.5, door_z), Vector3(0.04, h - CINEMA_EXIT_H - 0.1, dz1 - dz0)],
+	]
+	for pn in panels:
+		var mi := Geo.deco(root, pn[0], pn[1], C_ALCOVE_WALL)
+		mi.material_override = tile
+	# Black baseboard.
+	Geo.deco(root, Vector3(0, 0.08, z0 + 0.05), Vector3(w, 0.16, 0.04), Color(0.03, 0.03, 0.03))
+	Geo.deco(root, Vector3(x1 - 0.05, 0.08, zc), Vector3(0.04, 0.16, z1 - z0), Color(0.03, 0.03, 0.03))
+	# The big "8" and the screen's name on the east wall, facing the doors.
+	var face := _facing_basis(Vector3.RIGHT)
+	var eight := Geo.label(root, str(THEATRE_NUMBER), Vector3(x1 - 0.08, 2.5, zc + 0.7), 170, Color(1.0, 0.86, 0.55))
+	eight.transform.basis = face
+	eight.outline_size = 0
+	var name_ := Geo.label(root, "ULTRA SCREEN", Vector3(x1 - 0.08, 1.6, zc + 0.3), 52, Color(0.2, 0.24, 0.32))
+	name_.transform.basis = face
+	name_.outline_size = 0
+	# Downlights.
+	for z: float in [z0 + 1.2, z1 - 1.4]:
+		Geo.deco(root, Vector3(0, h - 0.01, z), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
+		Geo.light(root, Vector3(0, h - 0.3, z), Color(1, 0.95, 0.85), 0.9, 6.0)
+
+
+## Orange tiles with a white diagonal grid (the alcove walls), in world space so it lines up
+## across panels.
+func _tile_mat() -> StandardMaterial3D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	img.fill(C_ALCOVE_WALL)
+	var line := Color(1.0, 0.86, 0.66)
+	for i in n:
+		for t in 2:
+			img.set_pixel((i + t) % n, i, line)
+			img.set_pixel((n - 1 - i + t) % n, i, line)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(1.0, 1.0, 1.0) / 1.1  # one diamond about every 1.1 m
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.roughness = 0.8
+	return m
 
 
 ## A barricade of ripped-out theatre seats filling the inner end of the east exit lobby, from
@@ -534,34 +660,6 @@ func _seat_blockade(xi: float) -> void:
 		pile.add_child(seat)
 
 
-## Corridor from the west exit lobby's Cinema Exit (x = -10, z = door_z) to the Cineplex: west
-## along the back of the theatre, then north into the rotunda through wall segment CORRIDOR_SEG.
-func _cineplex_corridor(door_z: float) -> void:
-	var a := _rot_point(CORRIDOR_SEG)      # east end of the rotunda opening
-	var b := _rot_point(CORRIDOR_SEG + 1)  # west end
-	var half := CINEMA_EXIT_W * 0.5 + 0.3
-	var zn := door_z - half                 # north wall of the east-west leg
-	var zs := door_z + half                 # south wall
-	var h := HALL_H + 0.2
-	var c := C_CINEPLEX_WALL
-	var inside := Vector2((a.x + b.x) * 0.5, door_z)
-	# North-south leg (x from b.x to a.x), then the east-west leg to the theatre's west wall.
-	_seg(a, Vector2(a.x, zn), h, c, inside)
-	_seg(Vector2(a.x, zn), Vector2(-10.2, zn), h, c, inside)
-	_seg(b, Vector2(b.x, zs), h, c, inside)
-	_seg(Vector2(b.x, zs), Vector2(-10.2, zs), h, c, inside)
-	# Floor and ceiling (the Cineplex slab ends at z 28.5).
-	var floor_c := Color(0.3, 0.22, 0.36)
-	var x0 := b.x - 0.2
-	Geo.box(nav, Vector3((x0 - 10.0) * 0.5, -0.25, door_z), Vector3(-10.0 - x0, 0.5, zs - zn), floor_c)
-	Geo.box(nav, Vector3((a.x + b.x) * 0.5, -0.25, (a.y + zs) * 0.5), Vector3(a.x - b.x + 0.4, 0.5, zs - a.y), floor_c)
-	var ceil_c := Color(0.15, 0.12, 0.2)
-	Geo.box(root, Vector3((x0 - 10.0) * 0.5, h + 0.25, door_z), Vector3(-10.0 - x0, 0.5, zs - zn + 0.4), ceil_c, 64)
-	Geo.box(root, Vector3((a.x + b.x) * 0.5, h + 0.25, (a.y + zs) * 0.5), Vector3(a.x - b.x + 0.4, 0.5, zs - a.y), ceil_c, 64)
-	Geo.light(root, Vector3((a.x + b.x) * 0.5, h - 0.4, door_z), Color(0.9, 0.75, 1.0), 0.7, 6.0)
-	Geo.light(root, Vector3((a.x + b.x) * 0.5, h - 0.4, a.y + 1.5), Color(0.9, 0.75, 1.0), 0.6, 6.0)
-
-
 # ================================================================ stage 2: cineplex
 func _rot_point(k: int) -> Vector2:
 	var a := deg_to_rad((k - 0.5) * 360.0 / ROT_N)
@@ -584,12 +682,12 @@ func _rot_mount(k: int, extra := 0.0) -> Array:
 ## escalators are scripts/cineplex_atrium.gd.
 func _cineplex() -> void:
 	var h := Atrium.CEIL_Y
-	# Auditorium numbers round the ring, going clockwise from the theatre (1, through the corridor
-	# on CORRIDOR_SEG). Zombies break in through the boarded windows of 2, 3, 5, 6 and 8; the others
-	# are closed double doors. Auditorium 2 is on segment 5: on segment 4 its outside area (where
-	# zombies spawn) would overlap the corridor from the theatre.
-	var auditoriums := {5: 2, 7: 3, 10: 4, 11: 5, 13: 6, 18: 7, 19: 8, 20: 9, 22: 10, 23: 11, 1: 12}
-	var windows := [5, 7, 11, 13, 19]
+	# Auditorium numbers round the ring, going clockwise from the east. The theatre is 8, on
+	# THEATRE_SEG (north), through the alcove. Zombies break in through the boarded windows of 1, 3,
+	# 4, 6 and 7; the others are closed double doors. No window faces north: the theatre and its
+	# exit lobbies are right behind those walls.
+	var auditoriums := {1: 1, 3: 2, 5: 3, 7: 4, 10: 5, 11: 6, 13: 7, 20: 9, 21: 10, 22: 11, 23: 12}
+	var windows := [1, 5, 7, 11, 13]
 	for k in range(0, ROT_N):
 		var a := _rot_point(k)
 		var b := _rot_point(k + 1)
@@ -599,12 +697,17 @@ func _cineplex() -> void:
 			feats.append({"d": seg_len * 0.5, "kind": "window"})
 		elif k == 15:
 			feats.append({"d": seg_len * 0.5, "kind": "door", "w": 3.0, "t": 3.5})
-		elif k == CORRIDOR_SEG:
+		elif k == THEATRE_SEG:
 			feats.append({"d": seg_len * 0.5, "kind": "door", "w": seg_len + 0.1, "t": HALL_H + 0.2})
+		var before := nav.get_child_count()
 		_seg(a, b, h, C_CINEPLEX_WALL, rot_c, "cineplex", feats)
-	auditoriums[CORRIDOR_SEG] = 1
+		if k == THEATRE_SEG:
+			# The wall over the alcove stands in the projector beam's path (see BEAM_ORIGIN_Z).
+			for i in range(before, nav.get_child_count()):
+				_skip_beam(nav.get_child(i))
+	auditoriums[THEATRE_SEG] = THEATRE_NUMBER
 	for k in auditoriums:
-		_auditorium_sign(k, auditoriums[k], not (k in windows) and k != CORRIDOR_SEG)
+		_auditorium_sign(k, auditoriums[k], not (k in windows) and k != THEATRE_SEG)
 	_cineplex_wall_trim()
 	# Mall entrance shutter (north-west), into the corridor.
 	var m := _rot_mount(15, -0.2)
@@ -614,7 +717,7 @@ func _cineplex() -> void:
 	Atrium.new().build(root, nav, rot_c, ROT_R * cos(deg_to_rad(180.0 / ROT_N)) - WALL_T * 0.5)
 
 	# Posters between doors
-	for k in [2, 8, 14, 16, 21]:
+	for k in [2, 8, 14, 16, 19]:
 		var mp := _rot_mount(k, -0.15)
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(k * 0.13, 0.6, 0.8), 0.6, _facing_basis(-mp[1]))
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0) - mp[1] * 0.01, Vector3(1.6, 2.2, 0.03), Color(0.95, 0.75, 0.3), 0.3, _facing_basis(-mp[1]))
@@ -664,9 +767,13 @@ func _cineplex_wall_trim() -> void:
 		var basis := _yaw_basis((b - a).normalized())
 		var w := a.distance_to(b)
 		var face := _v3(mid + inward * (WALL_T * 0.5 + 0.02))
-		Geo.deco(root, face + Vector3(0, 7.6, 0), Vector3(w, 0.7, 0.04), Color(0.93, 0.83, 0.55), 0.15, basis)
-		Geo.deco(root, face + Vector3(0, 8.1, 0), Vector3(w, 0.08, 0.05), Color(0.95, 0.72, 0.22), 0.6, basis)
-		if k != CORRIDOR_SEG and k != 15:
+		var band := Geo.deco(root, face + Vector3(0, 7.6, 0), Vector3(w, 0.7, 0.04), Color(0.93, 0.83, 0.55), 0.15, basis)
+		var line := Geo.deco(root, face + Vector3(0, 8.1, 0), Vector3(w, 0.08, 0.05), Color(0.95, 0.72, 0.22), 0.6, basis)
+		if k == THEATRE_SEG:
+			# In the projector beam's path, like the wall behind them (see BEAM_ORIGIN_Z).
+			_skip_beam(band)
+			_skip_beam(line)
+		if k != THEATRE_SEG and k != 15:
 			Geo.deco(root, face + Vector3(0, 0.1, 0), Vector3(w, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
 
 

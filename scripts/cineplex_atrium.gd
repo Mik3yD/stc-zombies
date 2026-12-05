@@ -29,14 +29,14 @@ const C_GOLD := Color(0.95, 0.72, 0.22)
 const C_CEIL := Color(0.03, 0.05, 0.14)
 
 var root: Node3D
-var nav: NavigationRegion3D
+var nav: Node3D  ## the navigation region, or a node under it
 var c: Vector2          ## atrium centre (x, z)
 var outer_apothem := 0.0  ## distance from c to the inside of the ring's outer walls
 var _carpet: StandardMaterial3D
 var _mats := {}
 
 
-func build(root_node: Node3D, nav_region: NavigationRegion3D, centre: Vector2, apothem: float) -> void:
+func build(root_node: Node3D, nav_region: Node3D, centre: Vector2, apothem: float) -> void:
 	root = root_node
 	nav = nav_region
 	c = centre
@@ -233,8 +233,8 @@ func _upper_floor() -> void:
 		_box(Vector3(w, SLAB_T, r1 - r0), _carpet_mat(), pos, basis)
 	# Under the outer walls where the mall entrance corridor starts (the old square slab covered it).
 	var eb := Basis(Vector3.UP, deg_to_rad(45.0))
-	_solid(Vector3(4.6, SLAB_T, 7.5), Vector3(-36.2, -SLAB_T * 0.5, 2.4), eb)
-	_box(Vector3(4.6, SLAB_T, 7.5), _carpet_mat(), Vector3(-36.2, -SLAB_T * 0.5, 2.4), eb)
+	_solid(Vector3(4.6, SLAB_T, 7.5), _at(c + Vector2(-12.12, -12.1), -SLAB_T * 0.5), eb)
+	_box(Vector3(4.6, SLAB_T, 7.5), _carpet_mat(), _at(c + Vector2(-12.12, -12.1), -SLAB_T * 0.5), eb)
 	# The balcony face: purple with a cream stripe and a gold lip.
 	_ring_band(ATRIUM_R, -1.4, 0.02, _m(C_PURPLE), true)
 	_ring_band(ATRIUM_R - 0.01, -0.95, -0.65, _m(C_CREAM, 0.15), true)
@@ -292,7 +292,7 @@ func _columns() -> void:
 
 ## Dark blue ceiling with big silver ducts, clusters of hanging blue panels and lighting trusses.
 func _ceiling() -> void:
-	Geo.box(root, Vector3(-24.2, CEIL_Y + 0.25, 13.25), Vector3(28.0, 0.5, 30.5), C_CEIL, 64)
+	Geo.box(root, _at(c + Vector2(-0.12, -1.25), CEIL_Y + 0.25), Vector3(28.0, 0.5, 30.5), C_CEIL, 64)
 	var duct := _m(Color(0.6, 0.62, 0.66), 0.05, 0.9, 0.35)
 	var dark := _m(Color(0.08, 0.08, 0.1), 0.0, 0.5, 0.6)
 	for k in 3:
@@ -315,7 +315,7 @@ func _ceiling() -> void:
 
 # ---------------------------------------------------------------- lobby (ground floor)
 func _ground_floor() -> void:
-	_box(Vector3(28.0, 0.5, 30.5), _carpet_mat(), Vector3(-24.2, GROUND_Y - 0.25, 13.25))
+	_box(Vector3(28.0, 0.5, 30.5), _carpet_mat(), _at(c + Vector2(-0.12, -1.25), GROUND_Y - 0.25))
 	# Outer walls below the upper floor, the upper floor's underside, and soffit downlights.
 	_ring_band(outer_apothem - 0.2, GROUND_Y, -SLAB_T, _m(C_PURPLE.darkened(0.15)), true, 48)
 	_ring_band(outer_apothem - 0.21, -2.2, -1.7, _m(C_CREAM, 0.1), true, 48)

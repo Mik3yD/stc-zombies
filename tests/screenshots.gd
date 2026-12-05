@@ -4,6 +4,8 @@ var t := 0.0
 var shot := 0
 var opened := false
 var game
+## Stages 2-5 are built in the mall frame: world position = M + the position there.
+const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
 # [time, position, look-at target, name]
 const VIEWS := [
 	[20.0, Vector3(0, 0.1, 14.5), Vector3(0, 1.6, 0), "1_theatre_cross_aisle"],
@@ -14,10 +16,10 @@ const VIEWS := [
 	[25.0, Vector3(-4.0, 0.1, 14.2), Vector3(-8.2, 1.4, 21.0), "1_theatre_hallway_mouth"],
 	[26.0, Vector3(-7.9, 0.1, 20.6), Vector3(-6.0, 1.2, 33.0), "1_theatre_in_hallway"],
 	[27.0, Vector3(7.0, 0.1, 29.2), Vector3(5.0, 1.2, 33.2), "1_theatre_exit_lobby"],
-	[28.0, Vector3(-14, 0.1, 20), Vector3(-34, 1.5, 8), "2_cineplex_lobby"],
-	[29.0, Vector3(-38, 0.1, 1.5), Vector3(-54, 1.6, -2), "3_corridor"],
-	[30.0, Vector3(-56, 0.1, -2), Vector3(-84, 1.6, 4), "3_food_court"],
-	[31.0, Vector3(-99, 0.1, 18), Vector3(-101, 1.6, -20), "4_upper_level"],
+	[28.0, M + Vector3(-14, 0.1, 20), M + Vector3(-34, 1.5, 8), "2_cineplex_lobby"],
+	[29.0, M + Vector3(-38, 0.1, 1.5), M + Vector3(-54, 1.6, -2), "3_corridor"],
+	[30.0, M + Vector3(-56, 0.1, -2), M + Vector3(-84, 1.6, 4), "3_food_court"],
+	[31.0, M + Vector3(-99, 0.1, 18), M + Vector3(-101, 1.6, -20), "4_upper_level"],
 ]
 func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
@@ -32,7 +34,7 @@ func _process(delta: float) -> bool:
 	if not opened and game.running:
 		opened = true
 		game.points = 100000
-		for n in game.nav_region.get_children():
+		for n in game.nav_region.find_children("*", "", true, false):
 			if "opens_zone" in n: n.interact(p)
 		game.turn_power_on()
 		game.points = 4350
