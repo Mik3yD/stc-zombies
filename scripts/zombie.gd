@@ -133,8 +133,7 @@ func _ready() -> void:
 	agent.velocity_computed.connect(func(v: Vector3): safe_velocity = v)
 	add_child(agent)
 
-	var lateral := barrier.global_transform.basis.x * randf_range(-1.2, 1.2)
-	global_position = barrier.spawn_point() + lateral
+	global_position = barrier.spawn_point()
 	_face(barrier.outside_point() - global_position)
 	board_timer = randf_range(0.6, 1.2)
 	progress_anchor = global_position

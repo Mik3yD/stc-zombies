@@ -14,13 +14,13 @@ extends "res://scripts/cineplex_walkway.gd"
 const C_STEEL := Color(0.7, 0.71, 0.74)
 const C_RED := Color(0.75, 0.08, 0.1)
 ## Where things stand (world x, z).
-const CONCESSION := Vector2(5.5, 63.0)  ## the middle of its counter; it faces west
-const SODA_ISLAND := Vector2(6.5, 53.5)
-const STANDEE := Vector2(-12.0, 63.5)
-const WATER_STATION := Vector2(-11.2, 57.6)
-const GORILLA := Vector3(-14.0, 1.2, 59.0)
-const RING_PILLAR := Vector2(-10.7, 54.4)  ## one of PILLARS
-const HIGH_TOPS := [Vector2(-1.0, 58.5), Vector2(-2.5, 63.0), Vector2(-0.5, 67.5), Vector2(13.0, 69.3), Vector2(15.5, 66.0)]
+const CONCESSION := Vector2(5.5, 58.9)  ## the middle of its counter; it faces west
+const SODA_ISLAND := Vector2(6.5, 49.4)
+const STANDEE := Vector2(-12.0, 59.4)
+const WATER_STATION := Vector2(-11.2, 53.5)
+const GORILLA := Vector3(-14.0, 1.2, 54.9)
+const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
+const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(-2.5, 58.9), Vector2(-0.5, 63.4), Vector2(13.0, 65.2), Vector2(15.5, 61.9)]
 
 var box_spots: Array = []  ## Mystery Box spots on the ground floor: [position, facing into the room]
 
@@ -46,7 +46,7 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 		_high_top(p)
 	_ground_lights()
 	# The Mystery Box's ground floor spot: against the wall under the walkway, south of the arcade.
-	var m := _on_outer(4, 3.3, 0.55)
+	var m := _on_outer(3, 3.3, 0.55)
 	box_spots.append([_at(m[0], GROUND_Y), Vector3(m[1].x, 0, m[1].y)])
 
 
@@ -171,7 +171,7 @@ func _hang_points(points: Array) -> void:
 func _arcade() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for i: int in [1, 2]:
+	for i: int in [0, 1]:
 		var a: Vector2 = outer[i]
 		var b: Vector2 = outer[i + 1]
 		var len_ := a.distance_to(b)
@@ -183,16 +183,16 @@ func _arcade() -> void:
 			else:
 				_cabinet(m[0], m[1], rng.randf())
 			d += 1.25
-	var s := _on_outer(1, 5.0, 0.05)
+	var s := _on_outer(0, 5.0, 0.05)
 	var face: Vector2 = s[1]
 	_box(Vector3(5.0, 0.9, 0.12), _m(Color(0.05, 0.05, 0.08)), _at(s[0], -1.3), _facing(-face))
 	_label("ARCADE", _at(s[0] + face * 0.08, -1.3), 120, Color(1.0, 0.85, 0.1), _facing(face), 0)
 	_box(Vector3(5.0, 0.06, 0.06), _m(Color(0.2, 0.9, 1.0), 3.0), _at(s[0] + face * 0.1, -1.82), _facing(-face))
 	Geo.light(root, _at(s[0] + face * 3.0, GROUND_Y + 3.5), Color(0.6, 0.4, 1.0), 1.3, 11.0)
-	Geo.light(root, _at(_on_outer(2, 3.5, 3.0)[0], GROUND_Y + 3.5), Color(0.3, 0.8, 1.0), 1.0, 9.0)
+	Geo.light(root, _at(_on_outer(1, 3.5, 3.0)[0], GROUND_Y + 3.5), Color(0.3, 0.8, 1.0), 1.0, 9.0)
 	# Vending machines.
 	for k in 3:
-		var m := _on_outer(3, 2.0 + k * 1.1, 0.45)
+		var m := _on_outer(2, 2.0 + k * 1.1, 0.45)
 		var col: Color = [C_RED, Color(0.15, 0.35, 0.8), Color(0.2, 0.2, 0.22)][k]
 		var b := _facing(-m[1])
 		_block(Vector3(1.0, 1.95, 0.8), _m(col, 0.15), _at(m[0], GROUND_Y + 0.975), b)
@@ -398,12 +398,12 @@ func _high_top(p: Vector2) -> void:
 
 func _ground_lights() -> void:
 	# Under the walkway (warm downlights in its underside).
-	for p: Vector2 in [Vector2(29.0, 52.0), Vector2(22.0, 42.5), Vector2(12.0, 38.0), Vector2(2.0, 38.5),
-			Vector2(-5.0, 43.0), Vector2(-14.0, 47.5), Vector2(-20.0, 52.0)]:
+	for p: Vector2 in [Vector2(29.0, 47.9), Vector2(22.0, 39.6), Vector2(12.0, 35.5), Vector2(2.0, 34.4),
+			Vector2(-5.0, 38.9), Vector2(-8.5, 41.5), Vector2(-14.0, 47.6)]:
 		_box(Vector3(0.3, 0.02, 0.3), _m(Color(1.0, 0.95, 0.85), 3.0), _at(p, -SLAB_T - 0.01))
 		Geo.light(root, _at(p, GROUND_Y + 3.6), Color(1.0, 0.88, 0.75), 1.0, 9.0)
 	# The open lobby.
-	for p: Vector2 in [Vector2(-6.0, 68.0), Vector2(5.0, 70.0), Vector2(20.0, 66.0), Vector2(-14.0, 63.0),
-			Vector2(14.0, 58.0), Vector2(-2.0, 55.0), Vector2(27.0, 64.0)]:
+	for p: Vector2 in [Vector2(-6.0, 63.9), Vector2(5.0, 65.9), Vector2(20.0, 61.9), Vector2(-14.0, 58.9),
+			Vector2(14.0, 53.9), Vector2(-2.0, 50.9), Vector2(27.0, 59.9)]:
 		Geo.light(root, _at(p, GROUND_Y + 4.5), Color(0.95, 0.85, 1.0), 1.1, 12.0)
 	Geo.light(root, _at(CONCESSION + Vector2(-2.0, 0.0), GROUND_Y + 3.2), Color(1.0, 0.9, 0.7), 1.3, 8.0)

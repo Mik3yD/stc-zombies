@@ -1,7 +1,7 @@
 extends "res://scripts/cineplex_atrium.gd"
 ## Stage 2's upper walkway, from Mikey's stage 2 sketch and his photos from spots A-K: a crescent of
-## carpet round the south side of a big open atrium, at the theatre's level, with the auditorium
-## doors (7-12) round its outer wall and a gold railing along the atrium edge. Two escalators run
+## carpet round the south side of a big open atrium, at the theatre's level, with auditoriums 7 and
+## 9-12 in rooms along its outer wall and a gold railing along the atrium edge. Two escalators run
 ## down to the ground floor (cineplex_ground.gd, 5.5 m down), each blocked at the top by debris
 ## the players buy their way through (zone "cineplex_ground"). The mall entrance is on the ground
 ## floor, in the far wall's east end (MALL_DOOR).
@@ -13,43 +13,47 @@ extends "res://scripts/cineplex_atrium.gd"
 ##
 ## Reuses the old ring atrium's helpers, materials and sculptures (cineplex_atrium.gd).
 
-## The walkway's outer wall, east end (where the railing meets it) round to the south-west corner.
-## OUTER_WEST carries it on to the railing's west end.
+## The walkway's outer wall, from its east end (where the railing meets it) round to the south wall,
+## from Mikey's markup of the upper level. The auditorium rooms (level_builder.gd's
+## AUDITORIUM_ROOMS) stand outside it, each opening onto the walkway. OUTER_WEST carries it on.
 const OUTER_EAST := [
-	Vector2(32.7, 60.5), Vector2(34.2, 59.2), Vector2(33.7, 49.2), Vector2(28.5, 43.3), Vector2(23.3, 38.8),
-	Vector2(16.7, 36.6), Vector2(10.4, 33.6), Vector2(-5.9, 33.6),
+	Vector2(30.44, 56.7), Vector2(30.1, 46.9), Vector2(23.4, 39.2), Vector2(17.9, 37.2),
+	Vector2(10.4, 33.6), Vector2(-5.9, 33.6),
 ]
-## The rest of the outer wall, to the railing's west end, past the stub (the east passage in the
-## sketch).
+## The rest of the outer wall: round the stub (the east passage in the sketch) to the railing's
+## west end. Its last segment, the stub's side along the atrium, is a solid wall from the ground
+## floor to the ceiling: NORTH's last segment too, built with the far wall.
 const OUTER_WEST := [
-	Vector2(-15.2, 42.9), Vector2(-18.5, 46.6), Vector2(-21.5, 51.4), Vector2(-26.6, 51.8),
-	Vector2(-26.6, 54.4), Vector2(-21.5, 55.1),
+	Vector2(-10.46, 38.5), Vector2(-12.5, 46.05), Vector2(-18.15, 46.3), Vector2(-18.15, 49.0),
+	Vector2(-13.1, 49.7),
 ]
 ## The atrium edge (the railing), from the outer wall's east end to its west end.
 const RAIL := [
-	Vector2(32.7, 60.5), Vector2(25.5, 61.0), Vector2(23.3, 57.0), Vector2(19.6, 51.4), Vector2(15.2, 47.4),
-	Vector2(11.5, 45.1), Vector2(5.6, 44.6), Vector2(1.1, 46.2), Vector2(-2.6, 51.4), Vector2(-5.2, 52.2),
-	Vector2(-10.7, 54.4), Vector2(-21.5, 55.1),
+	Vector2(30.44, 56.7), Vector2(25.5, 56.9), Vector2(23.3, 52.9), Vector2(19.6, 47.3), Vector2(15.2, 43.3),
+	Vector2(11.5, 41.0), Vector2(5.6, 40.5), Vector2(1.1, 42.1), Vector2(-2.6, 47.3), Vector2(-5.2, 48.1),
+	Vector2(-10.7, 50.3), Vector2(-13.1, 49.7),
 ]
 ## The atrium's outer wall on the far (north) side, from the railing's east end round to its west
-## end. It runs from the ground floor up to the ceiling. MALL_DOOR's two corners are in it.
+## end, the stub's wall along the atrium last. It runs from the ground floor up to the ceiling.
+## MALL_DOOR's two corners are in it.
 const NORTH := [
-	Vector2(32.7, 60.5), Vector2(30.3, 67.9), Vector2(29.937, 68.263), Vector2(27.353, 70.847),
-	Vector2(26.99, 71.21), Vector2(26.1, 69.4), Vector2(21.1, 73.6),
-	Vector2(18.1, 74.7), Vector2(12.2, 76.8), Vector2(2.0, 75.5), Vector2(1.9, 74.7), Vector2(-7.8, 75.7),
-	Vector2(-15.0, 71.0), Vector2(-15.0, 69.2), Vector2(-21.1, 60.7), Vector2(-21.5, 55.1),
+	Vector2(30.44, 56.7), Vector2(30.3, 63.8), Vector2(29.937, 64.163), Vector2(27.353, 66.747),
+	Vector2(26.99, 67.11), Vector2(26.1, 65.3), Vector2(21.1, 69.5),
+	Vector2(18.1, 70.6), Vector2(12.2, 72.7), Vector2(2.0, 71.4), Vector2(1.9, 70.6), Vector2(-7.8, 71.6),
+	Vector2(-15.0, 66.9), Vector2(-15.0, 65.1), Vector2(-21.1, 56.6), Vector2(-21.5, 51.0),
+	Vector2(-18.15, 49.0), Vector2(-13.1, 49.7),
 ]
 ## The Mall Entrance's wall segment in NORTH: the mall corridor's mouth, where level_builder.gd's
 ## MALL_XFORM puts it (the old ring's _rot_point(15) and _rot_point(16)).
-const MALL_DOOR := [Vector2(29.937, 68.263), Vector2(27.353, 70.847)]
+const MALL_DOOR := [Vector2(29.937, 64.163), Vector2(27.353, 66.747)]
 ## Escalator tops on the railing and the way each runs down: A-B (up from the ground floor, with
 ## stairs beside it) in the west, E-G (down to the arcade) in the east.
-const ESC_UP_TOP := Vector2(-6.4, 52.7)
+const ESC_UP_TOP := Vector2(-6.4, 48.6)
 const ESC_UP_HEADING := Vector2(-0.12, 0.99)
-const ESC_DOWN_TOP := Vector2(13.35, 46.25)
+const ESC_DOWN_TOP := Vector2(13.35, 42.15)
 const ESC_DOWN_HEADING := Vector2(0.64, 0.77)
 ## Silver pillars standing at the atrium edge (from the photos at C, D, E and K).
-const PILLARS := [Vector2(15.2, 47.4), Vector2(1.1, 46.2), Vector2(23.3, 57.0), Vector2(-10.7, 54.4)]
+const PILLARS := [Vector2(15.2, 43.3), Vector2(1.1, 42.1), Vector2(23.3, 52.9), Vector2(-10.7, 50.3)]
 const C_SILVER := Color(0.72, 0.74, 0.78)
 const C_UNDERSIDE := Color(0.16, 0.12, 0.17)  ## the walkway's underside, seen from the ground floor
 ## What clearing the debris at an escalator top costs; it opens the ground floor.
@@ -67,7 +71,7 @@ func build_walkway(root_node: Node3D, nav_region: Node3D, outer_wall: Array) -> 
 	root = root_node
 	nav = nav_region
 	outer = outer_wall
-	c = Vector2(5.0, 63.0)  # middle of the atrium, for the sculptures and the atrium lights
+	c = Vector2(5.0, 58.9)  # middle of the atrium, for the sculptures and the atrium lights
 	_walkway_floor()
 	_atrium_edge()
 	_pillars()
@@ -87,10 +91,11 @@ func walkway_polygon() -> PackedVector2Array:
 	return poly
 
 
-## The whole ground floor (the outer wall, then back along the far wall).
+## The whole ground floor (the outer wall, then back along the far wall). The two share their last
+## segment (the stub's wall along the atrium), which the ground floor runs round.
 func ground_polygon() -> PackedVector2Array:
-	var poly := PackedVector2Array(outer)
-	for i in range(NORTH.size() - 2, 0, -1):
+	var poly := PackedVector2Array(outer.slice(0, outer.size() - 1))
+	for i in range(NORTH.size() - 3, 0, -1):
 		poly.append(NORTH[i])
 	return poly
 
@@ -218,16 +223,16 @@ func _pillars() -> void:
 ## One dark-blue ceiling over the whole stage, with silver ducts and lighting trusses over the
 ## atrium, as in the photos.
 func _walkway_ceiling() -> void:
-	Geo.box(root, Vector3(4.0, CEIL_Y + 0.25, 55.2), Vector3(62.0, 0.5, 43.6), C_CEIL, 64)
+	Geo.box(root, Vector3(4.0, CEIL_Y + 0.25, 53.15), Vector3(62.0, 0.5, 39.5), C_CEIL, 64)
 	var duct := _m(Color(0.6, 0.62, 0.66), 0.05, 0.9, 0.35)
 	var dark := _m(Color(0.08, 0.08, 0.1), 0.0, 0.5, 0.6)
 	for k in 3:
-		var z := 56.0 + k * 7.0
+		var z := 51.9 + k * 7.0
 		_rod(Vector3(-20.0, CEIL_Y - 0.7 - k * 0.2, z), Vector3(30.0, CEIL_Y - 0.7 - k * 0.2, z), 0.45, duct, null, 14)
-	_rod(Vector3(8.0, CEIL_Y - 1.4, 45.0), Vector3(8.0, CEIL_Y - 1.4, 76.0), 0.3, duct, null, 12)
+	_rod(Vector3(8.0, CEIL_Y - 1.4, 40.9), Vector3(8.0, CEIL_Y - 1.4, 71.9), 0.3, duct, null, 12)
 	for k in 5:
 		var x := -12.0 + k * 8.0
-		_box(Vector3(0.3, 0.3, 18.0), dark, Vector3(x, CEIL_Y - 2.2, 65.0))
+		_box(Vector3(0.3, 0.3, 18.0), dark, Vector3(x, CEIL_Y - 2.2, 60.9))
 
 
 ## The walkway's underside, the ground floor's ceiling under it: a dark plane SLAB_T below the
@@ -363,20 +368,20 @@ func _debris(top: Vector2, p: Vector2, h: Vector2, width: float) -> void:
 # ---------------------------------------------------------------- sculptures and lights
 ## The hanging sculptures over the atrium, where you see them from the alcove and the walkway.
 func _sculptures() -> void:
-	_rocket(Vector3(3.0, 6.8, 56.0))
-	_astronaut(Vector3(16.0, 5.6, 61.0))
-	_hero(Vector3(-6.0, 6.6, 63.0))
-	_robot(Vector3(9.0, 5.4, 68.0))
+	_rocket(Vector3(3.0, 6.8, 51.9))
+	_astronaut(Vector3(16.0, 5.6, 56.9))
+	_hero(Vector3(-6.0, 6.6, 58.9))
+	_robot(Vector3(9.0, 5.4, 63.9))
 
 
 func _walkway_lights() -> void:
-	var spots := [Vector2(29.0, 52.0), Vector2(24.0, 45.0), Vector2(17.0, 41.0), Vector2(10.0, 38.5),
-		Vector2(4.0, 38.5), Vector2(-2.0, 40.0), Vector2(-4.5, 46.0), Vector2(-10.0, 48.5),
-		Vector2(-16.0, 50.5), Vector2(-22.5, 53.0)]
+	var spots := [Vector2(29.0, 47.9), Vector2(24.0, 40.9), Vector2(17.0, 38.0), Vector2(10.0, 34.6),
+		Vector2(4.0, 34.4), Vector2(-2.0, 35.9), Vector2(-4.5, 41.9), Vector2(-10.0, 44.4),
+		Vector2(-15.5, 47.8)]
 	for p: Vector2 in spots:
 		Geo.light(root, _at(p, 6.5), Color(1.0, 0.85, 0.9), 1.1, 10.0)
 	# The atrium: cool fill from the trusses and warm accents on the sculptures.
-	Geo.light(root, Vector3(4.0, CEIL_Y - 2.6, 64.0), Color(0.55, 0.65, 1.0), 1.6, 22.0)
-	Geo.light(root, Vector3(3.0, 8.5, 56.0), Color(1.0, 0.85, 0.6), 1.0, 8.0)
-	Geo.light(root, Vector3(-6.0, 8.5, 63.0), Color(1.0, 0.8, 0.6), 1.0, 8.0)
-	Geo.light(root, Vector3(13.0, 8.0, 64.0), Color(1.0, 0.8, 0.6), 1.0, 8.0)
+	Geo.light(root, Vector3(4.0, CEIL_Y - 2.6, 59.9), Color(0.55, 0.65, 1.0), 1.6, 22.0)
+	Geo.light(root, Vector3(3.0, 8.5, 51.9), Color(1.0, 0.85, 0.6), 1.0, 8.0)
+	Geo.light(root, Vector3(-6.0, 8.5, 58.9), Color(1.0, 0.8, 0.6), 1.0, 8.0)
+	Geo.light(root, Vector3(13.0, 8.0, 59.9), Color(1.0, 0.8, 0.6), 1.0, 8.0)

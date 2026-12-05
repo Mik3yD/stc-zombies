@@ -3,7 +3,7 @@ extends SceneTree
 ## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/powerup_shots.gd -- <output dir>
 const KINDS := ["max_ammo", "insta_kill", "double_points", "nuke", "carpenter"]
 ## The Cineplex walkway, by the theatre's alcove: flat, open and lit.
-const ROW := Vector3(0.0, 0.0, 41.3)
+const ROW := Vector3(0.0, 0.0, 39.3)
 var t := 0.0
 var out_dir := ""
 var drops := {}

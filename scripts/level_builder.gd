@@ -19,8 +19,8 @@ extends RefCounted
 ##                          along the row to a stair aisle. The projector's beam throws their shadows on the screen.
 ##  Stage 2  CINEPLEX       Upper walkway behind (south of) the theatre, reached through the Cinema Exit
 ##                          alcove: a crescent round an open atrium, after Mikey's stage 2 sketch and
-##                          photos (cineplex_walkway.gd). Auditoriums 7-12 round its outer wall, some
-##                          boarded windows. Debris (a buyable zone, "cineplex_ground") blocks the two
+##                          photos (cineplex_walkway.gd). Auditoriums 7 and 9-12 in rooms along its outer
+##                          wall, 10 and 12 with boarded windows. Debris (a buyable zone, "cineplex_ground") blocks the two
 ##                          escalators down to the ground floor (cineplex_ground.gd): auditoriums 1-6,
 ##                          the concession, the soda island, the arcade, the box office and the glass
 ##                          front doors (zombie windows), and the Mall Entrance in the far wall.
@@ -55,23 +55,29 @@ const LOBBY_Z := 33.2      ## inside face of the lobby's far wall (the exit door
 const RUBBLE_X := 5.6      ## the east lobby's seat pile runs from its inner wall out to this x
 const CINEMA_EXIT_W := 2.4  ## Cinema Exit door (west exit lobby → the alcove onto the Cineplex)
 const CINEMA_EXIT_H := 3.0
+const SOUTH_SEG := 4  ## the walkway's south wall, with the "8" alcove (cineplex_walkway.gd's OUTER_EAST)
+const EXIT_WINDOW_D := 1.5  ## the east exit lobby's boarded exit door, along its outer wall from z 28.5
 const THEATRE_NUMBER := 8  ## the theatre's auditorium number, on its sign over the alcove
 const C_ALCOVE_WALL := Color(0.93, 0.6, 0.16)  ## the alcove's orange tiled walls
 const C_ALCOVE_FLOOR := Color(0.23, 0.23, 0.24)
-## The other auditoriums on the Cineplex walkway, each in its own alcove like the theatre's:
-## [outer wall segment (see _cineplex), distance along it, width, depth, number, far end ("window":
-## boarded, zombies break in; "door": closed doors), how far the zombies' ground behind a window
-## reaches]. 9's is shallow: the east exit lobby's zombies come in just behind it.
-const AUDITORIUM_ALCOVES := [
-	[1, 3.0, 4.0, 4.0, 12, "window", 10.0],
-	[2, 3.9, 4.0, 4.0, 11, "door", 0.0],
-	[4, 3.5, 4.0, 4.0, 10, "window", 10.0],
-	[5, 3.49, 3.6, 2.6, 9, "door", 0.0],
-	[8, 2.48, 3.6, 4.0, 7, "window", 8.0],
+## The other auditoriums on the Cineplex walkway, from Mikey's markup of the upper level: each a room
+## running along the outside of the walkway's outer wall, with an opening onto the walkway.
+## [outer wall segment (see _cineplex), from and to (distance along it), depth out from the wall,
+## the opening's from and to, the room's ends (at from, at to: "door": closed doors; "window":
+## boarded, zombies break in from outside, beside the room; "wall"), number, and for a window, the
+## zombies' ground beside the room: how far along past the end, how far out from the wall].
+const AUDITORIUM_ROOMS := [
+	[0, 0.94, 6.5, 2.5, 2.5, 5.0, "door", "window", 12, [3.8, 6.5]],
+	[1, 0.74, 6.44, 2.5, 2.9, 5.1, "door", "wall", 11, []],
+	[2, 0.3, 5.2, 2.5, 2.6, 4.8, "door", "window", 10, [2.1, 9.0]],
+	[3, 2.3, 7.8, 2.5, 3.93, 6.13, "door", "door", 9, []],
+	[6, 0.74, 7.24, 2.5, 2.74, 5.24, "door", "door", 7, []],
 ]
-const AUD_ALCOVE_H := 3.2  ## the auditorium alcoves' ceiling height
-## The ground floor's auditoriums, in the atrium's far wall, from Mikey's ground floor maps: as
-## AUDITORIUM_ALCOVES, but the first field is a Walkway.NORTH segment (from NORTH[i] to NORTH[i + 1]).
+const AUD_ALCOVE_H := 3.2  ## the auditorium rooms' and alcoves' ceiling height
+## The ground floor's auditoriums, each in an alcove in the atrium's far wall, from Mikey's ground
+## floor maps: [Walkway.NORTH segment (from NORTH[i] to NORTH[i + 1]), distance along it, width,
+## depth, number, far end ("window": boarded, zombies break in; "door": closed doors), how far the
+## zombies' ground behind a window reaches].
 ## 1-3 in the east, 4-6 in the west; 2, 4 and 6 are boarded windows.
 const GROUND_AUDITORIUMS := [
 	[0, 3.6, 3.6, 3.0, 1, "door", 0.0],
@@ -158,7 +164,7 @@ const ROT_APOTHEM := 13.880230  ## ROT_R * cos(7.5°): centre to the middle of a
 ## floor (Walkway.GROUND_Y), so the corridor's mouth (the old ring's segment 15, from _rot_point(15)
 ## to _rot_point(16)) is the Mall Entrance in the atrium's far wall (Walkway.MALL_DOOR).
 ## World position = MALL_XFORM * position in the mall frame.
-const MALL_XFORM := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 74.24))
+const MALL_XFORM := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 70.14))
 
 # Flooded lower level, under the food court. Reached by a ramp down the old escalator well.
 const LOWER_Y := -5.0  ## Lower-level floor height.
@@ -237,7 +243,8 @@ func _facing_basis(dir: Vector3) -> Basis:
 ## Wall from a to b (x,z). interior is any point on the play side, used to work out "outward".
 ## feats: {"d": distance from a, "kind": "window" | "door", "w": width, "t": top, "label": text}
 ## A window feat may set "y": the height of the floor it sits on, above the wall's base (default 0),
-## and "depth": how far the zombies' ground behind it reaches (default 10 m).
+## "depth": how far the zombies' ground behind it reaches (default 10 m; 0: none, the caller builds
+## it) and "gw": how wide that ground is (default 5 m).
 ## Returns the outward normal.
 ## base: y of the bottom of the wall (windows sit WIN_BOTTOM above it). Door feats may set "b" (bottom
 ## of the opening above base) and "t" (top of the opening above base).
@@ -277,7 +284,7 @@ func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zon
 		var p2: Vector2 = a + u * float(f["d"])
 		var fy: float = base + float(f.get("y", 0.0))
 		if f["kind"] == "window":
-			_barrier(_v3(p2, fy), _v3(n), zone, f.get("depth", 10.0))
+			_barrier(_v3(p2, fy), _v3(n), zone, f.get("depth", 10.0), f.get("gw", 5.0))
 		if f.has("label"):
 			_wall_label(p2 - n * 0.22, -n, f["label"], fy + 3.0, 44, Color(1, 0.85, 0.5))
 	return n
@@ -317,8 +324,9 @@ func _storefront(a: Vector2, b: Vector2, d: float, width: float, store_key: Stri
 	l.transform.basis = basis
 
 
-## depth: how far out the zombies' ground behind the window reaches.
-func _barrier(pos: Vector3, outward: Vector3, zone: String, depth := 10.0) -> void:
+## depth: how far out the zombies' ground behind the window reaches (none if under 0.4 m); width:
+## how wide it is.
+func _barrier(pos: Vector3, outward: Vector3, zone: String, depth := 10.0, width := 5.0) -> void:
 	var b = BarrierScript.new()
 	b.zone = zone
 	var basis := _facing_basis(outward)
@@ -326,7 +334,8 @@ func _barrier(pos: Vector3, outward: Vector3, zone: String, depth := 10.0) -> vo
 	root.add_child(b)
 	Game.barriers.append(b)
 	# Ground behind the window (inside the closed store / auditorium). Zombies only.
-	Geo.box(root, pos + outward * (0.4 + depth) * 0.5 + Vector3(0, -0.25, 0), Vector3(5.0, 0.5, depth - 0.4), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
+	if depth > 0.4:
+		Geo.box(root, pos + outward * (0.4 + depth) * 0.5 + Vector3(0, -0.25, 0), Vector3(width, 0.5, depth - 0.4), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
 	Geo.light(root, pos + outward * 3.0 + Vector3(0, 2.5, 0), Color(0.5, 0.6, 0.8), 0.5, 7.0)
 
 
@@ -547,8 +556,10 @@ func _exit_hallways() -> void:
 		else:
 			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
 				[{"d": lobby_mid - 28.5, "kind": "door", "w": CINEMA_EXIT_W, "t": CINEMA_EXIT_H}])
+			# The window is south of the middle, its zombies' ground narrow: auditorium 9's room is
+			# just north of it, outside the walkway's wall.
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
-				[{"d": lobby_mid - 28.5, "kind": "window", "label": "EXIT"}])
+				[{"d": EXIT_WINDOW_D, "kind": "window", "label": "EXIT", "gw": 3.0}])
 			# The soda machine stands on the far wall, over the floor the seat pile leaves.
 			P.perk(nav, Vector3((RUBBLE_X + absf(xo) - 0.2) * 0.5, 0, LOBBY_Z), Vector3.FORWARD, "second_chance")
 			_seat_blockade(xi)
@@ -794,10 +805,10 @@ func _rot_mount(k: int, extra := 0.0) -> Array:
 	return [_v3(rot_c + d * r), _v3(-d)]
 
 
-## Stage 2's upper walkway, from Mikey's sketch and photos (see cineplex_walkway.gd): the outer
-## walls round the walkway with the auditorium doors and windows, the atrium's far wall, signs,
-## posters and buyables. World coordinates: the walkway's south wall meets the "8" alcove at x 0.
-## Then the ground floor under it (_cineplex_ground).
+## Stage 2's upper walkway, from Mikey's sketch, photos and markup (see cineplex_walkway.gd): the
+## outer walls round the walkway with the openings into the auditorium rooms and the theatre's "8"
+## alcove, the rooms themselves, signs, posters and buyables. World coordinates: the walkway's south
+## wall meets the "8" alcove at x 0. Then the ground floor under it (_cineplex_ground).
 func _cineplex() -> void:
 	var h := Walkway.CEIL_Y
 	var outer: Array = Walkway.OUTER_EAST + Walkway.OUTER_WEST
@@ -805,53 +816,113 @@ func _cineplex() -> void:
 	walk.outer = outer
 	var poly := walk.walkway_polygon()
 	# Openings per outer wall segment (i: from outer[i] to outer[i + 1]): the theatre's "8" alcove
-	# (segment 6), then one alcove per auditorium (AUDITORIUM_ALCOVES).
+	# (segment SOUTH_SEG), then one per auditorium room.
 	var alcove_w := 2.0 * (LOBBY_X - 0.4)
 	var feats := {
-		6: [{"d": 10.4, "kind": "door", "w": alcove_w, "t": HALL_H + 0.2}],
+		SOUTH_SEG: [{"d": 10.4, "kind": "door", "w": alcove_w, "t": HALL_H + 0.2}],
 	}
-	for al in AUDITORIUM_ALCOVES:
-		feats[al[0]] = feats.get(al[0], []) + [{"d": al[1], "kind": "door", "w": al[2], "t": AUD_ALCOVE_H}]
-	for i in outer.size() - 1:
+	for r in AUDITORIUM_ROOMS:
+		feats[r[0]] = feats.get(r[0], []) + [{"d": (r[4] + r[5]) * 0.5, "kind": "door", "w": r[5] - r[4], "t": AUD_ALCOVE_H}]
+	# The last segment (the stub's side along the atrium) is the far wall's too: built with it.
+	for i in outer.size() - 2:
 		var a: Vector2 = outer[i]
 		var b: Vector2 = outer[i + 1]
 		var inside: Vector2 = (a + b) * 0.5 + Walkway.inward(a, b, poly)
 		var before := nav.get_child_count()
 		_seg(a, b, h, C_CINEPLEX_WALL, inside, "cineplex", feats.get(i, []))
-		if i == 6:
+		if i == SOUTH_SEG:
 			# The wall over the alcove stands in the projector beam's path (see BEAM_ORIGIN_Z).
 			for k in range(before, nav.get_child_count()):
 				_skip_beam(nav.get_child(k))
 		var gaps: Array = []
 		for f in feats.get(i, []):
 			gaps.append([f["d"] - f["w"] * 0.5, f["d"] + f["w"] * 0.5])
-		_cineplex_wall_trim(a, b, inside, 0.0, i == 6, true, gaps)
-	var m8 := _walk_mount(outer, poly, 6, 10.4)
+		_cineplex_wall_trim(a, b, inside, 0.0, i == SOUTH_SEG, true, gaps)
+	var m8 := _walk_mount(outer, poly, SOUTH_SEG, 10.4)
 	_auditorium_sign(m8[0], m8[1], THEATRE_NUMBER, false)
 	var carpet: StandardMaterial3D = walk._carpet_mat()
-	for al in AUDITORIUM_ALCOVES:
-		var a: Vector2 = outer[al[0]]
-		var b: Vector2 = outer[al[0] + 1]
-		_auditorium_alcove(a, b, Walkway.inward(a, b, poly), 0.0, "cineplex", al, carpet)
+	for r in AUDITORIUM_ROOMS:
+		var a: Vector2 = outer[r[0]]
+		var b: Vector2 = outer[r[0] + 1]
+		_auditorium_room(a, b, Walkway.inward(a, b, poly), r, carpet)
 	walk.build_walkway(root, nav, outer)
 
-	# Posters between doors.
-	for p in [[6, 3.8], [7, 10.2], [9, 2.9], [3, 1.3]]:
+	# Posters on the walls between the openings.
+	for p in [[SOUTH_SEG, 3.8], [5, 3.4], [8, 1.35], [2, 1.4], [3, 2.0]]:
 		var mp := _walk_mount(outer, poly, p[0], p[1], -0.15)
 		var face := _facing_basis(-mp[1])
-		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(p[0] * 0.13, 0.6, 0.8), 0.6, face)
+		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(p[0] * 0.13 + 0.2, 0.6, 0.8), 0.6, face)
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0) - mp[1] * 0.01, Vector3(1.6, 2.2, 0.03), Color(0.95, 0.75, 0.3), 0.3, face)
 
-	# Buyables: Tough Nut at the east end, the Mystery Box past auditorium 11, the MP5 beside the
-	# alcove.
-	var mt := _walk_mount(outer, poly, 1, 7.2)
+	# Buyables: Tough Nut on the east wall past auditorium 12, the Mystery Box past 11, the MP5
+	# beside the alcove.
+	var mt := _walk_mount(outer, poly, 0, 7.4)
 	P.perk(nav, mt[0], mt[1], "tough_nut")
-	var mb := _walk_mount(outer, poly, 3, 4.6, 0.35)
+	var mb := _walk_mount(outer, poly, 1, 8.3, 0.35)
 	box_spots.append([mb[0], mb[1]])
-	var mw := _walk_mount(outer, poly, 6, 14.6)
+	var mw := _walk_mount(outer, poly, SOUTH_SEG, 14.6)
 	P.wall_buy(nav, mw[0], mw[1], "mp5", 1000)
 
 	_cineplex_ground(walk, outer)
+
+
+## One auditorium's room (spec: an AUDITORIUM_ROOMS entry) outside the walkway's outer wall from a
+## to b (inward: the unit normal into the walkway), as in Mikey's markup: purple walls, carpet, a
+## white ceiling with a downlight, the number sign over its opening onto the walkway, and at each
+## end closed double doors, a plain wall, or a boarded window. A window's zombies come from outside
+## beside the room: their ground runs along past that end, out from the walkway's wall.
+func _auditorium_room(a: Vector2, b: Vector2, inward: Vector2, spec: Array, carpet: StandardMaterial3D) -> void:
+	var d0: float = spec[1]
+	var d1: float = spec[2]
+	var depth: float = spec[3]
+	var u := (b - a).normalized()
+	var n := -inward  # out of the walkway, into the room
+	var at := func(along: float, out: float) -> Vector2: return a + u * along + n * out
+	var mid: Vector2 = at.call((d0 + d1) * 0.5, depth * 0.5)
+	var hh := AUD_ALCOVE_H + 0.2
+	var basis := _yaw_basis(u)
+	var length := d1 - d0
+	# The back wall, the floor (carpet, on the navmesh) and the ceiling.
+	_seg(at.call(d0 - WALL_T * 0.5, depth), at.call(d1 + WALL_T * 0.5, depth), hh, C_CINEPLEX_WALL, mid)
+	var floor_ := Geo.box(nav, _v3(mid, -0.25), Vector3(length, 0.5, depth), C_ALCOVE_FLOOR, 1, 0.0, basis)
+	(floor_.get_child(0) as MeshInstance3D).material_override = carpet
+	Geo.box(root, _v3(mid, hh + 0.25), Vector3(length + 0.4, 0.5, depth + 0.2), Color(0.86, 0.86, 0.84), 64, 0.0, basis)
+	Geo.deco(root, _v3(at.call((d0 + d1) * 0.5, depth - WALL_T * 0.5 - 0.02), 0.1), Vector3(length, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
+	var lamp: Vector2 = at.call((d0 + d1) * 0.5, depth * 0.5)
+	Geo.deco(root, _v3(lamp, hh - 0.01), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
+	Geo.light(root, _v3(lamp, hh - 0.3), Color(1, 0.95, 0.85), 0.8, 7.0)
+	var open_mid := (float(spec[4]) + float(spec[5])) * 0.5
+	_auditorium_sign(_v3(a + u * open_mid + inward * 0.2), _v3(inward), spec[8], false)
+	# The ends.
+	for e in 2:
+		var d: float = d0 if e == 0 else d1
+		var kind: String = spec[6 + e]
+		var s := -1.0 if e == 0 else 1.0  # the way out past this end
+		var into := -u * s  # the end's inside face looks back into the room
+		if kind != "window":
+			_seg(at.call(d, 0.0), at.call(d, depth), hh, C_CINEPLEX_WALL, mid)
+		if kind == "door":
+			var face := _facing_basis(_v3(-into))
+			var end := _v3(at.call(d, depth * 0.5) + into * (WALL_T * 0.5 + 0.01))
+			for t: float in [-1.0, 1.0]:
+				var side := _v3(n) * t * 0.5
+				Geo.deco(root, end + Vector3(0, 1.4, 0) + side, Vector3(0.96, 2.8, 0.08), Color(0.12, 0.1, 0.13), 0.0, face)
+				Geo.deco(root, end + Vector3(0, 1.3, 0) + side * 0.2 + _v3(into) * 0.06, Vector3(0.05, 0.6, 0.05), Color(0.8, 0.8, 0.82), 0.2, face)
+			Geo.deco(root, end + Vector3(0, 2.95, 0) + _v3(into) * 0.01, Vector3(depth - 0.4, 0.3, 0.1), Color(0.95, 0.75, 0.3), 0.3, face)
+		elif kind == "window":
+			_seg(at.call(d, 0.0), at.call(d, depth), hh, C_CINEPLEX_WALL, mid, "cineplex",
+				[{"d": depth * 0.5, "kind": "window", "depth": 0.0}])
+			_wall_label(at.call(d, depth * 0.5) + into * 0.22, into, str(spec[8]), 2.75, 64, Color(1, 0.85, 0.5))
+			# The zombies' ground beside the room, past this end, and where they appear on it.
+			var past: float = spec[9][0]
+			var out: float = spec[9][1]
+			var gc: Vector2 = at.call(d + s * (0.25 + past * 0.5), (0.25 + out) * 0.5)
+			Geo.box(root, _v3(gc, -0.25), Vector3(past, 0.5, out - 0.25), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
+			var w = Game.barriers.back()
+			w.spawn_from = _v3(at.call(d + s * (0.25 + past * 0.5), 0.0))
+			w.spawn_dir = _v3(n)
+			w.spawn_range = Vector2(depth + 1.0, out - 0.8)
+			w.spawn_lateral = minf(past * 0.5 - 0.6, 1.2)
 
 
 ## Stage 2's ground floor, from Mikey's ground floor maps and photos (see cineplex_ground.gd), a
@@ -862,8 +933,8 @@ func _cineplex_ground(walk: Ground, outer: Array) -> void:
 	var gy := Walkway.GROUND_Y
 	var poly := walk.ground_polygon()
 	var carpet: StandardMaterial3D = walk._carpet_mat()
-	# Under the walkway: the outer wall's ground floor storey.
-	for i in outer.size() - 1:
+	# Under the walkway: the outer wall's ground floor storey (not its last segment, the far wall's).
+	for i in outer.size() - 2:
 		var a: Vector2 = outer[i]
 		var b: Vector2 = outer[i + 1]
 		var inside: Vector2 = (a + b) * 0.5 + Walkway.inward(a, b, poly)
@@ -932,8 +1003,8 @@ func _auditorium_sign(pos: Vector3, inward: Vector3, number: int, door: bool) ->
 
 
 ## One auditorium's alcove, like the theatre's "8" one: a recess through the wall from a to b
-## (inward: the unit normal into the lobby) with its floor at floor_y (spec: one AUDITORIUM_ALCOVES
-## or GROUND_AUDITORIUMS entry), purple walls, carpet, a white ceiling with a downlight, the number
+## (inward: the unit normal into the lobby) with its floor at floor_y (spec: one GROUND_AUDITORIUMS
+## entry), purple walls, carpet, a white ceiling with a downlight, the number
 ## sign over its mouth, and at its far end either the auditorium's closed double doors or a boarded
 ## window zombies break in through (in zone).
 func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float, zone: String, spec: Array, carpet: StandardMaterial3D) -> void:
