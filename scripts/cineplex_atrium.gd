@@ -8,7 +8,9 @@ extends RefCounted
 ## Signs use generic names, like the mall's stores. The sculptures are original (rocket, astronaut,
 ## caped hero, robot), not the real ones' characters.
 ##
-## Called by level_builder.gd's _cineplex(), which builds the ring's outer walls, doors and buyables.
+## No longer built as it stands: stage 2 is now the walkway in cineplex_walkway.gd, which extends this
+## script for its helpers, materials, carpet and sculptures. Its ground-floor lobby pieces wait for
+## Mikey's ground floor sketch.
 
 const Geo := preload("res://scripts/geo.gd")
 

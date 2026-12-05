@@ -3,7 +3,7 @@ extends SceneTree
 var t := 0.0
 var game
 var stage := 0
-## Stages 2-5 are built in the mall frame: world position = M + the position there.
+## Stages 3-5 are built in the mall frame: world position = M + the position there.
 const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
 const SPOTS := {
 	"theatre cross aisle": Vector3(0, 0, 14.5),
@@ -16,7 +16,9 @@ const SPOTS := {
 	"theatre stair aisle (rear)": Vector3(3.35, 1.82, 20.0),
 	"theatre front (pit)": Vector3(0, -1.6, 2.5),
 	"theatre side aisle (pit)": Vector3(8.5, -1.6, 6.5),
-	"cineplex": M + Vector3(-24, 0, 25.5),
+	"cineplex walkway by the alcove": Vector3(0, 0, 38),
+	"cineplex walkway east end": Vector3(29, 0, 52),
+	"cineplex walkway by the mall passage": Vector3(-15, 0, 48.5),
 	"corridor": M + Vector3(-46, 0, -2),
 	"food court": M + Vector3(-70, 0, 0),
 	"upper loop far side": M + Vector3(-131, 0, 10),

@@ -1,18 +1,17 @@
 extends SceneTree
-## Screenshots of the Cineplex's upper level, atrium and lobby, to compare with the photos.
+## Screenshots of the Cineplex's upper walkway and atrium, to compare with Mikey's photos.
 ## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/cineplex_shots.gd -- <output dir>
-## Stages 2-5 are built in the mall frame: world position = M + the position there.
-const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
+## World positions (stage 2 is built in world coordinates, south of the theatre).
 const SHOTS := [
-	["1_from_alcove", M + Vector3(-17.0, 0.1, 22.0), M + Vector3(-26.0, 2.5, 12.0)],
-	["2_down_into_lobby", M + Vector3(-35.2, 0.1, 15.5), M + Vector3(-22.0, -5.0, 15.0)],
-	["3_escalator_top", M + Vector3(-24.1, 0.1, 2.4), M + Vector3(-26.5, -3.0, 12.0)],
-	["4_sculptures", M + Vector3(-12.8, 0.1, 11.5), M + Vector3(-28.0, 6.5, 14.0)],
-	["5_auditorium_doors", M + Vector3(-17.0, 0.1, 7.5), M + Vector3(-28.0, 3.5, 2.0)],
-	["6_lobby_floor", M + Vector3(-31.5, -5.4, 22.0), M + Vector3(-20.0, -3.5, 10.0)],
-	["7_lobby_up", M + Vector3(-27.0, -5.4, 19.0), M + Vector3(-23.0, 6.0, 13.0)],
-	["8_lobby_shops", M + Vector3(-24.0, -5.4, 17.0), M + Vector3(-37.0, -3.0, 11.0)],
-	["9_arcade_side", M + Vector3(-17.5, -5.4, 9.0), M + Vector3(-24.0, -3.5, 27.0)],
+	["1_from_alcove", Vector3(0.0, 0.1, 32.5), Vector3(0.0, 2.0, 50.0)],
+	["2_east_along_walkway", Vector3(4.0, 0.1, 38.0), Vector3(25.0, 2.0, 45.0)],
+	["3_west_to_mall_passage", Vector3(4.0, 0.1, 38.5), Vector3(-15.0, 2.0, 46.0)],
+	["4_down_escalator_top", Vector3(10.5, 0.1, 43.5), Vector3(17.0, -2.0, 51.0)],
+	["5_up_escalator_top", Vector3(-4.5, 0.1, 49.0), Vector3(-7.0, -3.0, 60.0)],
+	["6_sculptures", Vector3(8.0, 0.1, 42.0), Vector3(6.0, 6.5, 62.0)],
+	["7_east_end", Vector3(24.0, 0.1, 50.0), Vector3(34.0, 2.5, 52.0)],
+	["8_across_atrium", Vector3(25.0, 0.1, 55.0), Vector3(0.0, 1.0, 70.0)],
+	["9_mall_passage", Vector3(-4.0, 0.1, 41.0), Vector3(-11.0, 1.5, 37.0)],
 ]
 var t := 0.0
 var out_dir := ""
