@@ -12,6 +12,11 @@ const SHOTS := [
 	["7_east_end", Vector3(24.0, 0.1, 50.0), Vector3(34.0, 2.5, 52.0)],
 	["8_across_atrium", Vector3(25.0, 0.1, 55.0), Vector3(0.0, 1.0, 70.0)],
 	["9_mall_passage", Vector3(-4.0, 0.1, 41.0), Vector3(-11.0, 1.5, 37.0)],
+	["10_alcove_12", Vector3(30.0, 0.1, 55.5), Vector3(37.0, 1.4, 56.2)],
+	["11_alcove_11", Vector3(27.0, 0.1, 49.0), Vector3(33.0, 1.4, 44.0)],
+	["12_alcove_10", Vector3(18.5, 0.1, 42.5), Vector3(20.8, 1.4, 34.5)],
+	["13_alcove_9", Vector3(10.5, 0.1, 39.0), Vector3(14.6, 1.4, 33.0)],
+	["14_alcove_7", Vector3(-12.0, 0.1, 49.0), Vector3(-19.5, 1.4, 42.5)],
 ]
 var t := 0.0
 var out_dir := ""

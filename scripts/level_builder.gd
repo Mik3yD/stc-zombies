@@ -54,6 +54,19 @@ const CINEMA_EXIT_H := 3.0
 const THEATRE_NUMBER := 8  ## the theatre's auditorium number, on its sign over the alcove
 const C_ALCOVE_WALL := Color(0.93, 0.6, 0.16)  ## the alcove's orange tiled walls
 const C_ALCOVE_FLOOR := Color(0.23, 0.23, 0.24)
+## The other auditoriums on the Cineplex walkway, each in its own alcove like the theatre's:
+## [outer wall segment (see _cineplex), distance along it, width, depth, number, far end ("window":
+## boarded, zombies break in; "door": closed doors), how far the zombies' ground behind a window
+## reaches]. 9's is shallow: the east exit lobby's zombies come in just behind it. 7 is one wall
+## along from the mall passage so its zombies appear clear of the mall corridor.
+const AUDITORIUM_ALCOVES := [
+	[1, 3.0, 4.0, 4.0, 12, "window", 10.0],
+	[2, 3.9, 4.0, 4.0, 11, "door", 0.0],
+	[4, 3.5, 4.0, 4.0, 10, "window", 10.0],
+	[5, 3.49, 3.6, 2.6, 9, "door", 0.0],
+	[10, 2.48, 3.6, 4.0, 7, "window", 8.0],
+]
+const AUD_ALCOVE_H := 3.2  ## the auditorium alcoves' ceiling height
 ## The top seat row (L). Must match the rear rows in art/blender/stc_theatre_blockout.py:
 ## CROSS_Z + REAR_RISE * 11 above the pit, the row starting at CROSS_Y1 + REAR_PITCH * 11.
 const TOP_ROW_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 11  ## y 4.95
@@ -773,20 +786,15 @@ func _cineplex() -> void:
 	var walk := Walkway.new()
 	walk.outer = outer
 	var poly := walk.walkway_polygon()
-	# Per outer wall segment (i: from outer[i] to outer[i + 1]). Zombies break in through the boarded
-	# windows of 7, 10 and 12; 9 and 11 are closed double doors. 8 is the alcove onto the theatre.
-	# Nothing faces into the walls behind the theatre (segment 6): its exit lobbies are back there.
+	# Openings per outer wall segment (i: from outer[i] to outer[i + 1]): the theatre's "8" alcove
+	# (segment 6) and the mall passage (8), then one alcove per auditorium (AUDITORIUM_ALCOVES).
 	var alcove_w := 2.0 * (LOBBY_X - 0.4)
 	var feats := {
-		1: [{"d": 3.0, "kind": "window"}],
-		4: [{"d": 3.5, "kind": "window"}],
 		6: [{"d": 10.4, "kind": "door", "w": alcove_w, "t": HALL_H + 0.2}],
 		8: [{"d": 1.83, "kind": "door", "w": 3.0, "t": 3.5}],
-		9: [{"d": 2.9, "kind": "window", "depth": 8.0}],
 	}
-	# [segment, distance along it, number, closed door]
-	var signs := [[1, 3.0, 12, false], [2, 3.9, 11, true], [4, 3.5, 10, false], [6, 3.8, 9, true],
-		[6, 10.4, THEATRE_NUMBER, false], [9, 2.9, 7, false]]
+	for al in AUDITORIUM_ALCOVES:
+		feats[al[0]] = feats.get(al[0], []) + [{"d": al[1], "kind": "door", "w": al[2], "t": AUD_ALCOVE_H}]
 	for i in outer.size() - 1:
 		var a: Vector2 = outer[i]
 		var b: Vector2 = outer[i + 1]
@@ -797,10 +805,15 @@ func _cineplex() -> void:
 			# The wall over the alcove stands in the projector beam's path (see BEAM_ORIGIN_Z).
 			for k in range(before, nav.get_child_count()):
 				_skip_beam(nav.get_child(k))
-		_cineplex_wall_trim(a, b, inside, 0.0, i == 6, not (i in [6, 8]))
-	for s in signs:
-		var m := _walk_mount(outer, poly, s[0], s[1])
-		_auditorium_sign(m[0], m[1], s[2], s[3])
+		var gaps: Array = []
+		for f in feats.get(i, []):
+			gaps.append([f["d"] - f["w"] * 0.5, f["d"] + f["w"] * 0.5])
+		_cineplex_wall_trim(a, b, inside, 0.0, i == 6, true, gaps)
+	var m8 := _walk_mount(outer, poly, 6, 10.4)
+	_auditorium_sign(m8[0], m8[1], THEATRE_NUMBER, false)
+	var carpet: StandardMaterial3D = walk._carpet_mat()
+	for al in AUDITORIUM_ALCOVES:
+		_auditorium_alcove(outer, poly, al, carpet)
 	# The atrium's far wall, from the ground floor up.
 	var apoly := Walkway.atrium_polygon()
 	for i in Walkway.NORTH.size() - 1:
@@ -808,11 +821,11 @@ func _cineplex() -> void:
 		var b: Vector2 = Walkway.NORTH[i + 1]
 		var inside: Vector2 = (a + b) * 0.5 + Walkway.inward(a, b, apoly)
 		_seg(a, b, h, C_CINEPLEX_WALL, inside, "", [], Walkway.GROUND_Y)
-		_cineplex_wall_trim(a, b, inside, Walkway.GROUND_Y, false, false)
+		_cineplex_wall_trim(a, b, inside, Walkway.GROUND_Y, false, false, [])
 	walk.build_walkway(root, nav, outer)
 
 	# Posters between doors.
-	for p in [[5, 3.5], [10, 2.5], [11, 2.9], [3, 1.3]]:
+	for p in [[6, 3.8], [9, 2.9], [11, 2.9], [3, 1.3]]:
 		var mp := _walk_mount(outer, poly, p[0], p[1], -0.15)
 		var face := _facing_basis(-mp[1])
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(p[0] * 0.13, 0.6, 0.8), 0.6, face)
@@ -857,10 +870,64 @@ func _auditorium_sign(pos: Vector3, inward: Vector3, number: int, door: bool) ->
 		Geo.deco(root, pos + Vector3(0, 2.95, 0) + inward * 0.03, Vector3(2.7, 0.3, 0.1), Color(0.95, 0.75, 0.3), 0.3, face)
 
 
+## One auditorium's alcove off the walkway, like the theatre's "8" one: a recess through the outer
+## wall (spec: one AUDITORIUM_ALCOVES entry), purple walls, carpet, a white ceiling with
+## downlights, the number sign over its mouth, and at its far end either the auditorium's closed
+## double doors or a boarded window zombies break in through.
+func _auditorium_alcove(outer: Array, poly: PackedVector2Array, spec: Array, carpet: StandardMaterial3D) -> void:
+	var a: Vector2 = outer[spec[0]]
+	var b: Vector2 = outer[spec[0] + 1]
+	var d: float = spec[1]
+	var w: float = spec[2]
+	var depth: float = spec[3]
+	var u := (b - a).normalized()
+	var n := -Walkway.inward(a, b, poly)  # out of the walkway, into the alcove
+	var f0 := a + u * (d - w * 0.5)
+	var f1 := a + u * (d + w * 0.5)
+	var b0 := f0 + n * depth
+	var b1 := f1 + n * depth
+	var mid := a + u * d + n * (depth * 0.5)
+	var hh := AUD_ALCOVE_H + 0.2
+	var basis := _yaw_basis(u)
+	# Walls: the two sides, then the far end (a boarded window, or plain behind the closed doors).
+	_seg(f0, b0, hh, C_CINEPLEX_WALL, mid)
+	_seg(f1, b1, hh, C_CINEPLEX_WALL, mid)
+	var window: bool = spec[5] == "window"
+	var far_feats: Array = []
+	if window:
+		far_feats = [{"d": w * 0.5, "kind": "window", "depth": spec[6]}]
+	_seg(b0, b1, hh, C_CINEPLEX_WALL, mid, "cineplex", far_feats)
+	# Floor (carpet, on the navmesh) and ceiling.
+	var floor_ := Geo.box(nav, _v3(a + u * d + n * (depth * 0.5 + 0.05), -0.25), Vector3(w + 0.4, 0.5, depth + 0.3), C_ALCOVE_FLOOR, 1, 0.0, basis)
+	(floor_.get_child(0) as MeshInstance3D).material_override = carpet
+	Geo.box(root, _v3(mid, hh + 0.25), Vector3(w + 0.4, 0.5, depth + 0.4), Color(0.86, 0.86, 0.84), 64, 0.0, basis)
+	# Baseboards, the downlight, and the sign over the mouth.
+	var dark := Color(0.08, 0.05, 0.08)
+	for s: float in [-1.0, 1.0]:
+		var side := a + u * (d + s * (w * 0.5 - WALL_T * 0.5 - 0.02)) + n * (depth * 0.5)
+		Geo.deco(root, _v3(side, 0.1), Vector3(0.04, 0.2, depth), dark, 0.0, basis)
+	var lamp := a + u * d + n * (depth * 0.5)
+	Geo.deco(root, _v3(lamp, hh - 0.01), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
+	Geo.light(root, _v3(lamp, hh - 0.3), Color(1, 0.95, 0.85), 0.8, 6.0)
+	var m := _walk_mount(outer, poly, spec[0], d)
+	_auditorium_sign(m[0], m[1], spec[4], false)
+	# The far end, facing back out to the walkway.
+	var end := _v3(a + u * d + n * (depth - WALL_T * 0.5 - 0.01))
+	var face := _facing_basis(_v3(n))
+	if window:
+		_wall_label(a + u * d + n * (depth - 0.22), -n, str(spec[4]), 2.75, 64, Color(1, 0.85, 0.5))
+	else:
+		for s: float in [-1.0, 1.0]:
+			var side := _v3(u) * s * 0.62
+			Geo.deco(root, end + Vector3(0, 1.4, 0) + side, Vector3(1.2, 2.8, 0.08), Color(0.12, 0.1, 0.13), 0.0, face)
+			Geo.deco(root, end + Vector3(0, 1.3, 0) + side * 0.25 - _v3(n) * 0.06, Vector3(0.05, 0.6, 0.05), Color(0.8, 0.8, 0.82), 0.2, face)
+		Geo.deco(root, end + Vector3(0, 2.95, 0) - _v3(n) * 0.01, Vector3(2.7, 0.3, 0.1), Color(0.95, 0.75, 0.3), 0.3, face)
+
+
 ## Trim on the inside of the wall from a to b, as in the real lobby: a cream band and a gold line
-## high up, and (baseboard) a dark baseboard at floor y. beam: they stand in the projector beam's
-## path (see BEAM_ORIGIN_Z).
-func _cineplex_wall_trim(a: Vector2, b: Vector2, inside: Vector2, floor_y: float, beam: bool, baseboard: bool) -> void:
+## high up, and (baseboard) a dark baseboard at floor y, broken at gaps ([from, to] along the wall:
+## the openings). beam: they stand in the projector beam's path (see BEAM_ORIGIN_Z).
+func _cineplex_wall_trim(a: Vector2, b: Vector2, inside: Vector2, floor_y: float, beam: bool, baseboard: bool, gaps: Array) -> void:
 	var mid := (a + b) * 0.5
 	var inward := (inside - mid).normalized()
 	var basis := _yaw_basis((b - a).normalized())
@@ -871,8 +938,16 @@ func _cineplex_wall_trim(a: Vector2, b: Vector2, inside: Vector2, floor_y: float
 	if beam:
 		_skip_beam(band)
 		_skip_beam(line)
-	if baseboard:
-		Geo.deco(root, face + Vector3(0, floor_y + 0.1, 0), Vector3(w, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
+	if not baseboard:
+		return
+	var u := (b - a) / w
+	var cur := 0.0
+	gaps.sort_custom(func(x, y): return x[0] < y[0])
+	for g in gaps + [[w, w]]:
+		if g[0] > cur + 0.05:
+			var c := _v3(a + u * ((cur + g[0]) * 0.5) + inward * (WALL_T * 0.5 + 0.02))
+			Geo.deco(root, c + Vector3(0, floor_y + 0.1, 0), Vector3(g[0] - cur, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
+		cur = maxf(cur, g[1])
 
 
 # ================================================================ stage 3: corridor + food court

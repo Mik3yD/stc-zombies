@@ -4,7 +4,9 @@ extends "res://scripts/cineplex_atrium.gd"
 ## doors (7-12) round its outer wall and a gold railing along the atrium edge. The ground floor
 ## (auditoriums 1-6, the arcade, the drink stations and the round counter) will come from a second
 ## sketch: for now it is a bare floor 5.5 m down, and debris blocks the two escalators down to it
-## (later a buyable zone).
+## (later a buyable zone). The mall entrance will be on the ground floor, in the far wall's east
+## end (Mikey's sketch, about x 26, z 69); until then the mall passage off the walkway's west end
+## leads to the mall corridor.
 ##
 ## World coordinates (x east, z south), like the theatre: the walkway meets the theatre's "8" alcove
 ## on its south wall at x 0. The sketch is drawn the other way up: its bottom is the theatre side.
