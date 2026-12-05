@@ -2,9 +2,8 @@ extends SceneTree
 ## Screenshots every power-up: all five in a row in the Cineplex lobby, then each one up close.
 ## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/powerup_shots.gd -- <output dir>
 const KINDS := ["max_ammo", "insta_kill", "double_points", "nuke", "carpenter"]
-## The Cineplex upper level (mall frame, moved by MALL_OFFSET): flat, open and lit.
-const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
-const ROW := M + Vector3(-24.0, 0.0, 8.5)
+## The Cineplex walkway, by the theatre's alcove: flat, open and lit.
+const ROW := Vector3(0.0, 0.0, 41.3)
 var t := 0.0
 var out_dir := ""
 var drops := {}

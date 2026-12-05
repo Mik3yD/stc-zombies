@@ -375,7 +375,7 @@ func _physics_process(delta: float) -> void:
 		_do_row_walk(delta)
 		return
 
-	if global_position.y < -10.0:
+	if global_position.y < -20.0:  # fell out of the map (the lower level's floor is at y -10.5)
 		Game.on_zombie_lost(self)
 		state = State.DEAD
 		queue_free()

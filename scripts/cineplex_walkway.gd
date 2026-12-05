@@ -1,12 +1,10 @@
 extends "res://scripts/cineplex_atrium.gd"
 ## Stage 2's upper walkway, from Mikey's stage 2 sketch and his photos from spots A-K: a crescent of
 ## carpet round the south side of a big open atrium, at the theatre's level, with the auditorium
-## doors (7-12) round its outer wall and a gold railing along the atrium edge. The ground floor
-## (auditoriums 1-6, the arcade, the drink stations and the round counter) will come from a second
-## sketch: for now it is a bare floor 5.5 m down, and debris blocks the two escalators down to it
-## (later a buyable zone). The mall entrance will be on the ground floor, in the far wall's east
-## end (Mikey's sketch, about x 26, z 69); until then the mall passage off the walkway's west end
-## leads to the mall corridor.
+## doors (7-12) round its outer wall and a gold railing along the atrium edge. Two escalators run
+## down to the ground floor (cineplex_ground.gd, 5.5 m down), each blocked at the top by debris
+## the players buy their way through (zone "cineplex_ground"). The mall entrance is on the ground
+## floor, in the far wall's east end (MALL_DOOR).
 ##
 ## World coordinates (x east, z south), like the theatre: the walkway meets the theatre's "8" alcove
 ## on its south wall at x 0. The sketch is drawn the other way up: its bottom is the theatre side.
@@ -15,15 +13,14 @@ extends "res://scripts/cineplex_atrium.gd"
 ##
 ## Reuses the old ring atrium's helpers, materials and sculptures (cineplex_atrium.gd).
 
-## The walkway's outer wall, east end (where the railing meets it) round to the corner beside the
-## mall passage. level_builder.gd adds the mall passage's two corners (the old corridor's mouth)
-## and OUTER_WEST to close it.
+## The walkway's outer wall, east end (where the railing meets it) round to the south-west corner.
+## OUTER_WEST carries it on to the railing's west end.
 const OUTER_EAST := [
 	Vector2(32.7, 60.5), Vector2(34.2, 59.2), Vector2(33.7, 49.2), Vector2(28.5, 43.3), Vector2(23.3, 38.8),
 	Vector2(16.7, 36.6), Vector2(10.4, 33.6), Vector2(-5.9, 33.6),
 ]
-## The rest of the outer wall, from the far side of the mall passage to the railing's west end,
-## past the stub (the east passage in the sketch; its use waits on the ground floor sketch).
+## The rest of the outer wall, to the railing's west end, past the stub (the east passage in the
+## sketch).
 const OUTER_WEST := [
 	Vector2(-15.2, 42.9), Vector2(-18.5, 46.6), Vector2(-21.5, 51.4), Vector2(-26.6, 51.8),
 	Vector2(-26.6, 54.4), Vector2(-21.5, 55.1),
@@ -35,12 +32,16 @@ const RAIL := [
 	Vector2(-10.7, 54.4), Vector2(-21.5, 55.1),
 ]
 ## The atrium's outer wall on the far (north) side, from the railing's east end round to its west
-## end. It runs from the ground floor up to the ceiling.
+## end. It runs from the ground floor up to the ceiling. MALL_DOOR's two corners are in it.
 const NORTH := [
-	Vector2(32.7, 60.5), Vector2(30.3, 67.9), Vector2(26.8, 71.0), Vector2(26.1, 69.4), Vector2(21.1, 73.6),
+	Vector2(32.7, 60.5), Vector2(30.3, 67.9), Vector2(29.937, 68.263), Vector2(27.353, 70.847),
+	Vector2(26.99, 71.21), Vector2(26.1, 69.4), Vector2(21.1, 73.6),
 	Vector2(18.1, 74.7), Vector2(12.2, 76.8), Vector2(2.0, 75.5), Vector2(1.9, 74.7), Vector2(-7.8, 75.7),
 	Vector2(-15.0, 71.0), Vector2(-15.0, 69.2), Vector2(-21.1, 60.7), Vector2(-21.5, 55.1),
 ]
+## The Mall Entrance's wall segment in NORTH: the mall corridor's mouth, where level_builder.gd's
+## MALL_XFORM puts it (the old ring's _rot_point(15) and _rot_point(16)).
+const MALL_DOOR := [Vector2(29.937, 68.263), Vector2(27.353, 70.847)]
 ## Escalator tops on the railing and the way each runs down: A-B (up from the ground floor, with
 ## stairs beside it) in the west, E-G (down to the arcade) in the east.
 const ESC_UP_TOP := Vector2(-6.4, 52.7)
@@ -50,8 +51,16 @@ const ESC_DOWN_HEADING := Vector2(0.64, 0.77)
 ## Silver pillars standing at the atrium edge (from the photos at C, D, E and K).
 const PILLARS := [Vector2(15.2, 47.4), Vector2(1.1, 46.2), Vector2(23.3, 57.0), Vector2(-10.7, 54.4)]
 const C_SILVER := Color(0.72, 0.74, 0.78)
+const C_UNDERSIDE := Color(0.16, 0.12, 0.17)  ## the walkway's underside, seen from the ground floor
+## What clearing the debris at an escalator top costs; it opens the ground floor.
+const ESC_DEBRIS_COST := 1250
 
-var outer: Array  ## the whole outer wall, OUTER_EAST + the mall passage + OUTER_WEST
+const P := preload("res://scripts/purchasables.gd")
+
+var outer: Array  ## the whole outer wall, OUTER_EAST + OUTER_WEST
+## The railing's invisible wall where each escalator leaves it: [size, position, basis] per piece,
+## keyed by the escalator top. They belong to the debris door there, so they go when it is cleared.
+var _rail_gaps := {}
 
 
 func build_walkway(root_node: Node3D, nav_region: Node3D, outer_wall: Array) -> void:
@@ -63,7 +72,7 @@ func build_walkway(root_node: Node3D, nav_region: Node3D, outer_wall: Array) -> 
 	_atrium_edge()
 	_pillars()
 	_walkway_ceiling()
-	_ground_placeholder()
+	_walkway_underside()
 	_escalator(ESC_UP_TOP, ESC_UP_HEADING, true)
 	_escalator(ESC_DOWN_TOP, ESC_DOWN_HEADING, false)
 	_sculptures()
@@ -75,6 +84,14 @@ func walkway_polygon() -> PackedVector2Array:
 	var poly := PackedVector2Array(outer)
 	for i in range(RAIL.size() - 2, 0, -1):
 		poly.append(RAIL[i])
+	return poly
+
+
+## The whole ground floor (the outer wall, then back along the far wall).
+func ground_polygon() -> PackedVector2Array:
+	var poly := PackedVector2Array(outer)
+	for i in range(NORTH.size() - 2, 0, -1):
+		poly.append(NORTH[i])
 	return poly
 
 
@@ -101,22 +118,29 @@ static func inward(a: Vector2, b: Vector2, poly: PackedVector2Array) -> Vector2:
 # ---------------------------------------------------------------- floor and atrium
 ## The carpeted walkway floor at y 0: one flat polygon, walkable and on the navmesh.
 func _walkway_floor() -> void:
-	var poly := walkway_polygon()
+	var m := _carpet_mat().duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_flat_floor(walkway_polygon(), 0.0, m, "WalkwayFloor")
+
+
+## A flat floor over poly at height y in material m: a mesh, and (named name) a walkable collider
+## on the navmesh.
+func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String) -> void:
 	var idx := Geometry2D.triangulate_polygon(poly)
+	if idx.is_empty():
+		push_error("cineplex: %s's outline does not triangulate" % name)
 	var faces := PackedVector3Array()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in idx:
-		var v := _at(poly[i], 0.0)
+		var v := _at(poly[i], y)
 		faces.append(v)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
-	var m := _carpet_mat().duplicate() as StandardMaterial3D
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := _mesh(st.commit(), m, Vector3.ZERO)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var body := StaticBody3D.new()
-	body.name = "WalkwayFloor"
+	body.name = name
 	body.collision_mask = 0
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
@@ -127,9 +151,9 @@ func _walkway_floor() -> void:
 	nav.add_child(body)
 
 
-## Along the railing: the balcony face down to the ground floor (purple, a cream stripe, a gold
-## lip), the gold railing with dark mesh panels, and an invisible 2.2 m wall so nobody falls or
-## jumps in. The rail is left open over the escalator tops, where debris blocks the way.
+## Along the railing: the balcony's edge (purple, a cream stripe, a gold lip), the gold railing with
+## dark mesh panels, and an invisible 2.2 m wall so nobody falls or jumps in. The rail is left open
+## over the escalator tops; the invisible wall there goes to the debris door (_rail_gaps).
 func _atrium_edge() -> void:
 	var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
 	var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
@@ -145,10 +169,9 @@ func _atrium_edge() -> void:
 		var into_atrium := inward(a, b, poly)
 		var basis := _facing(into_atrium)
 		var mid := (a + b) * 0.5
-		_solid(Vector3(len_ + 0.05, 2.2, 0.15), _at(mid, 1.1), basis)
-		# Balcony face, just on the atrium side of the edge.
+		# Balcony face, just on the atrium side of the edge, as deep as the walkway's slab.
 		var f := mid + into_atrium * 0.03
-		_box(Vector3(len_ + 0.04, -GROUND_Y + 0.02, 0.06), purple, _at(f, GROUND_Y * 0.5), basis)
+		_box(Vector3(len_ + 0.04, SLAB_T + 0.12, 0.06), purple, _at(f, -(SLAB_T + 0.1) * 0.5), basis)
 		_box(Vector3(len_ + 0.04, 0.3, 0.07), cream, _at(f, -0.8), basis)
 		_box(Vector3(len_ + 0.04, 0.07, 0.08), lip, _at(f, 0.0), basis)
 		# Railing in pieces about 2 m long, each with a post at its start.
@@ -157,8 +180,16 @@ func _atrium_edge() -> void:
 			var p0 := a + u * (len_ * k / n)
 			var p1 := a + u * (len_ * (k + 1) / n)
 			var pm := (p0 + p1) * 0.5
-			if pm.distance_to(ESC_UP_TOP) < 2.4 or pm.distance_to(ESC_DOWN_TOP) < 1.4:
+			var wall := [Vector3(p0.distance_to(p1) + 0.05, 2.2, 0.15), _at(pm, 1.1), basis]
+			var gap := Vector2.INF
+			if pm.distance_to(ESC_UP_TOP) < 2.4:
+				gap = ESC_UP_TOP
+			elif pm.distance_to(ESC_DOWN_TOP) < 1.4:
+				gap = ESC_DOWN_TOP
+			if gap != Vector2.INF:
+				_rail_gaps[gap] = _rail_gaps.get(gap, []) + [wall]
 				continue
+			_solid(wall[0], wall[1], wall[2])
 			_rod(_at(p0, 0.0), _at(p0, 1.08), 0.03, gold)
 			_rod(_at(p1, 0.0), _at(p1, 1.08), 0.03, gold)
 			_rod(_at(p0, 1.06), _at(p1, 1.06), 0.04, gold)
@@ -171,16 +202,17 @@ func _pillars() -> void:
 	var silver := _m(C_SILVER, 0.08, 0.6, 0.3)
 	for p: Vector2 in PILLARS:
 		_cyl(0.42, 0.42, CEIL_Y - GROUND_Y, silver, _at(p, (CEIL_Y + GROUND_Y) * 0.5), Basis.IDENTITY, null, 24)
-		var body := StaticBody3D.new()
-		body.collision_mask = 0
-		body.position = _at(p, 1.5)
-		var shape := CylinderShape3D.new()
-		shape.radius = 0.42
-		shape.height = 3.0
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		body.add_child(col)
-		nav.add_child(body)
+		for y: float in [1.5, GROUND_Y + 1.5]:  # solid on both floors
+			var body := StaticBody3D.new()
+			body.collision_mask = 0
+			body.position = _at(p, y)
+			var shape := CylinderShape3D.new()
+			shape.radius = 0.42
+			shape.height = 3.0
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			body.add_child(col)
+			nav.add_child(body)
 
 
 ## One dark-blue ceiling over the whole stage, with silver ducts and lighting trusses over the
@@ -198,28 +230,25 @@ func _walkway_ceiling() -> void:
 		_box(Vector3(0.3, 0.3, 18.0), dark, Vector3(x, CEIL_Y - 2.2, 65.0))
 
 
-## Stand-in for the ground floor until its sketch comes: a bare carpeted floor 5.5 m down (solid,
-## but not on the navmesh: nobody can reach it yet) and a few lights.
-func _ground_placeholder() -> void:
-	var body := StaticBody3D.new()
-	body.name = "GroundFloorPlaceholder"
-	body.collision_mask = 0
-	body.position = Vector3(4.0, GROUND_Y - 0.25, 55.2)
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(62.0, 0.5, 43.6)
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	body.add_child(col)
-	root.add_child(body)
-	_box(Vector3(62.0, 0.5, 43.6), _carpet_mat(), Vector3(4.0, GROUND_Y - 0.25, 55.2))
-	for p: Vector2 in [Vector2(-8.0, 64.0), Vector2(6.0, 68.0), Vector2(20.0, 62.0)]:
-		Geo.light(root, _at(p, GROUND_Y + 3.5), Color(0.75, 0.7, 1.0), 1.0, 12.0)
+## The walkway's underside, the ground floor's ceiling under it: a dark plane SLAB_T below the
+## walkway floor, with a few downlights set in it.
+func _walkway_underside() -> void:
+	var poly := walkway_polygon()
+	var idx := Geometry2D.triangulate_polygon(poly)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in idx:
+		st.set_normal(Vector3.DOWN)
+		st.add_vertex(_at(poly[i], -SLAB_T))
+	var m := _m(C_UNDERSIDE, 0.0, 0.0, 0.9).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(st.commit(), m, Vector3.ZERO)
 
 
 # ---------------------------------------------------------------- escalators
 ## An escalator from the railing at top down into the atrium, heading that way, with glass sides
-## and black handrails (and carpeted stairs beside it on its right when stairs). Debris across the
-## top blocks it for now.
+## and black handrails (and carpeted stairs beside it on its right when stairs). Both are walkable
+## ramps (30°, on the navmesh). Debris across the top blocks them until it is bought (_debris).
 func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var h := heading.normalized()
 	var lat := Vector2(-h.y, h.x)
@@ -237,7 +266,9 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var glass := _m(Color(0.7, 0.85, 0.95), 0.1, 0.0, 0.05, 0.3)
 	var rail := _m(Color(0.04, 0.04, 0.04), 0.0, 0.0, 0.4)
 	var comb := _m(Color(1.0, 0.8, 0.1), 0.6)
-	var esc_off := -0.8 if stairs else 0.0
+	# Beside the stairs; or, for the down escalator (which runs along the atrium edge), out over
+	# the atrium, clear of the walkway, with a landing at its top that the walkway steps onto.
+	var esc_off := -0.8 if stairs else 1.0
 	var lo := lat * esc_off
 	var a := _at(top + lo, 0.0)
 	var b := _at(top + lo + h * run, GROUND_Y)
@@ -253,6 +284,12 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_box(Vector3(0.03, 0.9, length), glass, mid + off + up * 0.5, basis)
 		_box(Vector3(0.09, 0.07, length + 0.6), rail, mid + off + up * 0.98, basis)
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
+	_ramp(a, b, 2.0, up, basis)
+	if not stairs:
+		var land := top + lo - h * 1.2
+		_box(Vector3(1.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
+		_box(Vector3(1.6, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
+		_solid(Vector3(2.0, 0.2, 2.4), _at(land, -0.1), _facing(h))
 	if stairs:
 		# Carpeted stairs beside it, with a gold mesh side, as in the photos at A and B.
 		var so := lat * 1.15
@@ -268,33 +305,59 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		var sb := _at(top + so + lat * 0.85 + h * run, GROUND_Y)
 		_rod(sa + Vector3(0, 1.0, 0), sb + Vector3(0, 1.0, 0), 0.04, gold)
 		_box(Vector3(0.02, 0.9, length), panel, (sa + sb) * 0.5 + up * 0.5, basis)
-	_debris(top + lat * (esc_off * 0.5 + (0.6 if stairs else 0.0)), h, 3.6 if stairs else 2.0)
+		_ramp(_at(top + so, 0.0), _at(top + so + h * run, GROUND_Y), 2.2, up, basis)
+	_debris(top, top + lat * (esc_off * 0.5 + (0.6 if stairs else 0.0)), h, 3.6 if stairs else 2.0)
 
 
-## A heap of wreckage across an escalator top, on the walkway: crates, planks, a toppled sign
-## and a barrier, with one invisible box (solid, on the navmesh) holding the way shut.
-func _debris(p: Vector2, h: Vector2, width: float) -> void:
+## A walkable slope from a (top) to b (bottom), width wide, its surface on the line a-b: invisible,
+## on the navmesh. up and basis are the escalator's.
+func _ramp(a: Vector3, b: Vector3, width: float, up: Vector3, basis: Basis) -> void:
+	_solid(Vector3(width, 0.2, a.distance_to(b)), (a + b) * 0.5 - up * 0.1, basis)
+
+
+## A heap of wreckage across an escalator top (top, on the railing), on the walkway at p: a buyable
+## debris door (ESC_DEBRIS_COST, opens "cineplex_ground") with crates, planks, a toppled sign and a
+## barrier on it, and the railing's invisible wall across the gap (_rail_gaps). Clearing it takes
+## them all away.
+func _debris(top: Vector2, p: Vector2, h: Vector2, width: float) -> void:
 	var lat := Vector2(-h.y, h.x)
 	var centre := p - h * 0.7
-	_solid(Vector3(width + 0.6, 2.0, 1.2), _at(centre, 1.0), _facing(h))
+	var door := P.door(nav, _at(centre, 0.0), Vector3(-h.x, 0, -h.y), width + 0.6, 2.0, ESC_DEBRIS_COST, "cineplex_ground", "Debris", Color(0.42, 0.33, 0.22))
+	# Everything below hangs off the door (freed when it is cleared), placed in world coordinates.
+	var heap := Node3D.new()
+	heap.transform = door.transform.affine_inverse()
+	door.add_child(heap)
+	for wall in _rail_gaps.get(top, []):
+		var body := StaticBody3D.new()
+		body.collision_mask = 0
+		body.transform = Transform3D(wall[2], wall[1])
+		var shape := BoxShape3D.new()
+		shape.size = wall[0]
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		body.add_child(col)
+		heap.add_child(body)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(p.x * 100.0 + p.y))
 	var colours := [Color(0.42, 0.33, 0.22), Color(0.35, 0.28, 0.2), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.3)]
+	# Low crates in front, the rest piled up behind the door's price sign.
 	for i in 11:
-		var q := centre + lat * rng.randf_range(-width * 0.5, width * 0.5) + h * rng.randf_range(-0.4, 0.4)
-		var size := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 0.9))
-		var y := size.y * 0.5 + (0.0 if i < 6 else rng.randf_range(0.5, 1.0))
+		var front := i < 6
+		var q := centre + lat * rng.randf_range(-width * 0.5, width * 0.5) + h * (rng.randf_range(-0.6, -0.3) if front else rng.randf_range(0.35, 0.8))
+		var size := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.25, 0.45) if front else rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 0.9))
+		var y := size.y * 0.5 + (0.0 if front else rng.randf_range(0.5, 1.2))
 		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-PI, PI), rng.randf_range(-0.4, 0.4)))
-		_box(size, _m(colours[i % colours.size()], 0.0, 0.1, 0.9), _at(q, y), basis)
+		_box(size, _m(colours[i % colours.size()], 0.0, 0.1, 0.9), _at(q, y), basis, heap)
 	for i in 4:  # planks
-		var q := centre + lat * rng.randf_range(-width * 0.4, width * 0.4)
+		var q := centre + lat * rng.randf_range(-width * 0.4, width * 0.4) + h * 0.5
 		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-PI, PI), rng.randf_range(0.4, 1.1)))
-		_box(Vector3(0.12, 2.4, 0.25), _m(Color(0.55, 0.42, 0.26), 0.0, 0.0, 0.9), _at(q, 0.9), basis)
-	# A striped barrier on top and a hand-written sign.
+		_box(Vector3(0.12, 2.4, 0.25), _m(Color(0.55, 0.42, 0.26), 0.0, 0.0, 0.9), _at(q, 0.9), basis, heap)
+	# A striped barrier on top and a hand-written sign, above the price.
 	var bb := _facing(-h)
-	_box(Vector3(width * 0.8, 0.22, 0.08), _m(Color(0.95, 0.75, 0.1), 0.3), _at(centre - h * 0.55, 1.25), bb * Basis(Vector3.FORWARD, 0.12))
-	var sign_ := _label("KEEP OUT", _at(centre - h * 0.62, 1.6), 40, Color(0.95, 0.9, 0.8), bb)
+	_box(Vector3(width * 0.8, 0.22, 0.08), _m(Color(0.95, 0.75, 0.1), 0.3), _at(centre - h * 0.55, 2.1), bb * Basis(Vector3.FORWARD, 0.12), heap)
+	var sign_ := _label("KEEP OUT", _at(centre - h * 0.62, 2.5), 40, Color(0.95, 0.9, 0.8), bb)
 	sign_.outline_size = 10
+	sign_.reparent(heap)
 
 
 # ---------------------------------------------------------------- sculptures and lights

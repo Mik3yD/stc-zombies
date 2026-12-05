@@ -529,7 +529,7 @@ func on_bake_finished() -> void:
 func unlock_lower_level() -> void:
 	if nav_region == null:
 		return
-	# Searched to any depth: stages 2-5 sit under a node moved by LevelBuilder.MALL_OFFSET.
+	# Searched to any depth: stages 3-5 sit under a node placed by LevelBuilder.MALL_XFORM.
 	for n in nav_region.find_children("*", "", true, false):
 		if "opens_zone" in n and n.opens_zone == "lower_level":
 			n.force_open()

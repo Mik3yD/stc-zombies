@@ -8,9 +8,9 @@ extends RefCounted
 ## Signs use generic names, like the mall's stores. The sculptures are original (rocket, astronaut,
 ## caped hero, robot), not the real ones' characters.
 ##
-## No longer built as it stands: stage 2 is now the walkway in cineplex_walkway.gd, which extends this
-## script for its helpers, materials, carpet and sculptures. Its ground-floor lobby pieces wait for
-## Mikey's ground floor sketch.
+## No longer built as it stands: stage 2 is now the walkway in cineplex_walkway.gd and the ground
+## floor in cineplex_ground.gd, which extend this script for its helpers, materials, carpet,
+## sculptures and soda island.
 
 const Geo := preload("res://scripts/geo.gd")
 

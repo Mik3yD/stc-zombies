@@ -3,8 +3,8 @@ extends SceneTree
 var t := 0.0
 var game
 var stage := 0
-## Stages 3-5 are built in the mall frame: world position = M + the position there.
-const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
+## Stages 3-5 are built in the mall frame: world position = M * the position there.
+const M := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 74.24))  ## level_builder.gd MALL_XFORM (a -s script cannot preload it: it needs the Game autoload)
 const SPOTS := {
 	"theatre cross aisle": Vector3(0, 0, 14.5),
 	"theatre top of the stair aisle (row L)": Vector3(-3.64, 4.95, 27.5),
@@ -18,18 +18,25 @@ const SPOTS := {
 	"theatre side aisle (pit)": Vector3(8.5, -1.6, 6.5),
 	"cineplex walkway by the alcove": Vector3(0, 0, 38),
 	"cineplex walkway east end": Vector3(29, 0, 52),
-	"cineplex walkway by the mall passage": Vector3(-15, 0, 48.5),
-	"corridor": M + Vector3(-46, 0, -2),
-	"food court": M + Vector3(-70, 0, 0),
-	"upper loop far side": M + Vector3(-131, 0, 10),
-	"lower level ramp bottom": M + Vector3(-75, -5, -4.5),
-	"lower level north-west corner": M + Vector3(-83, -5, -11),
-	"lower level south-east corner": M + Vector3(-57.5, -5, 9),
+	"cineplex walkway west end": Vector3(-15, 0, 48.5),
+	"ground floor under the walkway": Vector3(5, -5.5, 38),
+	"ground floor by the concession": Vector3(0, -5.5, 62),
+	"ground floor arcade": Vector3(28, -5.5, 50),
+	"ground floor by the front doors": Vector3(-8, -5.5, 70),
+	"ground floor by the mall entrance": Vector3(26, -5.5, 67),
+	"corridor": M * Vector3(-46, 0, -2),
+	"food court": M * Vector3(-70, 0, 0),
+	"upper loop far side": M * Vector3(-131, 0, 10),
+	"lower level ramp bottom": M * Vector3(-75, -5, -4.5),
+	"lower level north-west corner": M * Vector3(-83, -5, -11),
+	"lower level south-east corner": M * Vector3(-57.5, -5, 9),
 }
 ## Player route checks (story 003): upper level to the bottom of the lower level and back.
 const ROUTES := [
-	[M + Vector3(-131, 0, 10), M + Vector3(-83, -5, -11)],
-	[M + Vector3(-83, -5, -11), M + Vector3(-131, 0, 10)],
+	[Vector3(0, 0, 38), M * Vector3(-46, 0, -2)],  # walkway, down an escalator, through the Mall Entrance
+	[M * Vector3(-46, 0, -2), Vector3(0, 0, 14.5)],  # and back to the theatre
+	[M * Vector3(-131, 0, 10), M * Vector3(-83, -5, -11)],
+	[M * Vector3(-83, -5, -11), M * Vector3(-131, 0, 10)],
 ]
 func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
@@ -48,7 +55,7 @@ func _process(delta: float) -> bool:
 		game.unlock_lower_level()  # locked gate, not for sale (story 004 unlocks it)
 		stage = 1; t = 0.0
 		return false
-	if stage == 1 and t > 8.0:
+	if stage == 1 and t > 20.0:
 		var map: RID = game.nav_region.get_navigation_map()
 		var bad := 0
 		for b in game.barriers:

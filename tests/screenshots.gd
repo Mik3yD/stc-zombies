@@ -4,8 +4,8 @@ var t := 0.0
 var shot := 0
 var opened := false
 var game
-## Stages 3-5 are built in the mall frame: world position = M + the position there.
-const M := Vector3(24.08023, 0.0, 32.78023)  ## level_builder.gd MALL_OFFSET (a -s script cannot preload it: it needs the Game autoload)
+## Stages 3-5 are built in the mall frame: world position = M * the position there.
+const M := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 74.24))  ## level_builder.gd MALL_XFORM (a -s script cannot preload it: it needs the Game autoload)
 # [time, position, look-at target, name]
 const VIEWS := [
 	[20.0, Vector3(0, 0.1, 14.5), Vector3(0, 1.6, 0), "1_theatre_cross_aisle"],
@@ -17,9 +17,9 @@ const VIEWS := [
 	[26.0, Vector3(-7.9, 0.1, 20.6), Vector3(-6.0, 1.2, 33.0), "1_theatre_in_hallway"],
 	[27.0, Vector3(7.0, 0.1, 29.2), Vector3(5.0, 1.2, 33.2), "1_theatre_exit_lobby"],
 	[28.0, Vector3(-2, 0.1, 38), Vector3(20, 1.5, 47), "2_cineplex_walkway"],
-	[29.0, M + Vector3(-38, 0.1, 1.5), M + Vector3(-54, 1.6, -2), "3_corridor"],
-	[30.0, M + Vector3(-56, 0.1, -2), M + Vector3(-84, 1.6, 4), "3_food_court"],
-	[31.0, M + Vector3(-99, 0.1, 18), M + Vector3(-101, 1.6, -20), "4_upper_level"],
+	[29.0, M * Vector3(-38, 0.1, 1.5), M * Vector3(-54, 1.6, -2), "3_corridor"],
+	[30.0, M * Vector3(-56, 0.1, -2), M * Vector3(-84, 1.6, 4), "3_food_court"],
+	[31.0, M * Vector3(-99, 0.1, 18), M * Vector3(-101, 1.6, -20), "4_upper_level"],
 ]
 func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
