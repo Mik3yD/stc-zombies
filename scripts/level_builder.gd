@@ -493,8 +493,9 @@ func _exit_hallways() -> void:
 		var inside := Vector2(s * (LOBBY_X + 9.8) * 0.5, (28.7 + LOBBY_Z) * 0.5)
 		var lobby_mid := (28.7 + LOBBY_Z) * 0.5
 		# Lobby walls. West: the inner wall has the Cinema Exit, double doors into the alcove onto
-		# the Cineplex. East: the outer wall has the boarded exit door zombies break in (its far wall
-		# backs onto the Cineplex), and the far wall has the Second Chance Soda.
+		# the Cineplex. East: the inner wall has the alcove's other doorway, broken and choked with the
+		# seat pile; the outer wall has the boarded exit door zombies break in (its far wall backs onto
+		# the Cineplex), and the far wall has the Second Chance Soda.
 		_seg(Vector2(xo, zf), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
 		if s < 0.0:
 			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
@@ -503,7 +504,8 @@ func _exit_hallways() -> void:
 				"Cinema Exit", Color(0.07, 0.07, 0.09))
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
 		else:
-			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside)
+			_seg(Vector2(xi, 28.5), Vector2(xi, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "",
+				[{"d": lobby_mid - 28.5, "kind": "door", "w": CINEMA_EXIT_W, "t": CINEMA_EXIT_H}])
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
 				[{"d": lobby_mid - 28.5, "kind": "window", "label": "EXIT"}])
 			# The soda machine stands on the far wall, over the floor the seat pile leaves.
@@ -526,8 +528,10 @@ func _exit_hallways() -> void:
 
 ## The alcove outside the Cinema Exit, as in Mikey's photos of auditorium 8: between the two exit
 ## lobbies, under the projection booth. The Cinema Exit's double doors are in its west wall (the west
-## lobby's inner wall); its south side opens onto the Cineplex ring through THEATRE_SEG. Orange walls
-## with a white diagonal grid, a grey floor, a white ceiling with downlights, and a big "8".
+## lobby's inner wall); its south side opens onto the Cineplex ring through THEATRE_SEG. Its east
+## wall has the other doorway (into the east lobby), its doors broken and the opening choked with
+## ripped-out seats (_choked_doorway). Orange walls with a white diagonal grid, a grey floor, a white
+## ceiling with downlights, and a big "8" on the north wall, straight ahead as you come in.
 ## Its west and east walls are the lobbies' inner walls; the north wall is the theatre's back wall.
 func _cinema_exit_alcove() -> void:
 	var x0 := -(LOBBY_X - 0.4)  # inside faces of the lobbies' inner walls
@@ -540,7 +544,7 @@ func _cinema_exit_alcove() -> void:
 	# Floor, just under the Cineplex carpet where the two meet; and the ceiling.
 	Geo.box(nav, Vector3(0, -0.27, (z0 - 0.2 + z1 + 0.3) * 0.5), Vector3(w + 0.4, 0.5, z1 + 0.3 - z0 + 0.2), C_ALCOVE_FLOOR)
 	Geo.box(root, Vector3(0, h + 0.25, (z0 - 0.2 + z1) * 0.5), Vector3(w + 0.4, 0.5, z1 - z0 + 0.2), Color(0.86, 0.86, 0.84), 64)
-	# Orange tiled lining on the three walls (the west one has a gap for the doors).
+	# Orange tiled lining on the three walls (the west and east ones have gaps for the doorways).
 	var tile := _tile_mat()
 	var lin := 0.03
 	var door_z := (28.7 + LOBBY_Z) * 0.5
@@ -548,29 +552,104 @@ func _cinema_exit_alcove() -> void:
 	var dz1 := door_z + CINEMA_EXIT_W * 0.5 + 0.1
 	var panels := [
 		[Vector3(0, h * 0.5, z0 + lin), Vector3(w, h, 0.04)],
-		[Vector3(x1 - lin, h * 0.5, zc), Vector3(0.04, h, z1 - z0)],
-		[Vector3(x0 + lin, h * 0.5, (z0 + dz0) * 0.5), Vector3(0.04, h, dz0 - z0)],
-		[Vector3(x0 + lin, h * 0.5, (dz1 + z1) * 0.5), Vector3(0.04, h, z1 - dz1)],
-		[Vector3(x0 + lin, (CINEMA_EXIT_H + 0.1 + h) * 0.5, door_z), Vector3(0.04, h - CINEMA_EXIT_H - 0.1, dz1 - dz0)],
 	]
+	for x: float in [x0 + lin, x1 - lin]:
+		panels.append([Vector3(x, h * 0.5, (z0 + dz0) * 0.5), Vector3(0.04, h, dz0 - z0)])
+		panels.append([Vector3(x, h * 0.5, (dz1 + z1) * 0.5), Vector3(0.04, h, z1 - dz1)])
+		panels.append([Vector3(x, (CINEMA_EXIT_H + 0.1 + h) * 0.5, door_z), Vector3(0.04, h - CINEMA_EXIT_H - 0.1, dz1 - dz0)])
 	for pn in panels:
 		var mi := Geo.deco(root, pn[0], pn[1], C_ALCOVE_WALL)
 		mi.material_override = tile
 	# Black baseboard.
 	Geo.deco(root, Vector3(0, 0.08, z0 + 0.05), Vector3(w, 0.16, 0.04), Color(0.03, 0.03, 0.03))
-	Geo.deco(root, Vector3(x1 - 0.05, 0.08, zc), Vector3(0.04, 0.16, z1 - z0), Color(0.03, 0.03, 0.03))
-	# The big "8" and the screen's name on the east wall, facing the doors.
-	var face := _facing_basis(Vector3.RIGHT)
-	var eight := Geo.label(root, str(THEATRE_NUMBER), Vector3(x1 - 0.08, 2.5, zc + 0.7), 170, Color(1.0, 0.86, 0.55))
+	for z: Array in [[z0, dz0], [dz1, z1]]:
+		Geo.deco(root, Vector3(x1 - 0.05, 0.08, (z[0] + z[1]) * 0.5), Vector3(0.04, 0.16, z[1] - z[0]), Color(0.03, 0.03, 0.03))
+	# The big "8" and the screen's name on the north wall, straight ahead from the Cineplex.
+	var face := _facing_basis(Vector3.FORWARD)
+	var eight := Geo.label(root, str(THEATRE_NUMBER), Vector3(0.9, 2.45, z0 + 0.08), 170, Color(1.0, 0.86, 0.55))
 	eight.transform.basis = face
 	eight.outline_size = 0
-	var name_ := Geo.label(root, "ULTRA SCREEN", Vector3(x1 - 0.08, 1.6, zc + 0.3), 52, Color(0.2, 0.24, 0.32))
+	var name_ := Geo.label(root, "ULTRA SCREEN", Vector3(0.3, 1.55, z0 + 0.08), 52, Color(0.2, 0.24, 0.32))
 	name_.transform.basis = face
 	name_.outline_size = 0
 	# Downlights.
 	for z: float in [z0 + 1.2, z1 - 1.4]:
 		Geo.deco(root, Vector3(0, h - 0.01, z), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
 		Geo.light(root, Vector3(0, h - 0.3, z), Color(1, 0.95, 0.85), 0.9, 6.0)
+	_choked_doorway(x1, door_z)
+
+
+## The alcove's east doorway (wall face at x = face_x, centred on z = door_z), into the east exit
+## lobby: its doors are broken, one fallen in and one hanging off, and the opening is stacked to the
+## top with ripped-out seats, running on into the lobby's seat pile. It reads as a way through, but
+## nobody gets past: one invisible box, solid to players and zombies (and baked into the navmesh),
+## fills the doorway and the heap's foot in the alcove.
+func _choked_doorway(face_x: float, door_z: float) -> void:
+	var half_w := CINEMA_EXIT_W * 0.5
+	var x_in := face_x - 0.75  # how far the heap spills into the alcove
+	var x_out := LOBBY_X + 0.1  # just into the lobby's own pile
+	var body := StaticBody3D.new()
+	body.name = "ChokedDoorway"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(x_out - x_in, CINEMA_EXIT_H, CINEMA_EXIT_W + 0.2)
+	cs.shape = box
+	body.add_child(cs)
+	body.position = Vector3((x_in + x_out) * 0.5, CINEMA_EXIT_H * 0.5, door_z)
+	nav.add_child(body)
+	# Dark frame round the opening, on the alcove side.
+	var frame := Color(0.06, 0.06, 0.07)
+	for s: float in [-1.0, 1.0]:
+		Geo.deco(root, Vector3(face_x - 0.03, CINEMA_EXIT_H * 0.5, door_z + s * (half_w + 0.05)), Vector3(0.08, CINEMA_EXIT_H, 0.1), frame)
+	Geo.deco(root, Vector3(face_x - 0.03, CINEMA_EXIT_H + 0.05, door_z), Vector3(0.08, 0.1, CINEMA_EXIT_W + 0.2), frame)
+	var meshes := _seat_meshes()
+	if meshes.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 808
+	var heap := Node3D.new()
+	heap.name = "DoorwaySeats"
+	root.add_child(heap)
+	# Seats heaped in the opening: a wide foot spilling into the alcove, narrowing up to the
+	# header. [x from, x to, z half-width, y, how many, tip]
+	var layers := [
+		[x_in + 0.15, x_out, half_w + 0.1, 0.0, 6, 0.4],
+		[x_in + 0.25, x_out, half_w, 0.5, 6, 1.4],
+		[x_in + 0.45, x_out, half_w - 0.1, 1.05, 5, 1.6],
+		[x_in + 0.55, x_out, half_w - 0.15, 1.6, 5, 1.6],
+		[face_x - 0.1, x_out, half_w - 0.2, 2.15, 4, 1.8],
+		[face_x - 0.05, x_out, half_w - 0.3, 2.6, 3, 1.8],
+	]
+	for l in layers:
+		for i in int(l[4]):
+			var px: float = rng.randf_range(l[0], l[1])
+			var pz: float = door_z + ((i + 0.5) / float(l[4]) - 0.5) * 2.0 * float(l[2]) + rng.randf_range(-0.12, 0.12)
+			var tip: float = l[5]
+			var seat := MeshInstance3D.new()
+			seat.mesh = meshes[rng.randi() % meshes.size()]
+			seat.transform = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-tip, tip),
+				rng.randf_range(-PI, PI), rng.randf_range(-tip, tip))), Vector3(px, l[3], pz))
+			heap.add_child(seat)
+	# The broken doors: one fallen in, lying across the foot of the heap; one hanging off its top
+	# hinge at the north jamb.
+	var leaf := Color(0.07, 0.07, 0.09)
+	var leaf_w := half_w - 0.02
+	Geo.deco(root, Vector3(face_x - 0.55, 0.45, door_z + 0.35),
+		Vector3(0.06, CINEMA_EXIT_H - 0.1, leaf_w), leaf, 0.0, Basis.from_euler(Vector3(0.25, 0.3, 1.25)))
+	Geo.deco(root, Vector3(face_x - 0.12, CINEMA_EXIT_H * 0.55, door_z - half_w + 0.45),
+		Vector3(0.06, CINEMA_EXIT_H - 0.1, leaf_w), leaf, 0.0, Basis.from_euler(Vector3(0.35, -0.45, 0.08)))
+
+
+## The theatre model's seat meshes: loose, broken, torn and intact (for the heaps of ripped-out seats).
+func _seat_meshes() -> Array[Mesh]:
+	var meshes: Array[Mesh] = []
+	for prefix in ["SeatLoose", "SeatBroken", "SeatTorn", "Seat_"]:
+		var mi := theatre_model.find_child(prefix + "*", true, false) as MeshInstance3D
+		if mi and mi.mesh:
+			meshes.append(mi.mesh)
+	return meshes
 
 
 ## Orange tiles with a white diagonal grid (the alcove walls), in world space so it lines up
@@ -618,11 +697,7 @@ func _seat_blockade(xi: float) -> void:
 	body.add_child(cs)
 	body.position = Vector3(cx, height * 0.5, zc)
 	nav.add_child(body)
-	var meshes: Array[Mesh] = []
-	for prefix in ["SeatLoose", "SeatBroken", "SeatTorn", "Seat_"]:
-		var mi := theatre_model.find_child(prefix + "*", true, false) as MeshInstance3D
-		if mi and mi.mesh:
-			meshes.append(mi.mesh)
+	var meshes := _seat_meshes()
 	if meshes.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()

@@ -18,6 +18,7 @@ const SHOTS := [
 	["alcove_from_door", Vector3(-2.2, 0.1, 30.95), Vector3(2.6, 1.5, 31.4)],
 	["alcove_to_cineplex", Vector3(-1.6, 0.1, 29.3), Vector3(0.6, 1.0, 40.0)],
 	["alcove_from_cineplex", Vector3(0.0, 0.1, 37.5), Vector3(-0.4, 1.3, 30.0)],
+	["alcove_choked_doorway", Vector3(-1.6, 0.1, 32.8), Vector3(2.6, 1.3, 30.95)],
 ]
 
 
