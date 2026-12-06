@@ -36,6 +36,15 @@ func _listen(game) -> void:
 		was[[p]] = stream
 
 
+## Stops a player the test itself silences and marks it silent, so whatever it plays next is
+## heard as a new sound. A machine may replay on the very frame the test stops it, and a
+## restart's position need not read lower than the last one seen, so the position check alone
+## would miss it.
+func _silence(p) -> void:
+	p.stop()
+	was[p] = -1.0
+
+
 func _process(delta: float) -> bool:
 	var game = root.get_node("/root/Game")
 	game.cheats_used = true
@@ -66,7 +75,7 @@ func _process(delta: float) -> bool:
 			var expect := ["perk_jingle_second_chance"] if not game.power_on else []
 			_check(game.power_on or heard == expect, "unpowered machines stay quiet, Second Chance plays %s" % str(heard))
 			for m in machines:
-				m.voice.stop()
+				_silence(m.voice)
 			game.power_on = true
 			game.power_turned_on.emit()
 			heard = []
@@ -82,7 +91,7 @@ func _process(delta: float) -> bool:
 			want.sort()
 			_check(heard == want, "powered: each machine plays its own jingle %s" % str(heard))
 			for m in machines:
-				m.voice.stop()
+				_silence(m.voice)
 				m.jingle_timer = 100.0
 			step = 3
 		3:  # buy each perk
@@ -90,6 +99,11 @@ func _process(delta: float) -> bool:
 				step = 5
 				return false
 			var m = machines[idx]
+			# Headless audio runs far slower than --fixed-fps game time, so no sound ends during
+			# the test: free the shared pool, or the last buy's drink finds every voice busy.
+			for sp in game.audio._sfx_players:
+				_silence(sp)
+			_silence(m.vend_voice)
 			game.points = 50000
 			heard = []
 			m.interact(p)
@@ -100,7 +114,7 @@ func _process(delta: float) -> bool:
 			# The vend and the jingle start together, so their order is not checked.
 			var ok: bool = heard.size() == 4 and heard[0] == "purchase" and heard[3] == "perk_drink" 				and heard.has("perk_vend") and heard.has("perk_jingle_" + m.perk_id)
 			_check(ok and p.has_perk(m.perk_id), "buying %s: %s" % [m.perk_id, str(heard)])
-			m.voice.stop()
+			_silence(m.voice)
 			idx += 1
 			step = 3
 		5:
