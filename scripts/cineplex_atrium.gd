@@ -13,6 +13,7 @@ extends RefCounted
 ## sculptures and soda island.
 
 const Geo := preload("res://scripts/geo.gd")
+const CineTex := preload("res://scripts/cine_textures.gd")
 
 const GROUND_Y := -5.5   ## the lobby floor; the upper level is at y 0
 const ATRIUM_R := 8.5    ## radius of the opening in the upper floor
@@ -25,7 +26,7 @@ const ESC_TOP_DEG := 270.0
 const ESC_HEADING_DEG := 110.0
 const ESC_PITCH_DEG := 30.0
 
-const C_PURPLE := Color(0.3, 0.1, 0.23)
+const C_PURPLE := Color(0.3, 0.12, 0.18)  ## the plum-maroon walls (photos)
 const C_CREAM := Color(0.93, 0.83, 0.55)
 const C_GOLD := Color(0.95, 0.72, 0.22)
 const C_CEIL := Color(0.03, 0.05, 0.14)
@@ -73,6 +74,8 @@ func _m(color: Color, glow := 0.0, metal := 0.0, rough := 0.7, alpha := 1.0) -> 
 	m.albedo_color = Color(color.r, color.g, color.b, alpha)
 	m.metallic = metal
 	m.roughness = rough
+	if glow == 0.0 and alpha == 1.0 and metal == 0.0 and Geo.plastered.has(color.to_html()):
+		CineTex.plaster_on(m)
 	if alpha < 1.0:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -161,41 +164,15 @@ func _solid(size: Vector3, pos: Vector3, basis := Basis.IDENTITY, layer := 1) ->
 	(nav if layer == 1 else root).add_child(body)
 
 
-## The speckled cinema carpet: dark, with flecks of blue, purple, teal and grey. World-mapped, so
-## any floor shape can use it.
+## The confetti cinema carpet (Mikey's photos): see cine_textures.gd. World-mapped, so any floor
+## shape can use it.
 func _carpet_mat() -> StandardMaterial3D:
-	if _carpet:
-		return _carpet
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.07, 0.065, 0.09))
-	var flecks := [Color(0.25, 0.3, 0.6), Color(0.4, 0.2, 0.45), Color(0.15, 0.4, 0.45), Color(0.4, 0.4, 0.42), Color(0.55, 0.45, 0.2)]
-	for i in 420:
-		img.set_pixel(rng.randi() % 64, rng.randi() % 64, flecks[rng.randi() % flecks.size()])
-	_carpet = StandardMaterial3D.new()
-	_carpet.albedo_texture = ImageTexture.create_from_image(img)
-	_carpet.uv1_triplanar = true
-	_carpet.uv1_world_triplanar = true
-	_carpet.uv1_scale = Vector3(0.45, 0.45, 0.45)
-	_carpet.roughness = 1.0
-	return _carpet
+	return CineTex.carpet()
 
 
+## The cream and terracotta checkerboard tile at the escalator's foot (photos).
 func _checker_mat() -> StandardMaterial3D:
-	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
-	img.set_pixel(0, 0, Color(0.9, 0.9, 0.88))
-	img.set_pixel(1, 1, Color(0.9, 0.9, 0.88))
-	img.set_pixel(1, 0, Color(0.08, 0.08, 0.09))
-	img.set_pixel(0, 1, Color(0.08, 0.08, 0.09))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(0.83, 0.83, 0.83)  # 0.6 m tiles
-	m.roughness = 0.35
-	return m
+	return CineTex.checker(Color(0.86, 0.78, 0.62), Color(0.58, 0.33, 0.2))
 
 
 ## A band of wall around the atrium (r from c), from y0 to y1, facing in or out.

@@ -6,7 +6,7 @@ extends RefCounted
 ## one adds its invisible wall.
 
 const C_POST := Color(0.98, 0.78, 0.1)
-const C_MESH := Color(0.45, 0.07, 0.13)
+const C_MESH := Color(0.4, 0.1, 0.18)  ## plum wire (photos)
 const C_STEEL := Color(0.78, 0.8, 0.84)
 const POST_EVERY := 1.2
 const KICK := 0.1  ## kick band height
@@ -110,22 +110,17 @@ static func _mat(kind: String) -> StandardMaterial3D:
 			m.roughness = 0.3
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"mesh":
-			# A fine square wire grid: the texture's lines are opaque and the gaps cut out.
-			var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-			img.fill(Color(1, 1, 1, 0))
-			for i in 32:
-				for j in 4:
-					img.set_pixel(i, j, Color.WHITE)
-					img.set_pixel(j, i, Color.WHITE)
-			m.albedo_texture = ImageTexture.create_from_image(img)
+			# Diamond wire mesh (photos): the wires opaque, the gaps cut out.
+			m.albedo_texture = preload("res://scripts/cine_textures.gd").diamond_mesh()
 			m.albedo_color = C_MESH
 			m.metallic = 0.1
 			m.roughness = 0.5
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.5
 			m.uv1_triplanar = true
-			m.uv1_scale = Vector3(14, 14, 14)
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(7, 7, 7)  # 0.14 m diamonds
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_mats[kind] = m
 	return m

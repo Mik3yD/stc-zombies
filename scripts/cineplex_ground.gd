@@ -14,7 +14,7 @@ extends "res://scripts/cineplex_walkway.gd"
 
 const C_STEEL := Color(0.7, 0.71, 0.74)
 const C_RED := Color(0.75, 0.08, 0.1)
-const C_WALL := Color(0.32, 0.12, 0.26)  ## level_builder.gd's C_CINEPLEX_WALL
+const C_WALL := Color(0.3, 0.12, 0.18)  ## level_builder.gd's C_CINEPLEX_WALL
 const C_ALCOVE_WALL := Color(0.93, 0.85, 0.62)  ## the staff alcove's cream walls (Mikey's photo)
 const C_STAFF_WALL := Color(0.72, 0.73, 0.74)  ## its grey east wall
 const WALL_T := 0.4

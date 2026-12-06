@@ -122,7 +122,7 @@ const SCREEN_GLOW := 0.08        ## the screen's own glow outside the beam
 const BEAM_ROWS := ["F", "G", "H", "I", "J", "K", "L"]  ## seat rows under the beam, which cast no shadow
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
-const C_CINEPLEX_WALL := Color(0.32, 0.12, 0.26)
+const C_CINEPLEX_WALL := Color(0.3, 0.12, 0.18)  ## plum-maroon, from the photos
 ## The mall's flooded lower level is not built yet (stages 3-5 come after the Cineplex): nowhere is
 ## in it or in its water. Kept for game.gd's lower-level hordes and water slowdown.
 static func in_lower_level(_pos: Vector3) -> bool:
@@ -141,6 +141,9 @@ var theatre_model: Node3D  ## the theatre room model (its seat meshes are reused
 func build(root_node: Node3D, nav_region: NavigationRegion3D) -> void:
 	root = root_node
 	nav = nav_region
+	# The cineplex's big painted surfaces get the plaster texture.
+	for c: Color in [C_CINEPLEX_WALL, C_ALCOVE_WALL, C_RISER, Walkway.C_CEIL, Walkway.C_UNDERSIDE, Ground.C_STAFF_WALL]:
+		Geo.plastered[c.to_html()] = true
 	_theatre()
 	_cineplex()
 

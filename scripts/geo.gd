@@ -2,6 +2,10 @@ extends RefCounted
 ## Small helpers for building greybox geometry in code.
 
 static var _mats := {}
+## Colours (to_html) whose materials get the painted plaster texture: the cineplex's big wall and
+## ceiling colours (registered by level_builder.gd).
+static var plastered := {}
+const CineTex := preload("res://scripts/cine_textures.gd")
 
 
 static func mat(color: Color, glow := 0.0) -> StandardMaterial3D:
@@ -11,6 +15,8 @@ static func mat(color: Color, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = 0.85
+	if glow == 0.0 and plastered.has(color.to_html()):
+		CineTex.plaster_on(m)
 	if glow > 0.0:
 		m.emission_enabled = true
 		m.emission = color
