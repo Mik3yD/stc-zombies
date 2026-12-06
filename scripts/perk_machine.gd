@@ -32,6 +32,14 @@ func _ready() -> void:
 	build_dispenser(self, c, sign_mat)
 	var l := Geo.label(self, "%s\n%s\n%d" % [info["name"], info["desc"], info["cost"]], Vector3(0, 3.12, -0.75), 30, Color.WHITE)
 	l.rotation.y = PI
+	# The perk's name on the dispenser's touch screen, wrapped to fit it.
+	var scr := Geo.label(self, info["name"], Vector3(0, 1.48, -0.675), 40, Color.WHITE)
+	scr.rotation.y = PI
+	scr.pixel_size = 0.002
+	scr.outline_size = 10
+	scr.outline_modulate = c.darkened(0.6)
+	scr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scr.width = 0.44 / scr.pixel_size
 	light = Geo.light(self, Vector3(0, 1.8, -1.6), c, 1.5, 4.0)
 	light.visible = not info["power"]
 	if not info["power"]:
