@@ -331,6 +331,50 @@ func _walkway_underside() -> void:
 	var m := _m(C_UNDERSIDE, 0.0, 0.0, 0.9).duplicate() as StandardMaterial3D
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh(st.commit(), m, Vector3.ZERO)
+	_downlights(poly, -SLAB_T, 2.6, 0.8)
+
+
+## Rows of small recessed downlights (photos) in a ceiling over the floor plan poly, whose
+## underside is at y: lit warm-white discs in thin dark trims, every spacing metres, at least
+## margin in from its edges. Looks only (one multimesh each), no light cast.
+func _downlights(poly: PackedVector2Array, y: float, spacing: float, margin: float) -> void:
+	var inner := Geometry2D.offset_polygon(poly, -margin, Geometry2D.JOIN_MITER)
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for p: Vector2 in poly:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var spots: Array = []
+	var x := lo.x + spacing * 0.5
+	while x < hi.x:
+		var z := lo.y + spacing * 0.5
+		while z < hi.y:
+			for r: PackedVector2Array in inner:
+				if Geometry2D.is_point_in_polygon(Vector2(x, z), r):
+					spots.append(Vector2(x, z))
+					break
+			z += spacing
+		x += spacing
+	if spots.is_empty():
+		return
+	for part: Array in [[0.11, 0.02, _m(Color(0.05, 0.05, 0.06), 0.0, 0.5, 0.5)], [0.075, 0.03, _m(Color(1.0, 0.93, 0.8), 3.0)]]:
+		var cm := CylinderMesh.new()
+		cm.top_radius = part[0]
+		cm.bottom_radius = part[0]
+		cm.height = part[1]
+		cm.radial_segments = 12
+		cm.rings = 1
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = cm
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, _at(spots[i], y - 0.005)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = part[2]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mmi)
 
 
 # ---------------------------------------------------------------- escalators

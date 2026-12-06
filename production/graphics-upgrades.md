@@ -9,7 +9,7 @@ Brand names and logos stay generic (lookalike shapes, colours and lighting; no r
 | 2 | Auditorium numbers: silver figures, warm wall washes, marquee boxes; warmer ambient light | Done |
 | 3 | Metals: brushed-steel texture on pillars, counters, rails; something for chrome to reflect | Done |
 | 4 | Number tone: greyer, more metallic silver | Done |
-| 5 | Ceilings: recessed downlights under the walkway and overhangs | |
+| 5 | Ceilings: recessed downlights under the walkway and overhangs | Done |
 | 6 | Drink island floor: curved grey tile ring with grout | |
 | 7 | Snack bar menu boards: glowing yellow combo and blue menu screens (generic) | |
 | 8 | Snack bar counter: stainless front, white stone top, till screens | |

@@ -872,6 +872,7 @@ func _hall_ceiling() -> void:
 func landing_dressing(span: Array, front: Array, pillars: Array, rooms: Array) -> void:
 	var black := _m(Color(0.05, 0.04, 0.07), 0.0, 0.0, 0.85)
 	_prism(overhang_polygon(span, front), GROUND_Y + OVERHANG_Y0, GROUND_Y + OVERHANG_Y1, black)
+	_downlights(overhang_polygon(span, front), GROUND_Y + OVERHANG_Y0, 1.8, 0.4)
 	var apoly := atrium_polygon()
 	var lobby := ground_polygon()
 	var maroon := _m(Color(0.42, 0.12, 0.2), 0.05, 0.0, 0.7)
