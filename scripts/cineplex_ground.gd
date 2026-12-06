@@ -380,11 +380,7 @@ func _drinks_station() -> void:
 	_arc_wall(r_front, a0, a1, hdr_lo, hdr_hi, white)
 	_arc_floor(r_back, r_front, a0, a1, hdr_lo, soffit)
 	_arc_floor(r_back, r_front, a0, a1, hdr_hi, white)
-	_arc_floor(ISLAND_R, ISLAND_R + 2.1, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.012, _two_sided(_m(Color(0.33, 0.33, 0.35), 0.0, 0.1, 0.5)))
-	var grout := _m(Color(0.2, 0.2, 0.21))
-	for r: float in [ISLAND_R + 0.7, ISLAND_R + 1.4]:
-		_arc_floor(r - 0.015, r + 0.015, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.016, grout)
-	_arc_floor(ISLAND_R + 2.06, ISLAND_R + 2.14, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.016, _m(Color(0.6, 0.6, 0.62), 0.0, 0.7, 0.3))
+	_tile_ring(ISLAND_R, 3, 0.7, GROUND_Y + 0.012)
 	# Swirls along the header: wavy ribbons in fruit colours.
 	var ribbons := [[Color(0.85, 0.12, 0.12), 0.0, 0.16], [Color(0.95, 0.6, 0.1), 1.9, 0.12], [Color(0.25, 0.7, 0.25), 3.6, 0.1], [Color(0.25, 0.45, 0.9), 5.0, 0.09]]
 	var seg := 2.0
@@ -497,6 +493,47 @@ func _arc_wall(r: float, a0: float, a1: float, y0: float, y1: float, mat: Materi
 
 
 ## A flat curved band round ISLAND from radius r0 to r1, from angle a0 to a1 (degrees), at height y.
+## The glossy tile ring all round the island (photos): rows of tiles row_w deep from radius r0,
+## about as long as they are deep, light and dark grey alternating, in thin dark grout, with a
+## steel edge strip round the outside.
+func _tile_ring(r0: float, rows: int, row_w: float, y: float) -> void:
+	var tiles := [_two_sided(_m(Color(0.6, 0.6, 0.62), 0.0, 0.0, 0.2)), _two_sided(_m(Color(0.29, 0.29, 0.31), 0.0, 0.0, 0.2))]
+	var grout := _m(Color(0.12, 0.12, 0.13))
+	var sts := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]
+	for st: SurfaceTool in sts:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := 0.012  # half the grout's width
+	for row in rows:
+		var ra := r0 + row * row_w
+		var rb := ra + row_w
+		var n := int(round(TAU * (ra + rb) * 0.5 / row_w))
+		var step := 360.0 / n
+		for k in n:
+			var a0 := k * step + (step * 0.5 if row % 2 == 1 else 0.0)
+			var gd := rad_to_deg(g / ra)
+			_ring_quad(sts[(k + row) % 2], ra + g, rb - g, a0 + gd, a0 + step - gd, y)
+			_ring_quad(sts[2], ra, rb, a0 - gd, a0 + gd, y + 0.001)
+		_ring_quad(sts[2], rb - g, rb + g, 0.0, 360.0, y + 0.001)
+	for i in 3:
+		_mesh(sts[i].commit(), tiles[i] if i < 2 else grout, Vector3.ZERO)
+	var edge := SurfaceTool.new()
+	edge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var re := r0 + rows * row_w
+	_ring_quad(edge, re, re + 0.06, 0.0, 360.0, y + 0.002)
+	_mesh(edge.commit(), _m(Color(0.7, 0.71, 0.74), 0.0, 0.7, 0.3), Vector3.ZERO)
+
+
+## A piece of ring round the island from radius r0 to r1 and angle a0 to a1 (degrees), at y.
+func _ring_quad(st: SurfaceTool, r0: float, r1: float, a0: float, a1: float, y: float) -> void:
+	var n := maxi(1, int((a1 - a0) / 4.0))
+	for k in n:
+		var da := _dir(lerpf(a0, a1, float(k) / n))
+		var db := _dir(lerpf(a0, a1, float(k + 1) / n))
+		for v: Vector2 in [ISLAND + da * r0, ISLAND + da * r1, ISLAND + db * r1, ISLAND + da * r0, ISLAND + db * r1, ISLAND + db * r0]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(_at(v, y))
+
+
 func _arc_floor(r0: float, r1: float, a0: float, a1: float, y: float, mat: Material) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
