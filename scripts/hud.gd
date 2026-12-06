@@ -166,6 +166,7 @@ func _ready() -> void:
 	community_label = _label(root, "", 18, Color(0.75, 0.9, 1.0, 0.85))
 	_place(community_label, Vector2(1, 0), Vector2(-520, 16), Vector2(500, 30))
 	community_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	community_label.visible = Game.kill_counter.enabled()
 	_on_community(Game.kill_counter.total, Game.kill_counter.online)
 
 	help_label = _label(root, "WASD move · Shift sprint · Space jump · Mouse aim/fire · R reload\nE use/buy (hold to rebuild) · V knife · Q or 1/2 switch gun · Esc free mouse", 18, Color(1, 1, 1, 0.75))
@@ -393,7 +394,7 @@ func _on_game_over(r: int) -> void:
 func _draw_game_over() -> void:
 	var r := game_over_round
 	game_over_label.text = "GAME OVER\n\nYou survived %d round%s\nKills: %d   Headshots: %d\n%s\n\n%s" % [
-		r, "" if r == 1 else "s", Game.kills, Game.headshots, _community_text(), _again_text()]
+		r, "" if r == 1 else "s", Game.kills, Game.headshots, _community_text() if Game.kill_counter.enabled() else "", _again_text()]
 
 
 func _again_text() -> String:

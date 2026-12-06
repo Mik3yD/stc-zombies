@@ -9,9 +9,21 @@ extends SceneTree
 ## the joiner is charged and delivered; a zombie's hit on the joiner's player reaches the joiner;
 ## the joiner goes down and the host's player revives them; a door the host opens opens for the
 ## joiner; the zombie's death and a message reach the joiner; both down is game over on both.
+##
+## Online (room codes, stage 6): add "relay" and the relay's address, with a relay running
+## (tools/run_net_test.sh relay starts one):
+##   ... -s res://tests/net_test.gd -- host relay --relay=ws://127.0.0.1:8092
+##   ... -s res://tests/net_test.gd -- join relay --relay=ws://127.0.0.1:8092
+## The host makes a room and leaves its code in ROOM_FILE; the joiner first tries a code that
+## can't exist (and must be told so), then joins with the real one. The checks are the same.
 
 const TIMEOUT := 90.0
+const ROOM_FILE := "user://net_test_room.txt"
 var role := ""
+var relay := false
+var relay_stage := 0  ## joiner: 0 try a bad code, 1 waiting to be refused, 2 joining the real room
+var refused := ""
+var started_at := 0
 var game
 var t := 0.0
 var step := 0
@@ -25,13 +37,20 @@ var messages: Array = []
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	role = args[0] if args.size() > 0 else "host"
+	relay = "relay" in args
+	started_at = int(Time.get_unix_time_from_system())
 
 
 ## On the first frame (the Game autoload isn't in the tree yet in _initialize).
 func _start() -> void:
 	game = root.get_node("/root/Game")
 	game.message.connect(func(m: String): messages.append(m))
-	if role == "host":
+	if relay:
+		game.net.connection_lost.connect(func(r: String): refused = r)
+		if role == "host":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(ROOM_FILE))
+			print("[host] making a room ", game.net.host_online())
+	elif role == "host":
 		print("[host] hosting ", game.net.host_game())
 	else:
 		print("[join] joining ", game.net.join_game("127.0.0.1"))
@@ -80,6 +99,10 @@ func _mate() -> Node3D:
 # ---------------------------------------------------------------- host
 func _host() -> void:
 	if step == 0:
+		if relay and game.net.room_code() != "" and not FileAccess.file_exists(ROOM_FILE):
+			var code: String = game.net.room_code()
+			check(code.length() == 4 and game.net.is_relay(), "the relay made a room (%s)" % code)
+			FileAccess.open(ROOM_FILE, FileAccess.WRITE).store_string(code)
 		if game.net.roster.size() == 2:
 			game.net.start_session()
 			next()
@@ -165,6 +188,9 @@ func _host() -> void:
 
 # ---------------------------------------------------------------- joiner
 func _join() -> void:
+	if relay and relay_stage < 3:
+		_join_room()
+		return
 	if not (game.running or game.is_game_over) or game.player == null:
 		return
 	var me = game.player
@@ -226,3 +252,21 @@ func _join() -> void:
 		9:
 			if step_t > 0.5:
 				finish()
+
+
+## Joiner, online: a made-up code is refused with a reason, then the host's code gets in.
+func _join_room() -> void:
+	match relay_stage:
+		0:
+			print("[join] trying a code that can't exist ", game.net.join_online("AAAA"))
+			relay_stage = 1
+		1:
+			if refused != "":
+				check(refused.contains("AAAA") and not game.net.is_online(), "a wrong code is refused: %s" % refused)
+				relay_stage = 2
+		2:
+			var path := ProjectSettings.globalize_path(ROOM_FILE)
+			if FileAccess.file_exists(ROOM_FILE) and FileAccess.get_modified_time(path) >= started_at - 2:
+				var code := FileAccess.get_file_as_string(ROOM_FILE).strip_edges()
+				print("[join] joining room %s " % code, game.net.join_online(code.to_lower()))
+				relay_stage = 3

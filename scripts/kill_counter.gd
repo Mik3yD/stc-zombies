@@ -9,6 +9,8 @@ extends Node
 ## player's PC) and sent with the next report or the next start; the game plays normally offline.
 ##
 ## data/kill_counter.json:
+##   enabled           false = switched off: no requests, nothing saved, nothing shown (off for now;
+##                     the feature returns in a later phase)
 ##   server_url        base URL of the kill counter server
 ##   unlock_total      community total at which the lower level unlocks for everyone
 ##   timeout_seconds   a request that takes longer counts as offline
@@ -19,7 +21,7 @@ signal total_changed(total: int, online: bool)
 signal unlock_reached
 
 const CONFIG_PATH := "res://data/kill_counter.json"
-const DEFAULTS := {"server_url": "http://127.0.0.1:8787", "unlock_total": 1000000, "timeout_seconds": 5.0}
+const DEFAULTS := {"enabled": false, "server_url": "http://127.0.0.1:8787", "unlock_total": 1000000, "timeout_seconds": 5.0}
 const PENDING_PATH := "user://kill_counter_pending.json"
 
 var config: Dictionary = {}
@@ -34,8 +36,15 @@ var _busy := false
 
 func _ready() -> void:
 	config = _load_config()
+	if not enabled():
+		return
 	pending = _load_pending()
 	sync()
+
+
+## False while the community counter is switched off in data/kill_counter.json.
+func enabled() -> bool:
+	return bool(config.get("enabled", false))
 
 
 ## Total needed to unlock the lower level.
@@ -53,6 +62,8 @@ func pending_kills() -> int:
 
 ## Records a finished run and sends it with any earlier unsent runs.
 func report(kills: int, round_number: int) -> void:
+	if not enabled():
+		return
 	if kills > 0:
 		pending.append({"kills": kills, "round": maxi(round_number, 1)})
 		_save_pending()  # before sending, so a crash or quit mid-request loses nothing
@@ -62,7 +73,7 @@ func report(kills: int, round_number: int) -> void:
 
 ## Sends pending runs if there are any, otherwise just reads the total.
 func sync() -> void:
-	if _busy:
+	if _busy or not enabled():
 		return
 	_busy = true
 	var http := HTTPRequest.new()

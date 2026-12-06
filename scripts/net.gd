@@ -12,12 +12,15 @@ extends Node
 ## Teammates and zombies on screen are "puppets": they show what the network says, smoothed.
 ##
 ## Finding games: the host announces itself on the Wi-Fi (a small UDP broadcast, BEACON_PORT, once
-## a second); the menu lists what it hears. Room codes for online play (later) replace only that
-## and the address joined; everything below stays the same.
+## a second); the menu lists what it hears.
+## Online (room codes): host_online() / join_online(code) swap the Wi-Fi connection for
+## scripts/relay_peer.gd, which goes through the relay server (tools/relay/, data/coop_tuning.json
+## relay_url). Only the connection changes; everything below stays the same.
 ##
 ## Objects are known by number: interactables in the order the level builds them (the same on
 ## every device), zombies and power-ups by the number the host gives them, players by join slot.
 
+const RelayPeerScript := preload("res://scripts/relay_peer.gd")
 const PORT := 24680
 const BEACON_PORT := 24681
 ## A joiner running a different version of these messages can't join.
@@ -65,6 +68,7 @@ var _found := {}  ## "ip:port" -> [info, msec last heard]
 var _hold_target := -1
 var _hold_acc := 0.0
 var _hold_timer := 0.0
+var _room_shown := ""  ## the room code the lobby last showed (online host)
 
 
 func _ready() -> void:
@@ -72,8 +76,8 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func(): _lost("Couldn't reach the host"))
-	multiplayer.server_disconnected.connect(func(): _lost("The host left the game"))
+	multiplayer.connection_failed.connect(func(): _lost(_relay_reason("Couldn't reach the host")))
+	multiplayer.server_disconnected.connect(func(): _lost(_relay_reason("The host left the game")))
 
 
 # ---------------------------------------------------------------- state
@@ -125,6 +129,73 @@ func host_game(player_name := "P1") -> Error:
 	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
 	lobby_changed.emit()
 	return OK
+
+
+## Starts an online game: asks the relay server for a room. lobby_changed fires when the room code
+## (room_code()) is ready; connection_lost if the server can't be reached. OK, or the error.
+func host_online(player_name := "P1") -> Error:
+	leave()
+	var peer = RelayPeerScript.new()
+	var err: Error = peer.create_room(relay_url(), int(Game.coop_value("max_players")))
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.HOST
+	my_slot = 0
+	roster = {1: {"slot": 0, "name": player_name}}
+	_room_shown = ""
+	lobby_changed.emit()
+	return OK
+
+
+## Joins the online game with this room code. Joined once lobby_changed fires with this device in
+## the roster; connection_lost (with the reason, e.g. no such code) if not.
+func join_online(code: String) -> Error:
+	leave()
+	var peer = RelayPeerScript.new()
+	var err: Error = peer.join_room(relay_url(), code)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.CLIENT
+	return OK
+
+
+## True while the game goes through the relay server (room codes) rather than the Wi-Fi.
+func is_relay() -> bool:
+	return multiplayer.multiplayer_peer is RelayPeerScript
+
+
+## The online room's code ("" on the Wi-Fi, or until the relay has made the room).
+func room_code() -> String:
+	return multiplayer.multiplayer_peer.room_code if is_relay() else ""
+
+
+## The relay server's address: --relay=<url> on the command line, else data/coop_tuning.json.
+static func relay_url() -> String:
+	for a: String in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if a.begins_with("--relay="):
+			return a.trim_prefix("--relay=")
+	return str(Game.coop_value("relay_url"))
+
+
+func _relay_reason(fallback: String) -> String:
+	if is_relay() and multiplayer.multiplayer_peer.error != "":
+		return multiplayer.multiplayer_peer.error
+	return fallback
+
+
+## Host online: show the room code once it arrives, and notice the relay connection dropping (the
+## Wi-Fi host has no such connection to lose, so Godot has no signal for it).
+func _poll_relay() -> void:
+	if not is_host() or not is_relay():
+		return
+	var peer = multiplayer.multiplayer_peer
+	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		_lost(peer.error if peer.error != "" else "Lost the connection to the game server")
+	elif peer.room_code != _room_shown:
+		_room_shown = peer.room_code
+		lobby_changed.emit()
 
 
 ## This device's address on the local network (e.g. 192.168.1.20), for joiners to type in when
@@ -663,6 +734,7 @@ func _restart() -> void:
 # ---------------------------------------------------------------- snapshots
 func _physics_process(delta: float) -> void:
 	_poll_lan(delta)
+	_poll_relay()
 	if not in_session or not Game.running:
 		return
 	if is_client() and _hold_target >= 0:

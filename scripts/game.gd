@@ -43,7 +43,8 @@ const LOWER_LEVEL_DEFAULTS := {"water_speed": 1.0, "horde_every": 0, "horde_size
 const COOP_CONFIG := "res://data/coop_tuning.json"
 const COOP_DEFAULTS := {"max_players": 4, "zombie_count_mult": [1.0, 1.5, 2.0, 2.5], "bleed_out_seconds": 30.0,
 	"revive_seconds": 4.0, "revive_health": 1.0, "respawn_points_floor": 500,
-	"colors": ["#4da6ff", "#ff5a5a", "#5aff7a", "#ffd24d"]}
+	"colors": ["#4da6ff", "#ff5a5a", "#5aff7a", "#ffd24d"],
+	"relay_url": "wss://stc-zombies-relay.fly.dev"}
 const START_POINTS := 500
 
 const MAX_ALIVE := 24

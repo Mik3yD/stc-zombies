@@ -1,5 +1,6 @@
 extends Control
-## Start menu: play alone, host a game on the Wi-Fi, or join one (production/multiplayer-plan.md).
+## Start menu: play alone, host a game on the Wi-Fi or join one, or play online with a room code
+## (production/multiplayer-plan.md).
 ## Joiners see the games announced on their Wi-Fi and tap one; typing the host's address is the
 ## fallback for networks that block the announcement.
 
@@ -8,6 +9,7 @@ var status: Label
 var buttons: VBoxContainer
 var games_box: VBoxContainer
 var ip_field: LineEdit
+var code_field: LineEdit
 var _view := "main"
 
 
@@ -22,7 +24,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_CENTER)
 	col.custom_minimum_size = Vector2(520, 0)
-	col.position = Vector2(-260, -260)
+	col.position = Vector2(-260, -320)
 	col.add_theme_constant_override("separation", 14)
 	add_child(col)
 	title = _label(col, "STC ZOMBIES", 64, Color(0.8, 0.08, 0.08))
@@ -72,16 +74,18 @@ func _clear() -> void:
 	for c in games_box.get_children():
 		c.queue_free()
 	ip_field = null
+	code_field = null
 
 
 func _show_main() -> void:
 	_view = "main"
 	_clear()
 	Game.net.stop_listening()
-	status.text = "Up to 4 players on the same Wi-Fi"
+	status.text = "Up to 4 players: online with a room code, or on the same Wi-Fi"
 	_button("Play Solo", func():
 		Game.net.leave()
 		Game.restart())
+	_button("Play Online", _show_online)
 	_button("Host a Wi-Fi Game", _host)
 	_button("Join a Wi-Fi Game", _show_join)
 	var row := HBoxContainer.new()
@@ -120,6 +124,56 @@ func _host() -> void:
 		return
 	_view = "lobby"
 	_refresh()
+
+
+## Online: make a room (and share its code) or type a friend's code.
+func _show_online() -> void:
+	_view = "online"
+	_clear()
+	status.text = "Play with friends anywhere: one makes a room, the others type its code"
+	_button("Create a Room", _host_online)
+	code_field = LineEdit.new()
+	code_field.placeholder_text = "Room code"
+	code_field.max_length = 8
+	code_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_field.custom_minimum_size = Vector2(0, 64)
+	code_field.add_theme_font_size_override("font_size", 32)
+	code_field.text_changed.connect(func(t: String):
+		var up := t.to_upper()
+		if up != t:
+			var at := code_field.caret_column
+			code_field.text = up
+			code_field.caret_column = at)
+	code_field.text_submitted.connect(func(_t: String): _join_code())
+	buttons.add_child(code_field)
+	_button("Join with Code", _join_code)
+	_button("Back", _show_main)
+
+
+func _host_online() -> void:
+	var err := Game.net.host_online()
+	if err != OK:
+		status.text = "Couldn't reach the game server (error %d)" % err
+		return
+	_view = "lobby"
+	_refresh()
+
+
+func _join_code() -> void:
+	var code := code_field.text.strip_edges().to_upper() if code_field else ""
+	if code == "":
+		status.text = "Type the room code your friend sees"
+		return
+	var err := Game.net.join_online(code)
+	if err != OK:
+		status.text = "Couldn't reach the game server (error %d)" % err
+		return
+	_view = "lobby"
+	_clear()
+	status.text = "Joining room %s..." % code
+	_button("Leave", func():
+		Game.net.leave()
+		_show_main())
 
 
 func _show_join() -> void:
@@ -175,7 +229,14 @@ func _refresh() -> void:
 	slots.sort()
 	for s: int in slots:
 		names.append("P%d%s" % [s + 1, " (you)" if s == Game.net.my_slot else ""])
-	if Game.net.is_host():
+	if Game.net.is_host() and Game.net.is_relay():
+		var code: String = Game.net.room_code()
+		if code == "":
+			status.text = "Making a room..."
+		else:
+			status.text = "ROOM CODE: %s\nFriends pick Play Online and type it\nPlayers: %s" % [code, ", ".join(names)]
+			_button("Start (%d player%s)" % [names.size(), "" if names.size() == 1 else "s"], Game.net.start_session)
+	elif Game.net.is_host():
 		var addr: String = Game.net.lan_address()
 		status.text = "Hosting on this Wi-Fi. Players: %s\nOthers pick \"Join a Wi-Fi Game\"%s" % [", ".join(names),
 			(" (address: %s)" % addr) if addr != "" else ""]

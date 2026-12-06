@@ -1,0 +1,33 @@
+# Fly.io app for the room-code relay (online co-op, production/multiplayer-plan.md stage 6).
+# Deploy from the repo root:  flyctl deploy tools/relay
+# The game connects to wss://stc-zombies-relay.fly.dev (data/coop_tuning.json relay_url).
+# Rooms live in memory, so a restart ends the games in progress; one small machine is plenty.
+
+app = "stc-zombies-relay"
+primary_region = "yyz"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    hard_limit = 2000
+    soft_limit = 1500
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
