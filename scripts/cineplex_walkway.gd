@@ -329,8 +329,8 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var n := int(length / 0.42)
 	for i in n:
 		var sp := a.lerp(b, (i + 0.5) / n)
-		_box(Vector3(1.0, 0.2, 0.4), step_m, sp + up * 0.02 + Vector3(0, 0.08, 0))
-		_box(Vector3(1.0, 0.03, 0.03), comb, sp + Vector3(0, 0.19, 0) + fwd * 0.19)
+		_box(Vector3(1.0, 0.2, 0.4), step_m, sp + up * 0.02 + Vector3(0, 0.08, 0), _facing(h))
+		_box(Vector3(1.0, 0.03, 0.03), comb, sp + Vector3(0, 0.19, 0) + fwd * 0.19, _facing(h))
 	for s: float in [-0.6, 0.6]:
 		var off := Vector3(lat.x, 0, lat.y) * s
 		_box(Vector3(0.03, 0.9, length), glass, mid + off + up * 0.5, basis)
