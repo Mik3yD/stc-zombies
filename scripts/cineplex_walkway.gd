@@ -234,7 +234,8 @@ func _atrium_edge() -> void:
 			var gap := Vector2.INF
 			if pm.distance_to(ESC_UP_TOP) < 2.4:
 				gap = ESC_UP_TOP
-			elif pm.distance_to(ESC_DOWN_TOP) < 1.4:
+			elif pm.distance_to(ESC_DOWN_TOP) < 1.4 and (pm - ESC_DOWN_TOP).dot(ESC_DOWN_HEADING) < 0.0:
+				# (only the half the landing covers: beside the escalator itself it is a drop)
 				gap = ESC_DOWN_TOP
 			if gap != Vector2.INF:
 				_rail_gaps[gap] = _rail_gaps.get(gap, []) + [wall]
@@ -363,6 +364,13 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_box(Vector3(1.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
 		_box(Vector3(1.6, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
 		_solid(Vector3(2.0, 0.2, 2.4), _at(land, -0.1), _facing(h))
+		# The landing sits out over the atrium: gold railing along its outer side, up to the
+		# escalator's glass, and across its far end out to the walkway's railing.
+		var c := top + lo
+		_gold_rail(c + lat * 0.8 - h * 2.4, c + lat * 0.8)
+		_gold_rail(c - lat * 0.2 - h * 2.4, c + lat * 0.8 - h * 2.4)
+		# Close the slot between the escalator's side and the walkway railing at the escalator's top.
+		_solid(Vector3(0.6, 2.2, 0.15), _at(c - lat * 0.95, 1.1), _facing(h))
 	if stairs:
 		# Carpeted stairs beside it, as in the photos at A and B: solid steps down to the floor, purple
 		# side panels with a straight top edge along the nosings, and the walkway's gold railing on
@@ -413,6 +421,22 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_solid_hull(pts)
 	_debris(top, top + lat * (0.375 if stairs else esc_off * 0.5), h, 3.6 if stairs else 2.0)
 
+
+## A straight run of the walkway's gold railing from a to b on the walkway's level: posts at each
+## end, top and mid rails, the dark mesh panel and an invisible 2.2 m wall, as along the atrium edge.
+func _gold_rail(a: Vector2, b: Vector2) -> void:
+	var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
+	var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
+	var u := (b - a).normalized()
+	var basis := _facing(Vector2(-u.y, u.x))
+	var pm := (a + b) * 0.5
+	var len_ := a.distance_to(b)
+	_solid(Vector3(len_ + 0.05, 2.2, 0.15), _at(pm, 1.1), basis)
+	_rod(_at(a, 0.0), _at(a, 1.08), 0.03, gold)
+	_rod(_at(b, 0.0), _at(b, 1.08), 0.03, gold)
+	_rod(_at(a, 1.06), _at(b, 1.06), 0.04, gold)
+	_rod(_at(a, 0.55), _at(b, 0.55), 0.018, gold)
+	_box(Vector3(len_, 0.88, 0.02), panel, _at(pm, 0.54), basis)
 
 ## A flat four-sided panel through the corners pts (in order), seen from both sides.
 func _quad(pts: Array, mat: StandardMaterial3D) -> void:
