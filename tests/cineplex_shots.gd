@@ -40,6 +40,7 @@ const SHOTS := [
 	["34_back_rooms_from_walkway", Vector3(6.0, 0.1, 38.5), Vector3(6.0, -4.0, 47.0)],
 	["35_under_the_stairs", Vector3(-4.5, -5.4, 55.5), Vector3(-7.0, -4.2, 48.5)],
 	["36_under_down_escalator", Vector3(16.5, -5.4, 52.5), Vector3(12.5, -4.0, 43.0)],
+	["37_stairs_side", Vector3(-0.5, -4.2, 54.0), Vector3(-6.0, -3.0, 53.0)],
 ]
 var t := 0.0
 var out_dir := ""

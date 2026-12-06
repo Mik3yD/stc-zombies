@@ -346,23 +346,78 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_box(Vector3(1.6, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
 		_solid(Vector3(2.0, 0.2, 2.4), _at(land, -0.1), _facing(h))
 	if stairs:
-		# Carpeted stairs beside it, with a gold mesh side, as in the photos at A and B.
+		# Carpeted stairs beside it, as in the photos at A and B: solid steps down to the floor, purple
+		# side panels with a straight top edge along the nosings, and the walkway's gold railing on
+		# both sides. Nothing is open underneath.
 		var so := lat * -0.6
 		var steps := int(rise / 0.18)
 		var tread := run / steps
+		var carpet := _carpet_mat()
 		for i in steps:
-			var y := -(i + 1) * rise / steps
+			var y_top := -(i + 1) * rise / steps + 0.18
 			var p := top + so + h * (tread * (i + 0.5))
-			_box(Vector3(1.6, 0.18, tread + 0.02), _carpet_mat(), _at(p, y + 0.09), _facing(h))
+			var hgt := y_top - GROUND_Y
+			_box(Vector3(1.6, hgt, tread + 0.02), carpet, _at(p, GROUND_Y + hgt * 0.5), _facing(h))
 		var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
 		var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
+		var side := _m(C_PURPLE, 0.0, 0.1, 0.7).duplicate() as StandardMaterial3D
+		side.cull_mode = BaseMaterial3D.CULL_DISABLED
+		panel = panel.duplicate() as StandardMaterial3D
+		panel.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# A point on the flight: t metres along it, lateral s from its centre, dy above the nosing line.
+		var at := func(t: float, s: float, dy: float) -> Vector3:
+			return _at(top + so + lat * s + h * t, -t * rise / run + dy)
+		var posts := maxi(2, ceili(length / 1.5) + 1)
+		for s: float in [-0.83, 0.83]:
+			# Side panel (stringer): floor up to a straight edge 0.2 above the nosings.
+			_quad([_at(top + so + lat * s, GROUND_Y), at.call(0.0, s, 0.2), at.call(run, s, 0.2), _at(top + so + lat * s + h * run, GROUND_Y)], side)
+			_rod(at.call(0.0, s, 0.2), at.call(run, s, 0.2), 0.03, gold)
+			# Railing, as on the walkway: posts, top and mid rails, dark mesh panel.
+			for k in posts:
+				var t := run * k / (posts - 1)
+				_rod(at.call(t, s, 0.2), at.call(t, s, 1.08), 0.03, gold)
+			_rod(at.call(0.0, s, 1.06), at.call(run, s, 1.06), 0.04, gold)
+			_rod(at.call(0.0, s, 0.55), at.call(run, s, 0.55), 0.018, gold)
+			_quad([at.call(0.0, s, 0.2), at.call(0.0, s, 1.04), at.call(run, s, 1.04), at.call(run, s, 0.2)], panel)
+		_ramp(_at(top + so, 0.0), _at(top + so + h * run, GROUND_Y), 2.2, up, basis)
+		# The flight's open side: an invisible wall so nobody steps off it.
 		var sa := _at(top + so - lat * 0.85, 0.0)
 		var sb := _at(top + so - lat * 0.85 + h * run, GROUND_Y)
-		_rod(sa + Vector3(0, 1.0, 0), sb + Vector3(0, 1.0, 0), 0.04, gold)
-		_box(Vector3(0.02, 0.9, length), panel, (sa + sb) * 0.5 + up * 0.5, basis)
-		_ramp(_at(top + so, 0.0), _at(top + so + h * run, GROUND_Y), 2.2, up, basis)
 		_solid(Vector3(0.1, 2.4, length), (sa + sb) * 0.5 - lat3 * 0.05 + up * 1.0, basis)
+		# Solid under the flight, below its ramp, so nothing walks or paths underneath.
+		var t_end := (rise - 0.3) * run / rise
+		var pts := PackedVector3Array()
+		for s: float in [-0.8, 0.8]:
+			pts.append(_at(top + so + lat * s, GROUND_Y))
+			pts.append(at.call(0.0, s, -0.25))
+			pts.append(_at(top + so + lat * s + h * t_end, GROUND_Y))
+			pts.append(at.call(t_end, s, -0.25))
+		_solid_hull(pts)
 	_debris(top, top + lat * (0.375 if stairs else esc_off * 0.5), h, 3.6 if stairs else 2.0)
+
+
+## A flat four-sided panel through the corners pts (in order), seen from both sides.
+func _quad(pts: Array, mat: StandardMaterial3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: Vector3 = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.add_vertex(pts[i])
+	_mesh(st.commit(), mat, Vector3.ZERO)
+
+
+## An invisible solid (layer 1, on the navmesh) shaped as the convex hull of the world points pts.
+func _solid_hull(pts: PackedVector3Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	nav.add_child(body)
 
 
 ## A walkable slope from a (top) to b (bottom), width wide, its surface on the line a-b: invisible,
