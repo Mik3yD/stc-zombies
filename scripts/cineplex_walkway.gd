@@ -341,6 +341,24 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	if not stairs:
 		_solid(Vector3(0.1, 2.4, length), mid - lat3 * 0.72 + up * 1.0, basis)
 	if not stairs:
+		# Clad its sides in steel panels from the floor up to a straight edge just above the steps, and
+		# fill underneath, so it reads as one solid flight with nothing open below it.
+		var clad := _m(Color(0.6, 0.61, 0.66), 0.03, 0.35, 0.45).duplicate() as StandardMaterial3D
+		clad.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var on := func(t: float, s: float, dy: float) -> Vector3:
+			return _at(top + lo + lat * s + h * t, -t * rise / run + dy)
+		for s: float in [-0.8, 0.8]:
+			_quad([_at(top + lo + lat * s, GROUND_Y), on.call(0.0, s, 0.22), on.call(run, s, 0.22), _at(top + lo + lat * s + h * run, GROUND_Y)], clad)
+			_rod(on.call(0.0, s, 0.22), on.call(run, s, 0.22), 0.025, _m(C_GOLD, 0.25, 0.85, 0.3))
+		_quad([_at(top + lo - lat * 0.8, GROUND_Y), _at(top + lo - lat * 0.8, 0.0), _at(top + lo + lat * 0.8, 0.0), _at(top + lo + lat * 0.8, GROUND_Y)], clad)
+		var t_end := (rise - 0.3) * run / rise
+		var pts := PackedVector3Array()
+		for s: float in [-0.8, 0.8]:
+			pts.append(_at(top + lo + lat * s, GROUND_Y))
+			pts.append(on.call(0.0, s, -0.25))
+			pts.append(_at(top + lo + lat * s + h * t_end, GROUND_Y))
+			pts.append(on.call(t_end, s, -0.25))
+		_solid_hull(pts)
 		var land := top + lo - h * 1.2
 		_box(Vector3(1.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
 		_box(Vector3(1.6, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
