@@ -440,11 +440,16 @@ func _drinks_station() -> void:
 		for k in 6:
 			var c := Color.from_hsv(fmod(0.95 + k * 0.07, 1.0), 0.7, 0.9)
 			_box(Vector3(0.1, 0.1, 0.01), _m(c, 0.4), _at(ISLAND + d * (r_back + 0.035) + Vector2(-d.y, d.x) * (-0.13 + (k % 3) * 0.13), GROUND_Y + 2.35 - floorf(k / 3.0) * 0.17), b)
-	# Light down on the station, and the wet floor signs out front.
+	# Light down on the station, and the wet floor signs: one at each end, and three round the
+	# plain soda dispenser (in front and either side of it), clear of the perk machines.
 	Geo.light(root, _at(ISLAND + _dir(BOOTH_MID) * (r_back + 1.0), hdr_lo - 0.3), Color(1.0, 0.95, 0.88), 1.4, 5.5)
-	for f: float in [-0.08, 0.5, 1.08]:
+	for f: float in [-0.08, 1.08]:
 		var d := _dir(lerpf(a0, a1, f))
 		_wet_floor_sign(ISLAND + d * (ISLAND_R + 1.85), d)
+	var plain_ang := a0 + (BOOTH.find("") + 0.5) * BOOTH_STEP
+	for c: Array in [[0.0, 1.25], [-BOOTH_STEP * 0.5, 0.95], [BOOTH_STEP * 0.5, 0.95]]:
+		var d := _dir(plain_ang + float(c[0]))
+		_wet_floor_sign(ISLAND + d * (r_back + float(c[1])), d)
 
 
 ## A yellow wet floor sign: a tall four-sided cone with WET FLOOR on the side facing face.
