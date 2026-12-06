@@ -91,8 +91,8 @@ static func cine_number(parent: Node, text: String, pos: Vector3, lb: Basis, siz
 	var shadow := _number_label(text, size, Color(0.08, 0.05, 0.07), 0)
 	shadow.transform = Transform3D(lb, pos - fwd * 0.02 + lb.x.normalized() * 0.035 - up * 0.045)
 	parent.add_child(shadow)
-	var l := _number_label(text, size, Color(0.86, 0.87, 0.91), 7)
-	l.outline_modulate = Color(0.42, 0.42, 0.47)
+	var l := _number_label(text, size, Color(0.6, 0.61, 0.65), 7)
+	l.outline_modulate = Color(0.3, 0.3, 0.34)
 	l.transform = Transform3D(lb, pos)
 	parent.add_child(l)
 	return l
