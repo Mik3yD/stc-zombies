@@ -57,17 +57,22 @@ const LANDING_A_FRONT := [Vector2(8.2, 65.8), Vector2(15.9, 62.4)]
 const LANDING_B := [13, 20]
 const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-11.1, 51.1), Vector2(-11.48, 54.96), Vector2(-11.48, 57.5)]
 ## The lobby's edge on the walkway side, from landing B round to the outer wall's east end: walls
-## under the railing (the kitchen and back rooms behind them), the snack bar's curve between
-## SNACK_ARC's ends, and the corner under the walkway's east end (LOBBY_EAST, on the outer wall).
+## under the railing (the kitchen and back rooms behind them), the snack bar's back wall right
+## under the railing (from SNACK_BACK[0] to SNACK_BACK[1]), and the corner under the walkway's
+## east end (the last point, on the outer wall).
 const LOBBY_SOUTH := [
 	Vector2(-10.56, 50.38), Vector2(-9.6, 50.3), Vector2(-6.7, 49.6), Vector2(-5.24, 49.0),
-	Vector2(-2.3, 48.55), Vector2(0.26, 44.9), Vector2(12.4, 44.1), Vector2(15.27, 43.5),
-	Vector2(23.44, 52.95), Vector2(30.44, 55.77),
+	Vector2(-2.3, 48.55), Vector2(1.1, 42.1), Vector2(5.6, 40.5), Vector2(11.5, 41.0),
+	Vector2(15.27, 43.5), Vector2(23.44, 52.95), Vector2(30.44, 55.77),
 ]
-## The snack bar's curve: centre and radius of the arc between LOBBY_SOUTH's (0.26, 44.9) and
-## (12.4, 44.1), bulging into the lobby.
-const SNACK_ARC_C := Vector2(5.844, 37.121)
-const SNACK_ARC_R := 9.576
+## The snack bar's back wall: LOBBY_SOUTH from this index to that one (the railing's line, from
+## Mikey's markup: moved back to it to open up the lobby in front of the concession island).
+const SNACK_BACK := [5, 7]
+## Where each landing's small flight of stairs comes down (on its front edge, from Mikey's markup),
+## and how wide the flights are. The rest of each front has the walkway's gold railing.
+const LANDING_A_STAIRS := Vector2(14.5, 63.0)
+const LANDING_B_STAIRS := Vector2(-10.55, 60.05)
+const LANDING_STAIRS_W := 2.0
 ## Escalator tops on the railing and the way each runs down: A-B (up from the ground floor, with
 ## stairs on its east side) in the west, E-G (down to the soda island) in the east.
 const ESC_UP_TOP := Vector2(-6.4, 48.6)
@@ -114,7 +119,7 @@ func walkway_polygon() -> PackedVector2Array:
 
 
 ## The lobby, the ground floor's playable floor: round the far wall (skipping the landings, along
-## their fronts), then back along LOBBY_SOUTH, with the snack bar's curve in it.
+## their fronts), then back along LOBBY_SOUTH.
 static func ground_polygon() -> PackedVector2Array:
 	var poly := PackedVector2Array([NORTH[1], NORTH[LANDING_A[0]]])
 	poly.append(LANDING_A_FRONT[1])
@@ -124,13 +129,7 @@ static func ground_polygon() -> PackedVector2Array:
 	for i in range(LANDING_B_FRONT.size() - 1, -1, -1):
 		poly.append(LANDING_B_FRONT[i])
 	for i in range(1, LOBBY_SOUTH.size()):
-		var p: Vector2 = LOBBY_SOUTH[i]
-		if p == LOBBY_SOUTH[6]:  # the snack bar's curve, from (0.26, 44.9) to here
-			var a0 := (LOBBY_SOUTH[5] - SNACK_ARC_C).angle()
-			var a1 := (p - SNACK_ARC_C).angle()
-			for k in range(7, 0, -1):
-				poly.append(SNACK_ARC_C + Vector2.from_angle(lerpf(a1, a0, k / 8.0)) * SNACK_ARC_R)
-		poly.append(p)
+		poly.append(LOBBY_SOUTH[i])
 	return poly
 
 

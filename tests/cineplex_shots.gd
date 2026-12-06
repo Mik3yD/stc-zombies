@@ -23,8 +23,8 @@ const SHOTS := [
 	["17_snack_bar", Vector3(2.0, -5.4, 56.0), Vector3(7.5, -3.5, 46.5)],
 	["18_front_doors", Vector3(0.0, -5.4, 61.9), Vector3(-12.0, -2.5, 69.4)],
 	["19_box_office", Vector3(-1.0, -5.4, 60.0), Vector3(-5.0, -4.0, 68.5)],
-	["20_landing_a", Vector3(12.0, -5.4, 56.5), Vector3(16.0, -3.5, 66.0)],
-	["21_landing_b", Vector3(-4.0, -5.4, 58.5), Vector3(-14.0, -3.5, 56.0)],
+	["20_landing_a", Vector3(12.0, -5.4, 57.0), Vector3(15.0, -4.0, 64.5)],
+	["21_landing_b", Vector3(-6.0, -5.4, 63.5), Vector3(-12.5, -4.0, 57.5)],
 	["22_island_perks", Vector3(15.5, -5.4, 51.0), Vector3(8.5, -4.2, 52.5)],
 	["23_mall_entrance", Vector3(22.0, -5.4, 56.0), Vector3(30.4, -4.0, 60.0)],
 	["24_pack_a_punch", Vector3(1.0, -5.4, 58.0), Vector3(0.5, -4.5, 65.0)],
@@ -38,6 +38,8 @@ const SHOTS := [
 	["32_outside_rooms_10_9", Vector3(21.0, 0.1, 30.0), Vector3(17.6, 1.4, 36.3)],
 	["33_east_lobby_exit", Vector3(16.0, 0.1, 30.0), Vector3(10.0, 1.4, 30.0)],
 	["34_back_rooms_from_walkway", Vector3(6.0, 0.1, 38.5), Vector3(6.0, -4.0, 47.0)],
+	["35_under_the_stairs", Vector3(-4.5, -5.4, 55.5), Vector3(-7.0, -4.2, 48.5)],
+	["36_under_down_escalator", Vector3(16.5, -5.4, 52.5), Vector3(12.5, -4.0, 43.0)],
 ]
 var t := 0.0
 var out_dir := ""

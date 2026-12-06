@@ -7,7 +7,7 @@ extends "res://scripts/cineplex_walkway.gd"
 ## off the two raised landings (zombies come out of 1, 3, 4 and 6 and down the steps), the glass
 ## front with its two boarded doors (zombie windows), and the landings. This builds the lobby
 ## itself: the floor, the back rooms' walls along the walkway side (LOBBY_SOUTH) and their dark
-## roof, the snack bar in its curve, the round concession island (soda fountains, Fast Hands and
+## roof, the snack bar under the railing, the round concession island (soda fountains, Fast Hands and
 ## Rapid Fire), the box office by the front doors, the closed Mall Entrance with the power switch
 ## beside it, Pack-a-Punch, a movie standee, a giant hanging gorilla, a chrome pillar with ring
 ## lights, a water station by the stairs, high-top tables and the lights. Names are generic.
@@ -119,7 +119,7 @@ func _block(size: Vector3, mat: Material, pos: Vector3, basis := Basis.IDENTITY)
 
 # ---------------------------------------------------------------- back rooms
 ## The lobby's walkway side: purple walls from the floor up to the walkway's underside along
-## LOBBY_SOUTH (and under the railing past landing B), open where the escalators come down, and a
+## LOBBY_SOUTH (and under the railing past landing B), stopping under the escalators, and a
 ## dark roof just under the walkway's level over what lies between them and the railing (the
 ## kitchen and back rooms), so nobody sees in from above.
 func _back_rooms() -> void:
@@ -128,13 +128,10 @@ func _back_rooms() -> void:
 	var lobby := ground_polygon()
 	var wall := _m(C_WALL)
 	var base := _m(Color(0.08, 0.05, 0.08))
-	var h := BACK_TOP - GROUND_Y
 	for i in chain.size() - 1:
 		var a: Vector2 = chain[i]
 		var b: Vector2 = chain[i + 1]
 		var pts: Array = [a, b]
-		if i == 6:  # the snack bar's curve
-			pts = _snack_arc(SNACK_ARC_R, 12)
 		for k in pts.size() - 1:
 			var pieces: Array = [PackedVector2Array([pts[k], pts[k + 1]])]
 			for f: PackedVector2Array in feet:
@@ -142,14 +139,27 @@ func _back_rooms() -> void:
 				for pc: PackedVector2Array in pieces:
 					kept.append_array(Geometry2D.clip_polyline_with_polygon(pc, f))
 				pieces = kept
+			# Where the escalators pass over the wall, it stops just under them (their underside).
+			var under: Array = []
+			for j in feet.size():
+				var top: Vector2 = [ESC_UP_TOP, ESC_DOWN_TOP][j]
+				var hd: Vector2 = [ESC_UP_HEADING, ESC_DOWN_HEADING][j].normalized()
+				for pc: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([pts[k], pts[k + 1]]), feet[j]):
+					var t := maxf((pc[0] - top).dot(hd), (pc[pc.size() - 1] - top).dot(hd))
+					under.append([pc, minf(BACK_TOP, -t * tan(deg_to_rad(ESC_PITCH_DEG)) - 0.25)])
+			var runs: Array = []
 			for pc: PackedVector2Array in pieces:
+				runs.append([pc, BACK_TOP])
+			for r: Array in runs + under:
+				var pc: PackedVector2Array = r[0]
 				var p0: Vector2 = pc[0]
 				var p1: Vector2 = pc[pc.size() - 1]
 				var len_ := p0.distance_to(p1)
-				if len_ < 0.05:
+				var wh: float = float(r[1]) - GROUND_Y
+				if len_ < 0.05 or wh < 0.3:
 					continue
 				var bs := _facing((p1 - p0).normalized().orthogonal())
-				_block(Vector3(len_ + 0.05, h, WALL_T), wall, _at((p0 + p1) * 0.5, GROUND_Y + h * 0.5), bs)
+				_block(Vector3(len_ + 0.05, wh, WALL_T), wall, _at((p0 + p1) * 0.5, GROUND_Y + wh * 0.5), bs)
 				if i > 0:  # not under the railing past landing B
 					var n := inward(p0, p1, lobby)
 					_box(Vector3(len_, 0.2, 0.04), base, _at((p0 + p1) * 0.5 + n * (WALL_T * 0.5 + 0.02), GROUND_Y + 0.1), bs)
@@ -184,67 +194,107 @@ func _outlines(polys: Array) -> Array:
 	return out
 
 
-## n + 1 points round the snack bar's curve at radius r, from LOBBY_SOUTH's (0.26, 44.9) end to its
-## (12.4, 44.1) end.
-func _snack_arc(r: float, n: int) -> Array:
-	var a0 := (LOBBY_SOUTH[5] - SNACK_ARC_C).angle()
-	var a1 := (LOBBY_SOUTH[6] - SNACK_ARC_C).angle()
-	var pts: Array = []
-	for k in n + 1:
-		pts.append(SNACK_ARC_C + Vector2.from_angle(lerpf(a0, a1, float(k) / n)) * r)
-	return pts
+## The snack bar's back wall (SNACK_BACK), as a line along LOBBY_SOUTH.
+func _snack_back() -> Array:
+	return LOBBY_SOUTH.slice(SNACK_BACK[0], SNACK_BACK[1] + 1)
+
+
+## The line through pts moved off d towards the lobby (corners mitred).
+func _off_line(pts: Array, d: float) -> Array:
+	var lobby := ground_polygon()
+	var ns: Array = []
+	for i in pts.size() - 1:
+		ns.append(inward(pts[i], pts[i + 1], lobby))
+	var out: Array = []
+	for i in pts.size():
+		var n: Vector2 = ns[mini(i, ns.size() - 1)]
+		if i > 0 and i < pts.size() - 1:
+			var m: Vector2 = (ns[i - 1] + ns[i]).normalized()
+			n = m / m.dot(ns[i])
+		out.append(pts[i] + n * d)
+	return out
+
+
+## Point s metres along the line through pts, and the way the line runs there.
+func _along(pts: Array, s: float) -> Array:
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var l := a.distance_to(b)
+		if s <= l or i == pts.size() - 2:
+			return [a + (b - a) / l * s, (b - a) / l]
+		s -= l
+	return [pts[0], Vector2.RIGHT]
+
+
+func _line_len(pts: Array) -> float:
+	var l := 0.0
+	for i in pts.size() - 1:
+		l += (pts[i] as Vector2).distance_to(pts[i + 1])
+	return l
+
+
+## The way into the lobby from q, square to a line running along u.
+func _lobby_side(q: Vector2, u: Vector2) -> Vector2:
+	var dir := Vector2(u.y, -u.x)
+	return dir if Geometry2D.is_point_in_polygon(q + dir, ground_polygon()) else -dir
 
 
 # ---------------------------------------------------------------- snack bar
-## The snack bar in the curve of the back wall (photos 09, 10 and 20): a curved steel counter with
-## tills, a popcorn case behind it, menu screens and a lit menu board on the wall, end panels back
-## to the wall, and snack racks in front at either end.
+## The snack bar along its back wall under the railing (photos 09, 10 and 20): a steel counter
+## with tills, a popcorn case behind it, menu screens and a lit menu board on the wall, end panels
+## back to the wall, and snack racks in front at either end.
 func _snack_bar() -> void:
 	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
 	var dark := _m(Color(0.1, 0.1, 0.12))
 	var top_m := _m(Color(0.85, 0.85, 0.86), 0.05, 0.3, 0.25)
-	var counter_r := SNACK_ARC_R + 1.6
-	var pts := _snack_arc(counter_r, 9)
-	for k in pts.size() - 1:
-		var q: Vector2 = (pts[k] + pts[k + 1]) * 0.5
-		var dir: Vector2 = (q - SNACK_ARC_C).normalized()
+	var back := _snack_back()
+	var line := _off_line(back, 1.6)
+	var s0 := 0.9
+	var s1 := _line_len(line) - 1.8  # clear of the escalator coming down at the east end
+	var n := int((s1 - s0) / 1.15)
+	var step := (s1 - s0) / n
+	for k in n:
+		var at: Array = _along(line, s0 + (k + 0.5) * step)
+		var q: Vector2 = at[0]
+		var dir := _lobby_side(q, at[1])
 		var b := _facing(dir)
-		var w: float = (pts[k] as Vector2).distance_to(pts[k + 1]) + 0.05
-		_block(Vector3(w, 1.05, 0.7), steel, _at(q, GROUND_Y + 0.525), b)
-		_box(Vector3(w + 0.02, 0.05, 0.8), top_m, _at(q, GROUND_Y + 1.07), b)
-		_box(Vector3(w - 0.1, 0.3, 0.02), _m(Color(0.95, 0.35, 0.25), 0.8), _at(q + dir * 0.36, GROUND_Y + 0.5), b)
+		_block(Vector3(step + 0.05, 1.05, 0.7), steel, _at(q, GROUND_Y + 0.525), b)
+		_box(Vector3(step + 0.07, 0.05, 0.8), top_m, _at(q, GROUND_Y + 1.07), b)
+		_box(Vector3(step - 0.1, 0.3, 0.02), _m(Color(0.95, 0.35, 0.25), 0.8), _at(q + dir * 0.36, GROUND_Y + 0.5), b)
 		if k % 2 == 1:  # tills
 			_box(Vector3(0.35, 0.28, 0.05), dark, _at(q - dir * 0.1, GROUND_Y + 1.3), b * Basis(Vector3.RIGHT, -0.4))
 			_box(Vector3(0.3, 0.22, 0.02), _m(Color(0.3, 0.6, 1.0), 1.5), _at(q - dir * 0.07, GROUND_Y + 1.31), b * Basis(Vector3.RIGHT, -0.4))
-	# End panels from the counter's ends back to the wall.
-	for e: Vector2 in [pts[0], pts[pts.size() - 1]]:
-		var dir := (e - SNACK_ARC_C).normalized()
-		var mid := SNACK_ARC_C + dir * (SNACK_ARC_R + 0.8)
-		_block(Vector3(0.3, 1.05, 1.6), steel, _at(mid, GROUND_Y + 0.525), _facing(dir))
-	# The popcorn case on the back bench, and the menus on the wall behind.
-	var apex := SNACK_ARC_C + (LOBBY_SOUTH[5] + LOBBY_SOUTH[6] - SNACK_ARC_C * 2.0).normalized() * SNACK_ARC_R
-	var face := (apex - SNACK_ARC_C).normalized()
-	var lat := Vector2(-face.y, face.x)
-	var pc := apex + face * 0.65
-	_block(Vector3(3.4, 1.0, 0.6), steel, _at(pc, GROUND_Y + 0.5), _facing(face))
-	_box(Vector3(1.4, 1.1, 0.5), _m(Color(0.95, 0.85, 0.5), 0.2, 0.0, 0.2, 0.55), _at(pc, GROUND_Y + 1.55), _facing(face))
-	_box(Vector3(1.3, 0.5, 0.45), _m(Color(1.0, 0.9, 0.4), 0.6), _at(pc, GROUND_Y + 1.3), _facing(face))
-	var screens := _snack_arc(SNACK_ARC_R + WALL_T * 0.5 + 0.06, 6)
-	for k in range(1, 6):
-		var q: Vector2 = screens[k]
-		var dir: Vector2 = (q - SNACK_ARC_C).normalized()
-		var col: Color = [Color(1.0, 0.9, 0.2), Color(0.95, 0.95, 0.9), Color(1.0, 0.9, 0.2), Color(0.2, 0.45, 1.0), Color(0.2, 0.45, 1.0)][k - 1]
+	# End panels from the counter's ends back to the wall, and snack racks in front of them.
+	var near_wall := _off_line(back, 0.2)
+	for s: float in [s0, s1]:
+		var e: Vector2 = _along(line, s)[0]
+		var w: Vector2 = _along(near_wall, s)[0]
+		var dir := (e - w).normalized()
+		_block(Vector3(0.3, 1.05, e.distance_to(w) + 0.35), steel, _at((e + w) * 0.5, GROUND_Y + 0.525), _facing(dir))
+		_snack_rack(e + dir * 1.5, dir)
+	# The popcorn case on the back bench, the menus on the wall, and the sign over them.
+	var bench := _off_line(back, 0.65)
+	var mid: Array = _along(bench, _line_len(bench) * 0.5)
+	var face := _lobby_side(mid[0], mid[1])
+	_block(Vector3(3.4, 1.0, 0.6), steel, _at(mid[0], GROUND_Y + 0.5), _facing(face))
+	_box(Vector3(1.4, 1.1, 0.5), _m(Color(0.95, 0.85, 0.5), 0.2, 0.0, 0.2, 0.55), _at(mid[0], GROUND_Y + 1.55), _facing(face))
+	_box(Vector3(1.3, 0.5, 0.45), _m(Color(1.0, 0.9, 0.4), 0.6), _at(mid[0], GROUND_Y + 1.3), _facing(face))
+	var wall := _off_line(back, WALL_T * 0.5 + 0.06)
+	var wl := _line_len(wall)
+	for k in 5:
+		var at: Array = _along(wall, wl * (k + 1) / 6.0)
+		var q: Vector2 = at[0]
+		var dir := _lobby_side(q, at[1])
+		var col: Color = [Color(1.0, 0.9, 0.2), Color(0.95, 0.95, 0.9), Color(1.0, 0.9, 0.2), Color(0.2, 0.45, 1.0), Color(0.2, 0.45, 1.0)][k]
 		_box(Vector3(1.35, 0.8, 0.08), dark, _at(q, GROUND_Y + 2.6), _facing(dir))
 		_box(Vector3(1.25, 0.7, 0.02), _m(col, 1.2), _at(q + dir * 0.05, GROUND_Y + 2.6), _facing(dir))
 		for row in 2:
 			var hue := fmod(0.12 + (row * 5 + k) * 0.17, 1.0)
 			_box(Vector3(1.3, 0.55, 0.02), _m(Color.from_hsv(hue, 0.35, 1.0), 1.0), _at(q + dir * 0.03, GROUND_Y + 3.45 + row * 0.65), _facing(dir))
-	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(apex + face * 0.3, GROUND_Y + 4.6), 72, Color(1, 1, 1), _facing(face), 0)
-	for s: float in [-1.0, 1.0]:
-		var ang := 0.62 * s
-		var dir := face.rotated(ang)
-		_snack_rack(SNACK_ARC_C + dir * (counter_r + 1.5), dir)
-	Geo.light(root, _at(apex + face * 3.0, GROUND_Y + 3.4), Color(1.0, 0.9, 0.7), 1.3, 9.0)
+	var sign_at: Vector2 = _along(wall, wl * 0.5)[0]
+	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(sign_at + face * 0.3, GROUND_Y + 4.5), 72, Color(1, 1, 1), _facing(face), 0)
+	Geo.light(root, _at(mid[0] + face * 3.0, GROUND_Y + 3.4), Color(1.0, 0.9, 0.7), 1.3, 9.0)
 
 
 ## A wire rack of brightly bagged snacks, about 1.6 m tall.

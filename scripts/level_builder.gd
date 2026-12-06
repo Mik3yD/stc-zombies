@@ -83,9 +83,7 @@ const GROUND_AUDITORIUMS := [
 	[15, 1.745, 2.4, 2.5, 5, "door"],
 	[17, 1.76, 2.4, 2.5, 6, "open"],
 ]
-## How far from an "open" auditorium's mouth (out across the landing) its zombies make for the
-## landing's front, and how far past the front (down the steps) they walk before they hunt.
-const LANDING_AIM := 1.5
+## How far past a landing's front (down its stairs) its zombies walk before they hunt.
 const LANDING_DROP := 1.6
 ## The glass front of the building: the Walkway.NORTH segment, and where its two boarded doors (zombie
 ## windows) are along it.
@@ -808,8 +806,8 @@ func _cineplex_ground(walk: Ground) -> void:
 	# The landings' fronts, from the far wall at one end round to where each ends.
 	var la: Array = Walkway.LANDING_A_FRONT
 	var lb: Array = Walkway.LANDING_B_FRONT
-	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], carpet)
-	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], carpet)
+	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], Walkway.LANDING_A_STAIRS, carpet)
+	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], Walkway.LANDING_B_STAIRS, carpet)
 	walk.build_ground(root, nav)
 	for spot in walk.box_spots:
 		box_spots.append(spot)
@@ -823,35 +821,51 @@ func _on_landing(i: int) -> bool:
 	return false
 
 
-## A raised landing's front (edge: the points along it), as in Mikey's photos at B: three carpeted
-## steps down to the lobby with gold nosings, an invisible wall only players meet (the landings are
-## the zombies'), and for each "open" auditorium off it, an open way in (a barrier with no boards)
-## where its zombies come down.
-func _landing_front(edge: Array, carpet: StandardMaterial3D) -> void:
+## A raised landing's front (edge: the points along it), from Mikey's markup: a purple riser with a
+## gold lip, the walkway's gold railing along it, and at stairs a small flight of three carpeted
+## steps down to the lobby (Walkway.LANDING_STAIRS_W wide) with gold nosings. An invisible wall
+## only players meet runs along it all (the landings are the zombies'). Each "open" auditorium off
+## the landing gets an open way in (a barrier with no boards) at the top of the flight: its zombies
+## come out of the doorway, across the landing and down the stairs.
+func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) -> void:
 	var gy := Walkway.GROUND_Y
 	var lh := Walkway.LANDING_H
+	var sw := Walkway.LANDING_STAIRS_W
 	var gold := Color(0.95, 0.72, 0.22)
 	var lobby := Walkway.ground_polygon()
 	var apoly := Walkway.atrium_polygon()
-	var outs: Array = []  # per edge piece: the way off the landing, into the lobby
+	var top := Vector2.INF  # the top of the flight, on the edge
+	var top_out := Vector2.ZERO
 	for i in edge.size() - 1:
 		var a: Vector2 = edge[i]
 		var b: Vector2 = edge[i + 1]
 		var len_ := a.distance_to(b)
 		var u := (b - a) / len_
-		var out := Vector2(-u.y, u.x)
+		var out := Vector2(-u.y, u.x)  # off the landing, into the lobby
 		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.5, lobby):
 			out = -out
-		outs.append(out)
 		var basis := _yaw_basis(u)
 		var mid := (a + b) * 0.5
-		for k in 3:
-			var sh := lh * (3 - k) / 4.0
-			var sc := mid + out * (0.35 * k + 0.175)
-			var step := Geo.box(nav, _v3(sc, gy + sh * 0.5), Vector3(len_, sh, 0.35), C_ALCOVE_FLOOR, 1, 0.0, basis)
-			(step.get_child(0) as MeshInstance3D).material_override = carpet
-			Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(len_, 0.04, 0.04), gold, 0.4, basis)
-		Geo.deco(root, _v3(mid - out * 0.02, gy + lh - 0.02), Vector3(len_, 0.04, 0.05), gold, 0.4, basis)
+		# The riser (on the navmesh: the lobby's edge) and the gold lip along its top.
+		Geo.box(nav, _v3(mid - out * 0.08, gy + lh * 0.5), Vector3(len_, lh, 0.16), C_CINEPLEX_WALL, 1, 0.0, basis)
+		Geo.deco(root, _v3(mid + out * 0.01, gy + lh - 0.02), Vector3(len_, 0.05, 0.06), gold, 0.4, basis)
+		# The flight, if it comes down from this piece; the railing along the rest.
+		var rail: Array = [[0.0, len_]]
+		var q := Geometry2D.get_closest_point_to_segment(stairs, a, b)
+		if q.distance_to(stairs) < 0.3:
+			var t := clampf(a.distance_to(q), sw * 0.5, len_ - sw * 0.5)
+			top = a + u * t
+			top_out = out
+			rail = [[0.0, t - sw * 0.5], [t + sw * 0.5, len_]]
+			for k in 3:
+				var sh := lh * (3 - k) / 4.0
+				var sc := top + out * (0.35 * k + 0.175)
+				var step := Geo.box(nav, _v3(sc, gy + sh * 0.5), Vector3(sw, sh, 0.35), C_ALCOVE_FLOOR, 1, 0.0, basis)
+				(step.get_child(0) as MeshInstance3D).material_override = carpet
+				Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(sw, 0.04, 0.04), gold, 0.4, basis)
+		for r: Array in rail:
+			if r[1] - r[0] > 0.1:
+				_landing_rail(a + u * float(r[0]), a + u * float(r[1]), gy + lh)
 		# Players only: an invisible wall up the landing's edge (zombies walk through it).
 		var body := StaticBody3D.new()
 		body.collision_layer = 4
@@ -863,35 +877,50 @@ func _landing_front(edge: Array, carpet: StandardMaterial3D) -> void:
 		col.shape = shape
 		body.add_child(col)
 		root.add_child(body)
-	# The open ways in.
+	if top == Vector2.INF:
+		push_error("cineplex: a landing's stairs (%s) are not on its front" % stairs)
+		return
+	# The open ways in: the open auditoriums off this landing.
 	for au in GROUND_AUDITORIUMS:
 		if au[5] != "open":
 			continue
 		var a: Vector2 = Walkway.NORTH[au[0]]
 		var b: Vector2 = Walkway.NORTH[au[0] + 1]
 		var mouth: Vector2 = a + (b - a).normalized() * float(au[1])
-		var into := Walkway.inward(a, b, apoly)
-		var aim := mouth + into * LANDING_AIM
-		var best := Vector2.INF
-		var out := Vector2.ZERO
-		for i in edge.size() - 1:
-			var q := Geometry2D.get_closest_point_to_segment(aim, edge[i], edge[i + 1])
-			if q.distance_to(aim) < best.distance_to(aim):
-				best = q
-				out = outs[i]
-		if best.distance_to(mouth) > 8.0:
+		if mouth.distance_to(top) > 12.0:
 			continue  # off the other landing
+		var into := Walkway.inward(a, b, apoly)
 		var w = BarrierScript.new()
 		w.zone = "cineplex_ground"
 		w.open = true
-		w.transform = Transform3D(_facing_basis(_v3(-out)), _v3(best, gy + lh))
-		w.drop_to = _v3(best + out * LANDING_DROP, gy)
-		w.spawn_from = _v3(mouth - into * (float(au[3]) * 0.5), gy + lh)
+		w.transform = Transform3D(_facing_basis(_v3(-top_out)), _v3(top, gy + lh))
+		w.drop_to = _v3(top + top_out * LANDING_DROP, gy)
+		# They appear just out of the doorway (in its shadow), on the side nearer the stairs, so they
+		# walk straight to them clear of the doorway's sides.
+		var along := (b - a).normalized()
+		var shift := signf(along.dot(top - mouth)) * minf(0.5, float(au[2]) * 0.5 - 0.7)
+		w.spawn_from = _v3(mouth + into * 0.7 + along * shift, gy + lh)
 		w.spawn_dir = _v3(into)
-		w.spawn_range = Vector2(-0.4, 0.3)
-		w.spawn_lateral = minf(0.5, float(au[2]) * 0.5 - 0.5)
+		w.spawn_range = Vector2(-0.3, 0.1)
+		w.spawn_lateral = 0.2
 		root.add_child(w)
 		Game.barriers.append(w)
+
+
+## The walkway's gold railing (cineplex_walkway.gd's _atrium_edge) from a to b, standing on floor y:
+## posts about every 2 m, a top rail and a middle rail, and dark mesh panels. Looks only.
+func _landing_rail(a: Vector2, b: Vector2, y: float) -> void:
+	var gold := Color(0.95, 0.72, 0.22)
+	var len_ := a.distance_to(b)
+	var u := (b - a) / len_
+	var basis := _yaw_basis(u)
+	var n := maxi(1, int(round(len_ / 2.0)))
+	for k in n + 1:
+		Geo.deco(root, _v3(a + u * (len_ * k / n), y + 0.54), Vector3(0.06, 1.08, 0.06), gold, 0.3)
+	var mid := (a + b) * 0.5
+	Geo.deco(root, _v3(mid, y + 1.06), Vector3(len_, 0.07, 0.07), gold, 0.3, basis)
+	Geo.deco(root, _v3(mid, y + 0.55), Vector3(len_, 0.035, 0.035), gold, 0.3, basis)
+	Geo.deco(root, _v3(mid, y + 0.54), Vector3(len_, 0.88, 0.02), Color(0.12, 0.12, 0.14), 0.0, basis)
 
 
 ## Point on the inside face of outer wall segment i, d along it (extra further in), and the
