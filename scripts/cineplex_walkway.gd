@@ -64,9 +64,16 @@ const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-11.1, 51.1), Vector2(
 const LOBBY_SOUTH := [
 	Vector2(-10.56, 50.38), Vector2(-9.6, 50.3), Vector2(-6.7, 49.6), Vector2(-5.24, 49.0),
 	Vector2(-4.7, 48.9), Vector2(-4.7, 44.22), Vector2(-1.75, 40.07), Vector2(1.1, 42.1),
-	Vector2(5.6, 40.5), Vector2(11.5, 41.0), Vector2(15.27, 43.5), Vector2(23.44, 52.95),
+	Vector2(5.6, 40.5), Vector2(11.5, 41.0), Vector2(13.49, 38.0), Vector2(17.26, 40.5),
+	Vector2(15.27, 43.5), Vector2(23.44, 52.95), Vector2(25.31, 48.31), Vector2(30.22, 50.28),
 	Vector2(30.44, 55.77),
 ]
+## The cafe opened up under the walkway beside the down escalator's top (Mikey's photos): LOBBY_SOUTH
+## from this index to that one (its west side, back wall and east side); its open front is the
+## railing's line from the first point to the last.
+const CAFE := [9, 12]
+## The arcade opened up under the walkway's east end, below auditoriums 11 and 12 (photo): likewise.
+const ARCADE := [13, 16]
 ## The alcove under the walkway between the stairs and the snack bar, from Mikey's photo of that
 ## corner: LOBBY_SOUTH from this index to that one, its back wall 3.5 m in under the walkway (parallel
 ## to the railing), cream, with a staff door and a drinking fountain; its east side (the last

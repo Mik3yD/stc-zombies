@@ -69,6 +69,8 @@ const SHOTS := [
 	["62_pap_corner", Vector3(6.5, -4.0, 55.0), Vector3(0.0, -3.5, 65.0)],
 	["63_corner_cut_close", Vector3(2.5, -4.0, 61.0), Vector3(-2.5, -3.5, 66.0)],
 	["64_snack_bar_close", Vector3(4.5, -4.0, 50.5), Vector3(4.0, -3.0, 45.0)],
+	["65_cafe", Vector3(10.0, -4.0, 45.0), Vector3(14.6, -3.4, 39.6)],
+	["66_arcade", Vector3(22.0, -4.0, 58.5), Vector3(27.0, -3.5, 51.0)],
 ]
 var t := 0.0
 var out_dir := ""

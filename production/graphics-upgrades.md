@@ -16,6 +16,6 @@ Brand names and logos stay generic (lookalike shapes, colours and lighting; no r
 | 9 | Poster screens: illustrated generic "Now Playing" posters instead of flat colour | Done |
 | 10 | Escalators: steel treads with yellow edge lines, glossy black handrails, glass sides | Done |
 | 11 | Lower walls: cream walls, dark baseboards, navy staff doors with frames | Done |
-| 12 | Cafe front: lit channel-letter sign (generic name), scribble-pattern columns | Needs a spot chosen (new area) |
-| 13 | Arcade under the walkway: lit cabinets and a neon header (generic) | Needs a spot chosen (new area) |
+| 12 | Cafe front: opened under the walkway by the down escalator; lit channel-letter sign (generic name), scribble-pattern columns, wood-slat counter, kitchen pass | Done |
+| 13 | Arcade under the walkway: opened under the east end; striped carpet, lit cabinets and racers, lit header (generic) | Done |
 | 14 | Front hall glass: brighter daylight, cleaner mullions | Done |

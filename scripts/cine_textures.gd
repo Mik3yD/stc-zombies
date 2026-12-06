@@ -289,6 +289,59 @@ static func poster(seed: int) -> StandardMaterial3D:
 	return m
 
 
+## The cafe's columns (photo): black with loose white scribbled loops.
+static func scribble() -> StandardMaterial3D:
+	if _cache.has("scribble"):
+		return _cache["scribble"]
+	var s := 256
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.05, 0.05, 0.06))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for i in 10:
+		var p := Vector2(rng.randf() * s, rng.randf() * s)
+		var ang := rng.randf() * TAU
+		for k in 260:
+			_dot(img, p, 1.2, Color(0.9, 0.9, 0.9))
+			ang += 0.09 + sin(k * 0.05 + i) * 0.12
+			p += Vector2(cos(ang), sin(ang)) * 1.6 + Vector2(0.4, 0.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _store("scribble_tex", img)
+	m.texture_filter = FILTER
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 1.2
+	m.roughness = 0.6
+	_cache["scribble"] = m
+	return m
+
+
+## The arcade's carpet (photo): broad grey and slate-blue stripes with fine lines.
+static func stripe_carpet() -> StandardMaterial3D:
+	if _cache.has("stripes"):
+		return _cache["stripes"]
+	var s := 128
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var bands := [Color(0.24, 0.25, 0.28), Color(0.2, 0.24, 0.3), Color(0.3, 0.31, 0.33), Color(0.18, 0.2, 0.26)]
+	for x in s:
+		var c: Color = bands[(x / 32) % 4]
+		if x % 32 < 2:
+			c = c.lightened(0.15)
+		for y in s:
+			img.set_pixel(x, y, c * (1.0 + rng.randf_range(-0.05, 0.05)))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _store("stripes_tex", img)
+	m.texture_filter = FILTER
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 2.4
+	m.roughness = 1.0
+	_cache["stripes"] = m
+	return m
+
+
 # ---------------------------------------------------------------- carpet drawing
 static func _carpet_tex() -> ImageTexture:
 	if _cache.has("carpet"):

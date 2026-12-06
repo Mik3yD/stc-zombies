@@ -60,6 +60,8 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	_topping_counter(TOPPING_COUNTER, Vector2(1, 0))
 	_alcove()
 	_corner_cut(floor_m)
+	_cafe()
+	_arcade()
 	_gorilla(GORILLA)
 	_ring_lights(RING_PILLAR)
 	for p: Vector2 in HIGH_TOPS:
@@ -134,6 +136,8 @@ func _back_rooms() -> void:
 	var cream := _m(C_ALCOVE_WALL)
 	var grey := _m(C_STAFF_WALL)
 	var base := _m(Color(0.08, 0.05, 0.08))
+	var cafe_wall := _m(Color(0.22, 0.22, 0.24))
+	var arcade_wall := _m(Color(0.07, 0.07, 0.09))
 	for i in chain.size() - 1:
 		var a: Vector2 = chain[i]
 		var b: Vector2 = chain[i + 1]
@@ -142,6 +146,10 @@ func _back_rooms() -> void:
 		var wm := wall
 		if k_south >= ALCOVE[0] and k_south < ALCOVE[1]:
 			wm = grey if k_south == ALCOVE[1] - 1 else cream
+		elif k_south >= CAFE[0] and k_south < CAFE[1]:
+			wm = cafe_wall
+		elif k_south >= ARCADE[0] and k_south < ARCADE[1]:
+			wm = arcade_wall
 		for k in pts.size() - 1:
 			var pieces: Array = [PackedVector2Array([pts[k], pts[k + 1]])]
 			for f: PackedVector2Array in feet:
@@ -284,7 +292,9 @@ func _snack_bar() -> void:
 		var w: Vector2 = _along(near_wall, s)[0]
 		var dir := (e - w).normalized()
 		_block(Vector3(0.3, 1.05, e.distance_to(w) + 0.35), steel, _at((e + w) * 0.5, GROUND_Y + 0.525), _facing(dir))
-		_snack_rack(e + dir * 1.5, dir)
+		# The east rack stands back along the counter, clear of the way into the cafe.
+		var back_off: Vector2 = -(_along(line, s)[1] as Vector2) * (1.4 if s == s1 else 0.0)
+		_snack_rack(e + dir * 1.5 + back_off, dir)
 	# The popcorn case on the back bench, the menus on the wall, and the sign over them.
 	var bench := _off_line(back, 0.65)
 	var mid: Array = _along(bench, _line_len(bench) * 0.5)
@@ -1215,6 +1225,175 @@ func _gorilla(pos: Vector3) -> void:
 	_sphere(0.36, skin, Vector3(-2.1, -0.5, 1.0), n)
 	_hang(n, [Vector3(1.0, 2.8, 0.1), Vector3(0, 1.8, 0.3)])
 	Geo.light(root, pos + Vector3(0, -2.5, 1.5), Color(1.0, 0.8, 0.6), 0.8, 6.0)
+
+
+# ---------------------------------------------------------------- cafe and arcade
+## The cafe opened up under the walkway beside the down escalator's top (CAFE; Mikey's photos of
+## the bistro there, with a generic name): a counter of wood slats with a glass case along its back
+## wall under menu screens and a lit kitchen pass behind, black columns with white scribbles at its
+## back corners, and over its open front a pale fascia with big lit letters (red and navy, in a
+## blue halo) and a round red sweets badge.
+func _cafe() -> void:
+	var f0: Vector2 = LOBBY_SOUTH[CAFE[0]]
+	var a: Vector2 = LOBBY_SOUTH[CAFE[0] + 1]
+	var b: Vector2 = LOBBY_SOUTH[CAFE[0] + 2]
+	var f1: Vector2 = LOBBY_SOUTH[CAFE[1]]
+	var u := (b - a).normalized()
+	var out := (f0 - a).normalized()  # from the back wall out to the lobby
+	var face := _facing(out)
+	var wood := _m(Color(0.45, 0.3, 0.2), 0.0, 0.0, 0.6)
+	var dark := _m(Color(0.08, 0.08, 0.09))
+	var mid := (a + b) * 0.5
+	var cl := a.distance_to(b) - 1.0
+	# The counter, 1.4 m off the back wall: wood slats, a steel top and a lit glass case.
+	var cq := mid + out * 1.4
+	_block(Vector3(cl, 1.0, 0.7), wood, _at(cq, GROUND_Y + 0.5), face)
+	for k in int(cl / 0.12):
+		_box(Vector3(0.03, 0.9, 0.02), dark, _at(cq + u * (-cl * 0.5 + 0.06 + k * 0.12) + out * 0.36, GROUND_Y + 0.5), face)
+	_box(Vector3(cl + 0.1, 0.05, 0.8), _m(C_STEEL, 0.05, 0.85, 0.3), _at(cq, GROUND_Y + 1.03), face)
+	_box(Vector3(cl * 0.6, 0.4, 0.6), _m(Color(0.8, 0.92, 1.0), 0.4, 0.0, 0.05, 0.35), _at(cq - u * cl * 0.15, GROUND_Y + 1.26), face)
+	for k in 6:
+		_box(Vector3(0.18, 0.08, 0.14), _m(Color.from_hsv(0.05 + k * 0.03, 0.6, 0.85), 0.2), _at(cq - u * (cl * 0.4 - k * 0.2), GROUND_Y + 1.12), face)
+	# The back wall: a lit kitchen pass, menu screens above it, a coffee machine on the back bench.
+	var wq := mid + out * (WALL_T * 0.5 + 0.02)
+	_box(Vector3(cl * 0.7, 1.3, 0.02), _m(Color(0.95, 0.92, 0.85), 0.6), _at(wq, GROUND_Y + 1.85), face)
+	_block(Vector3(cl, 0.9, 0.55), _m(C_STEEL, 0.05, 0.85, 0.3), _at(mid + out * 0.5, GROUND_Y + 0.45), face)
+	_box(Vector3(0.5, 0.45, 0.4), _m(Color(0.15, 0.15, 0.16), 0.0, 0.6, 0.3), _at(mid + out * 0.5 + u * 0.9, GROUND_Y + 1.12), face)
+	for k in 3:
+		var sp := wq + u * ((k - 1) * 1.05) + out * 0.03
+		_box(Vector3(0.95, 0.55, 0.04), dark, _at(sp, GROUND_Y + 3.0), face)
+		_box(Vector3(0.88, 0.48, 0.01), _m([Color(0.95, 0.75, 0.2), Color(0.85, 0.2, 0.15), Color(0.95, 0.75, 0.2)][k], 0.9), _at(sp + out * 0.025, GROUND_Y + 3.0), face)
+		_label(["BURGERS", "HOT DOGS", "FRIES"][k], _at(sp + out * 0.035, GROUND_Y + 3.15), 14, Color(0.1, 0.05, 0.05), face * Basis(Vector3.UP, PI), 0)
+	# Scribble columns in the back corners.
+	for p: Vector2 in [a + u * 0.3 + out * 0.3, b - u * 0.3 + out * 0.3]:
+		_box(Vector3(0.5, 5.0, 0.5), CineTex.scribble(), _at(p, GROUND_Y + 2.5), face)
+	# The fascia over the open front, with the sign.
+	var fm := (f0 + f1) * 0.5
+	var fu := (f1 - f0).normalized()
+	var fn := out
+	if fn.dot(fm - mid) < 0.0:
+		fn = -fn
+	var fb := _facing(fn)
+	var fw := f0.distance_to(f1) + 0.3
+	_box(Vector3(fw, 1.5, 0.3), _m(Color(0.78, 0.78, 0.8), 0.05), _at(fm, GROUND_Y + 4.25), fb)
+	var halo := Geo._wash_mat().duplicate() as StandardMaterial3D
+	halo.albedo_color = Color(0.35, 0.55, 1.0)
+	var hq := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(fw * 0.95, 1.6)
+	hq.mesh = qm
+	hq.material_override = halo
+	hq.transform = Transform3D(fb * Basis(Vector3.UP, PI), _at(fm + fn * 0.16, GROUND_Y + 4.45))
+	root.add_child(hq)
+	var lb := fb * Basis(Vector3.UP, PI)
+	var reel := Geo._number_label("REEL", 110, Color(0.85, 0.08, 0.1), 0)
+	reel.font = null
+	reel.transform = Transform3D(lb, _at(fm + fn * 0.2 - fu * 0.85, GROUND_Y + 4.45))
+	root.add_child(reel)
+	var bites := Geo._number_label("BITES", 110, Color(0.08, 0.1, 0.25), 0)
+	bites.font = null
+	bites.transform = Transform3D(lb, _at(fm + fn * 0.2 + fu * 0.75, GROUND_Y + 4.45))
+	root.add_child(bites)
+	_label("Snack Bar & Grill", _at(fm + fn * 0.2 + fu * 0.9, GROUND_Y + 3.85), 26, Color(0.35, 0.35, 0.4), fb, 0)
+	_cyl(0.32, 0.32, 0.05, _m(Color(0.85, 0.08, 0.1), 0.6), _at(fm + fn * 0.18 - fu * 1.7, GROUND_Y + 3.85), fb * Basis(Vector3.RIGHT, PI * 0.5), null, 24)
+	_label("SWEETS", _at(fm + fn * 0.21 - fu * 1.7, GROUND_Y + 3.85), 18, Color(1, 1, 1), fb, 0)
+	Geo.light(root, _at(mid + out * 2.0, GROUND_Y + 3.6), Color(1.0, 0.92, 0.8), 1.0, 6.0)
+
+
+## The arcade opened up under the walkway's east end (ARCADE; Mikey's photo, generic name): grey
+## and slate striped carpet, black walls, rows of lit game cabinets (claw and prize machines,
+## racers with seats, ticket games) in bright colours, and over its open front a black fascia with
+## a big lit yellow-and-white sign; a silver pillar under the walkway's edge towards its east end.
+func _arcade() -> void:
+	var g0: Vector2 = LOBBY_SOUTH[ARCADE[0]]
+	var c: Vector2 = LOBBY_SOUTH[ARCADE[0] + 1]
+	var d: Vector2 = LOBBY_SOUTH[ARCADE[0] + 2]
+	var g1: Vector2 = LOBBY_SOUTH[ARCADE[1]]
+	var floor_poly := PackedVector2Array([g0, c, d, g1])
+	_flat_floor_look(floor_poly, GROUND_Y + 0.01, CineTex.stripe_carpet())
+	var u := (d - c).normalized()
+	var out := (g0 - c).normalized()
+	var face := _facing(out)
+	# Cabinets along the back wall, facing out, and a pair of racers.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var back_len := c.distance_to(d)
+	var n := int((back_len - 0.6) / 0.95)
+	for k in n:
+		var p := c + u * (0.75 + k * 0.95) + out * 0.75
+		_cabinet(p, out, rng.randf(), k % 3)
+	# A pair of racers side by side mid-floor, with room to walk round both ends and in front.
+	for k in 2:
+		var p := c + u * (back_len * 0.5 + (k - 0.5) * 0.92) + out * 2.3
+		_cabinet(p, out, rng.randf(), 3)
+	# The fascia and the sign over the open front, and the pillar midway.
+	var fm := (g0 + g1) * 0.5
+	var fu := (g1 - g0).normalized()
+	var fb := _facing(-out)
+	var fw := g0.distance_to(g1) + 0.3
+	_box(Vector3(fw, 1.5, 0.3), _m(Color(0.07, 0.07, 0.08)), _at(fm, GROUND_Y + 4.25), fb)
+	for k in 14:  # grey graffiti-ish strokes along the fascia
+		var q := fm + fu * rng.randf_range(-fw * 0.45, fw * 0.45) + out * 0.16
+		_box(Vector3(rng.randf_range(0.2, 0.7), 0.06, 0.01), _m(Color(0.5, 0.5, 0.52), 0.15), _at(q, GROUND_Y + rng.randf_range(3.7, 4.8)), _facing(-out) * Basis(Vector3.FORWARD, rng.randf_range(-0.8, 0.8)))
+	var lb := _facing(out) * Basis(Vector3.UP, PI)
+	var x := Geo._number_label("GAME", 120, Color(1.0, 0.92, 0.15), 6)
+	x.font = null
+	x.outline_modulate = Color(0.2, 0.18, 0.0)
+	x.transform = Transform3D(lb, _at(fm + out * 0.2 - fu * 1.25, GROUND_Y + 4.3))
+	root.add_child(x)
+	var z := Geo._number_label("ZONE", 120, Color(1, 1, 1), 6)
+	z.font = null
+	z.outline_modulate = Color(0.25, 0.25, 0.28)
+	z.transform = Transform3D(lb, _at(fm + out * 0.2 + fu * 1.3, GROUND_Y + 4.3))
+	root.add_child(z)
+	_label("ENTERTAINMENT CENTRE", _at(fm + out * 0.2, GROUND_Y + 3.75), 22, Color(1.0, 0.92, 0.15), _facing(out), 0)
+	_pillar(fm + fu * 3.0, _m(C_SILVER, 0.08, 0.7, 0.25))  # clear of the sign's letters
+	Geo.light(root, _at((c + d) * 0.5 + out * 2.5, GROUND_Y + 3.5), Color(0.7, 0.6, 1.0), 1.2, 8.0)
+
+
+## One arcade cabinet at p facing out: hue sets its colours; kind 0 a claw machine (glass box of
+## prizes), 1 a ticket game with a big round wheel, 2 an upright video game, 3 a sit-down racer.
+func _cabinet(p: Vector2, out: Vector2, hue: float, kind: int) -> void:
+	var b := _facing(out)
+	var body := _m(Color.from_hsv(hue, 0.75, 0.75), 0.35)
+	var trim := _m(Color.from_hsv(fmod(hue + 0.5, 1.0), 0.8, 1.0), 1.6)
+	var screen := _m(Color.from_hsv(fmod(hue + 0.2, 1.0), 0.4, 1.0), 1.8)
+	var black := _m(Color(0.05, 0.05, 0.06))
+	match kind:
+		0:
+			_block(Vector3(0.85, 0.9, 0.85), body, _at(p, GROUND_Y + 0.45), b)
+			_box(Vector3(0.8, 0.9, 0.8), _m(Color(0.8, 0.9, 1.0), 0.3, 0.0, 0.05, 0.25), _at(p, GROUND_Y + 1.35), b)
+			for i in 6:
+				_sphere(0.1, _m(Color.from_hsv(fmod(hue + i * 0.17, 1.0), 0.6, 0.9), 0.3), _at(p + out * ((i % 3) * 0.2 - 0.2) + out.orthogonal() * ((i / 3) * 0.25 - 0.12), GROUND_Y + 1.0))
+			_box(Vector3(0.85, 0.3, 0.85), trim, _at(p, GROUND_Y + 1.95), b)
+		1:
+			_block(Vector3(0.85, 2.0, 0.7), body, _at(p, GROUND_Y + 1.0), b)
+			_cyl(0.33, 0.33, 0.04, screen, _at(p + out * 0.36, GROUND_Y + 1.5), b * Basis(Vector3.RIGHT, PI * 0.5), null, 24)
+			_box(Vector3(0.85, 0.12, 0.04), trim, _at(p + out * 0.36, GROUND_Y + 2.0), b)
+		2:
+			_block(Vector3(0.75, 1.85, 0.75), black, _at(p, GROUND_Y + 0.925), b)
+			_box(Vector3(0.62, 0.48, 0.02), screen, _at(p + out * 0.38, GROUND_Y + 1.35), b * Basis(Vector3.RIGHT, -0.15))
+			_box(Vector3(0.75, 0.25, 0.1), trim, _at(p + out * 0.33, GROUND_Y + 1.75), b)
+			_box(Vector3(0.7, 0.08, 0.3), body, _at(p + out * 0.45, GROUND_Y + 0.98), b)
+			for s in [-1, 1]:
+				_box(Vector3(0.02, 1.85, 0.75), body, _at(p + out.orthogonal() * (s * 0.38), GROUND_Y + 0.925), b)
+		3:
+			_block(Vector3(0.9, 1.7, 0.6), black, _at(p, GROUND_Y + 0.85), b)
+			_box(Vector3(0.8, 0.55, 0.02), screen, _at(p + out * 0.31, GROUND_Y + 1.3), b)
+			_box(Vector3(0.9, 0.2, 0.1), trim, _at(p + out * 0.3, GROUND_Y + 1.72), b)
+			_block(Vector3(0.6, 0.5, 0.7), body, _at(p + out * 1.0, GROUND_Y + 0.25), b)
+			_box(Vector3(0.55, 0.6, 0.12), body, _at(p + out * 1.3, GROUND_Y + 0.75), b)
+			_box(Vector3(0.35, 0.35, 0.05), black, _at(p + out * 0.6, GROUND_Y + 0.95), b * Basis(Vector3.RIGHT, -0.5))
+
+
+## A flat floor surface over poly at y (looks only, over the lobby's own floor).
+func _flat_floor_look(poly: PackedVector2Array, y: float, m: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in Geometry2D.triangulate_polygon(poly):
+		st.set_normal(Vector3.UP)
+		st.add_vertex(_at(poly[i], y))
+	_mesh(st.commit(), m, Vector3.ZERO)
 
 
 ## The opened corner between the lobby and the front hall (corner_cut_polygon()): carpet under it,
