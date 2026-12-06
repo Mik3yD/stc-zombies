@@ -85,6 +85,11 @@ func _process(delta: float) -> bool:
 			step = 5
 		5:  # spin until the teddy bear turns up (15% a spin after the third)
 			if box.state == 0:
+				# Headless with --fixed-fps, frames run faster than real time but sounds play in real
+				# time, so earlier spins' "purchase" sounds are still playing and fill every shared
+				# effect voice; Audio.play() then drops the refund and "bye bye". Free them each spin.
+				for v in game.audio._sfx_players:
+					v.stop()
 				box.uses = 10
 				heard = []
 				tries += 1
