@@ -94,6 +94,7 @@ const LANDING_DROP := 1.6
 const FRONT_SEG := 11
 const FRONT_DOORS := [2.4, 6.2]
 const C_FRONT_GLASS := Color(0.28, 0.4, 0.5)
+const C_RISER := Color(0.93, 0.85, 0.62)  ## the landings' cream risers
 ## The top seat row (L). Must match the rear rows in art/blender/stc_theatre_blockout.py:
 ## CROSS_Z + REAR_RISE * 11 above the pit, the row starting at CROSS_Y1 + REAR_PITCH * 11.
 const TOP_ROW_FLOOR := THEATRE_PIT + 1.6 + 0.45 * 11  ## y 4.95
@@ -810,8 +811,22 @@ func _cineplex_ground(walk: Ground) -> void:
 	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], Walkway.LANDING_A_STAIRS, carpet)
 	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], Walkway.LANDING_B_STAIRS, carpet)
 	walk.build_ground(root, nav)
+	walk.landing_a_dressing(GROUND_AUDITORIUMS.filter(func(au: Array) -> bool: return _on_landing_a(au[0])))
 	for spot in walk.box_spots:
 		box_spots.append(spot)
+
+
+## True when Walkway.NORTH segment i backs raised landing A.
+func _on_landing_a(i: int) -> bool:
+	return i >= Walkway.LANDING_A[0] and i < Walkway.LANDING_A[1]
+
+
+## A steel handrail or post from a to b (looks only).
+func _steel_rod(a: Vector3, b: Vector3) -> void:
+	var len_ := a.distance_to(b)
+	var dir := (b - a) / len_
+	var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD
+	Geo.deco(root, (a + b) * 0.5, Vector3(0.05, 0.05, len_), CineRail.C_STEEL, 0.15, Basis.looking_at(dir, up))
 
 
 ## True when Walkway.NORTH segment i backs one of the raised landings.
@@ -832,7 +847,6 @@ func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) ->
 	var gy := Walkway.GROUND_Y
 	var lh := Walkway.LANDING_H
 	var sw := Walkway.LANDING_STAIRS_W
-	var gold := Color(0.95, 0.72, 0.22)
 	var lobby := Walkway.ground_polygon()
 	var apoly := Walkway.atrium_polygon()
 	var top := Vector2.INF  # the top of the flight, on the edge
@@ -847,9 +861,10 @@ func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) ->
 			out = -out
 		var basis := _yaw_basis(u)
 		var mid := (a + b) * 0.5
-		# The riser (on the navmesh: the lobby's edge) and the gold lip along its top.
-		Geo.box(nav, _v3(mid - out * 0.08, gy + lh * 0.5), Vector3(len_, lh, 0.16), C_CINEPLEX_WALL, 1, 0.0, basis)
-		Geo.deco(root, _v3(mid + out * 0.01, gy + lh - 0.02), Vector3(len_, 0.05, 0.06), gold, 0.4, basis)
+		# The riser (on the navmesh: the lobby's edge): cream, with a stainless band along its top
+		# (Mikey's photo of landing A).
+		Geo.box(nav, _v3(mid - out * 0.08, gy + lh * 0.5), Vector3(len_, lh, 0.16), C_RISER, 1, 0.0, basis)
+		Geo.deco(root, _v3(mid + out * 0.01, gy + lh - 0.1), Vector3(len_, 0.2, 0.05), CineRail.C_STEEL, 0.15, basis)
 		# The flight, if it comes down from this piece; the railing along the rest.
 		var rail: Array = [[0.0, len_]]
 		var q := Geometry2D.get_closest_point_to_segment(stairs, a, b)
@@ -863,7 +878,15 @@ func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) ->
 				var sc := top + out * (0.35 * k + 0.175)
 				var step := Geo.box(nav, _v3(sc, gy + sh * 0.5), Vector3(sw, sh, 0.35), C_ALCOVE_FLOOR, 1, 0.0, basis)
 				(step.get_child(0) as MeshInstance3D).material_override = carpet
-				Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(sw, 0.04, 0.04), gold, 0.4, basis)
+				Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(sw, 0.04, 0.04), CineRail.C_STEEL, 0.15, basis)
+			# Steel handrails down both sides of the flight.
+			for s: float in [-1.0, 1.0]:
+				var e0 := top + u * (s * (sw * 0.5 - 0.06))
+				var e1 := e0 + out * 1.05
+				_steel_rod(_v3(e0, gy + lh + 0.9), _v3(e1 + out * 0.3, gy + 0.9))
+				for e: Vector2 in [e0, e1 + out * 0.3]:
+					var ey := gy + (lh if e == e0 else 0.0)
+					_steel_rod(_v3(e, ey), _v3(e, gy + (lh if e == e0 else 0.0) + 0.92))
 		for r: Array in rail:
 			if r[1] - r[0] > 0.1:
 				_landing_rail(a + u * float(r[0]), a + u * float(r[1]), gy + lh, out)
@@ -996,7 +1019,8 @@ func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float,
 	var lamp := a + u * d + n * (depth * 0.5)
 	Geo.deco(root, _v3(lamp, floor_y + hh - 0.01), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
 	Geo.light(root, _v3(lamp, floor_y + hh - 0.3), Color(1, 0.95, 0.85), 0.8, 6.0)
-	_auditorium_sign(_v3(a + u * d + inward * 0.2, floor_y), _v3(inward), spec[4], false)
+	if not _on_landing_a(spec[0]):  # landing A's numbers are on its overhang (cineplex_ground.gd)
+		_auditorium_sign(_v3(a + u * d + inward * 0.2, floor_y), _v3(inward), spec[4], false)
 	# The far end, facing back out to the lobby.
 	var end := _v3(a + u * d + n * (depth - WALL_T * 0.5 - 0.01), floor_y)
 	var face := _facing_basis(_v3(n))

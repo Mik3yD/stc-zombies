@@ -31,7 +31,7 @@ const BOOTH := ["tough_nut", "rapid_fire", "", "fast_hands", "second_chance"]
 const TOPPING_COUNTER := Vector2(-3.6, 54.0)
 const GORILLA := Vector3(-14.0, 1.2, 54.9)
 const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
-const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.5, 60.5), Vector2(16.0, 59.8)]
+const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.0, 60.0)]
 ## Buyables on the far wall: [NORTH segment, distance along it].
 const POWER_AT := [1, 1.6]  ## beside the Mall Entrance
 const PAP_AT := [9, 2.4]
@@ -55,8 +55,7 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	_snack_bar()
 	_concession_island()
 	_box_office()
-	_glass_front()
-	_swirl_wall()
+	_front_hall()
 	_mall_entrance()
 	_topping_counter(TOPPING_COUNTER, Vector2(1, 0))
 	_alcove()
@@ -568,36 +567,416 @@ func _box_office() -> void:
 			prev = top
 
 
-## The glass front of the building (photos 01 and 02): daylight through tall glass panels with
-## steel mullions over the solid (glass-coloured) wall, around the two boarded doors, with the
-## cinema's name above.
+## The front hall, from Mikey's photo looking down it to the glass front: the hall's three walls
+## (NORTH segments 10, 11 and 12) as frames to place things in, then each part.
+var _hall := {}
+
+
+func _front_hall() -> void:
+	var apoly := atrium_polygon()
+	for k: int in [10, 11, 12]:
+		var a: Vector2 = NORTH[k]
+		var b: Vector2 = NORTH[k + 1]
+		_hall[k] = [a, (b - a).normalized(), inward(a, b, apoly), a.distance_to(b)]
+	_glass_front()
+	_wave_wall()
+	_film_strips()
+	_guest_services()
+	_drum_pillar()
+	_ticket_podiums()
+	_hall_ceiling()
+
+
+## A point on hall wall k (10: left, looking from the lobby to the glass; 11: the glass front, from
+## its left end; 12: right, from the glass end), t along it and off in front of it.
+func _hp(k: int, t: float, off := 0.0) -> Vector2:
+	var w: Array = _hall[k]
+	return w[0] + w[1] * t + w[2] * off
+
+
+## The glass front (Mikey's photo): glass doors in steel frames below (round the two boarded
+## doorways zombies break in by), a deep dark soffit with downlights over them, a dark band, and
+## above it four tall bays of window grid in thick silver mullions, daylight through them.
 func _glass_front() -> void:
-	var a: Vector2 = NORTH[11]
-	var b: Vector2 = NORTH[12]
-	var len_ := a.distance_to(b)
-	var u := (b - a) / len_
-	var n := inward(a, b, atrium_polygon())
+	var w: Array = _hall[11]
+	var len_: float = w[3]
+	var u: Vector2 = w[1]
+	var n: Vector2 = w[2]
 	var basis := _facing(-n)
-	var glass := _m(Color(0.75, 0.88, 1.0), 0.9, 0.0, 0.1)
-	var steel := _m(Color(0.25, 0.27, 0.3), 0.0, 0.8, 0.3)
-	var face := n * 0.22
-	_box(Vector3(len_ - 0.2, 6.8, 0.02), glass, _at(a + u * len_ * 0.5 + face, GROUND_Y + 2.3 + 3.4), basis)
+	var day := _m(Color(0.85, 0.93, 1.0), 1.4, 0.0, 0.1)
+	var door_glass := _m(Color(0.62, 0.74, 0.82), 0.5, 0.0, 0.1)
+	var frame := _m(Color(0.6, 0.62, 0.66), 0.03, 0.7, 0.35)
+	var dark := _m(Color(0.17, 0.1, 0.17), 0.0, 0.0, 0.8)
+	var face := 0.22
+	var mid := len_ * 0.5
+	# Doors: glass panes in steel frames, a transom, round the doorways.
 	var cur := 0.1
 	for d: float in [2.4, 6.2, len_ + 0.8 + 0.1]:
 		var e := d - 0.8 - 0.1
 		if e > cur:
-			_box(Vector3(e - cur, 2.3, 0.02), glass, _at(a + u * (cur + e) * 0.5 + face, GROUND_Y + 1.15), basis)
+			_box(Vector3(e - cur, 3.3, 0.02), door_glass, _at(_hp(11, (cur + e) * 0.5, face), GROUND_Y + 1.65), basis)
 		cur = d + 0.8 + 0.1
+	_box(Vector3(len_, 1.1, 0.02), door_glass, _at(_hp(11, mid, face), GROUND_Y + 2.85), basis)
 	var k := 0.0
-	while k <= len_:
-		_box(Vector3(0.1, 9.2, 0.08), steel, _at(a + u * k + face * 1.1, GROUND_Y + 4.6), basis)
-		k += len_ / 6.0
-	_box(Vector3(len_, 0.12, 0.1), steel, _at(a + u * len_ * 0.5 + face * 1.1, GROUND_Y + 2.3), basis)
-	_label("CINEMAS", _at(a + u * len_ * 0.5 + n * 0.4, GROUND_Y + 7.6), 160, Color(1.0, 0.85, 0.5), _facing(n), 0)
-	Geo.light(root, _at(a + u * len_ * 0.5 + n * 2.0, GROUND_Y + 4.0), Color(0.8, 0.9, 1.0), 1.4, 12.0)
+	while k <= len_ + 0.01:
+		_box(Vector3(0.09, 3.4, 0.12), frame, _at(_hp(11, k, face + 0.05), GROUND_Y + 1.7), basis)
+		k += len_ / 8.0
+	for y: float in [0.05, 2.3, 3.35]:
+		_box(Vector3(len_, 0.1, 0.12), frame, _at(_hp(11, mid, face + 0.05), GROUND_Y + y), basis)
+	# Soffit over the doors, with downlights, and the dark band above it.
+	_box(Vector3(len_, 0.5, 2.2), dark, _at(_hp(11, mid, face + 1.1), GROUND_Y + 3.9), basis)
+	for t in 4:
+		var q := _hp(11, len_ * (t + 0.5) / 4.0, face + 1.2)
+		_cyl(0.1, 0.1, 0.02, _m(Color(1.0, 0.92, 0.75), 3.0), _at(q, GROUND_Y + 3.64), Basis.IDENTITY, null, 10)
+	_box(Vector3(len_, 1.6, 0.06), dark, _at(_hp(11, mid, face + 0.02), GROUND_Y + 4.9), basis)
+	# Window grid: four tall bays.
+	var y0 := 5.7
+	var y1 := 14.2
+	_box(Vector3(len_, y1 - y0, 0.02), day, _at(_hp(11, mid, face), GROUND_Y + (y0 + y1) * 0.5), basis)
+	var bays := 4
+	for b in bays + 1:
+		var t := 0.15 + (len_ - 0.3) * b / bays
+		_box(Vector3(0.32, y1 - y0 + 0.3, 0.3), frame, _at(_hp(11, t, face + 0.15), GROUND_Y + (y0 + y1) * 0.5), basis)
+		if b < bays:
+			var tm := 0.15 + (len_ - 0.3) * (b + 0.5) / bays
+			_box(Vector3(0.06, y1 - y0, 0.08), frame, _at(_hp(11, tm, face + 0.05), GROUND_Y + (y0 + y1) * 0.5), basis)
+	var rows := 8
+	for r in rows + 1:
+		_box(Vector3(len_, 0.07 if r % rows != 0 else 0.25, 0.1), frame, _at(_hp(11, mid, face + 0.06), GROUND_Y + y0 + (y1 - y0) * r / rows), basis)
+	_box(Vector3(len_, CEIL_Y - GROUND_Y - y1, 0.06), dark, _at(_hp(11, mid, face + 0.02), (GROUND_Y + y1 + CEIL_Y) * 0.5), basis)
+	Geo.light(root, _at(_hp(11, mid, 3.0), GROUND_Y + 8.0), Color(0.85, 0.92, 1.0), 2.0, 16.0)
+	Geo.light(root, _at(_hp(11, mid, 1.6), GROUND_Y + 3.2), Color(1.0, 0.9, 0.75), 0.8, 6.0)
+	# Dark tile floor inside the doors.
+	var tile := _m(Color(0.17, 0.17, 0.19), 0.0, 0.2, 0.35)
+	var pts := [_hp(11, 0.0, 0.0), _hp(11, len_, 0.0), _hp(11, len_, 3.4), _hp(11, 0.0, 3.4)]
+	_quad([_at(pts[0], GROUND_Y + 0.012), _at(pts[3], GROUND_Y + 0.012), _at(pts[2], GROUND_Y + 0.012), _at(pts[1], GROUND_Y + 0.012)], tile)
+	for g in 8:
+		var t := len_ * (g + 1) / 9.0
+		_quad([_at(_hp(11, t - 0.01, 0.0), GROUND_Y + 0.015), _at(_hp(11, t - 0.01, 3.4), GROUND_Y + 0.015), _at(_hp(11, t + 0.01, 3.4), GROUND_Y + 0.015), _at(_hp(11, t + 0.01, 0.0), GROUND_Y + 0.015)], _m(Color(0.1, 0.1, 0.11)))
+
+
+## The left wall's big cream and purple waves (Mikey's photo), from above the guest services
+## overhang to the ceiling: cream bands with wavy edges over the purple wall.
+func _wave_wall() -> void:
+	var len_: float = _hall[10][3]
+	var cream := _m(C_ALCOVE_WALL, 0.1, 0.0, 0.8).duplicate() as StandardMaterial3D
+	cream.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bands := [
+		[func(t: float) -> float: return 6.4 + 1.3 * sin(t * 0.42 + 0.3), func(t: float) -> float: return 10.8 + 1.6 * sin(t * 0.36 + 2.2)],
+		[func(t: float) -> float: return 12.6 + 1.0 * sin(t * 0.5 + 1.0), func(t: float) -> float: return CEIL_Y - GROUND_Y],
+	]
+	var steps := int(len_ / 0.35)
+	for band: Array in bands:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in steps:
+			var t0 := len_ * k / steps
+			var t1 := len_ * (k + 1) / steps
+			var a0 := _at(_hp(10, t0, 0.22), GROUND_Y + band[0].call(t0))
+			var a1 := _at(_hp(10, t1, 0.22), GROUND_Y + band[0].call(t1))
+			var b0 := _at(_hp(10, t0, 0.22), GROUND_Y + band[1].call(t0))
+			var b1 := _at(_hp(10, t1, 0.22), GROUND_Y + band[1].call(t1))
+			for v: Vector3 in [a0, b0, b1, a0, b1, a1]:
+				st.set_normal(Vector3(_hall[10][2].x, 0, _hall[10][2].y))
+				st.add_vertex(v)
+		_mesh(st.commit(), cream, Vector3.ZERO)
+	# A wall light, as in the photo.
+	var q := _hp(10, len_ - 3.0, 0.3)
+	_box(Vector3(0.5, 0.06, 0.3), _m(Color(1.0, 0.95, 0.85), 3.0), _at(q, GROUND_Y + 9.0), _facing(-_hall[10][2]))
+	Geo.light(root, _at(_hp(10, len_ - 3.0, 1.0), GROUND_Y + 8.5), Color(1.0, 0.9, 0.7), 1.0, 7.0)
+
+
+## Two gold film strips hung on wires along the left wall (Mikey's photo): ladders of two rails
+## and rungs with sprocket holes, one sweeping down the wall in a long curve, one shorter and low.
+func _film_strips() -> void:
+	var gold := _m(Color(0.78, 0.68, 0.42), 0.1, 0.7, 0.35)
+	var len_: float = _hall[10][3]
+	var nn: Vector2 = _hall[10][2]
+	# [t from, t to, height from, height to, how far out at the ends, how far out in the middle, width]
+	for strip: Array in [[1.0, len_ - 1.5, 13.8, 6.8, 0.5, 1.9, 1.3], [len_ - 9.0, len_ - 3.2, 6.0, 6.8, 0.4, 1.1, 1.0]]:
+		var segs := 28
+		var prev: Array = []
+		for k in segs + 1:
+			var f := float(k) / segs
+			var t: float = lerpf(strip[0], strip[1], f)
+			var y: float = lerpf(strip[2], strip[3], f) + sin(f * PI) * 0.8
+			var off: float = strip[4] + (strip[5] - strip[4]) * sin(f * PI)
+			var c := _at(_hp(10, t, off), GROUND_Y + y)
+			# The strip's width runs up and out from the wall, tilted.
+			var wv: Vector3 = (Vector3(0, 0.75, 0) + Vector3(nn.x, 0, nn.y) * 0.66).normalized() * (strip[6] * 0.5)
+			var r0 := c - wv
+			var r1 := c + wv
+			if not prev.is_empty():
+				_rod(prev[0], r0, 0.045, gold, null, 6)
+				_rod(prev[1], r1, 0.045, gold, null, 6)
+			_rod(r0, r1, 0.025, gold, null, 5)
+			prev = [r0, r1]
+			if k % 7 == 3:
+				_rod(c, Vector3(c.x, CEIL_Y - 0.3, c.z), 0.01, _m(Color(0.2, 0.2, 0.22)), null, 4)
+
+
+## The guest services corner at the glass end of the left wall (Mikey's photo): a dark purple
+## overhang with a curved front edge, a silver pillar under its front, a blue back wall with notice
+## boards, and a low dark counter.
+func _guest_services() -> void:
+	var len_: float = _hall[10][3]
+	var dark := _m(Color(0.16, 0.08, 0.16), 0.0, 0.0, 0.8)
+	var t0 := len_ - 6.6
+	# The overhang: its plan from the wall at t0, curving out to 3.8 m at the glass.
+	var plan := PackedVector2Array()
+	plan.append(_hp(10, t0, 0.2))
+	for k in 9:
+		var f := float(k) / 8.0
+		plan.append(_hp(10, lerpf(t0, len_ - 0.2, f), 0.2 + 3.6 * sin(f * PI * 0.5)))
+	plan.append(_hp(10, len_ - 0.2, 0.2))
+	_prism(plan, GROUND_Y + 4.0, GROUND_Y + 4.9, dark)
+	for k in 3:
+		var q := _hp(10, len_ - 1.2 - k * 1.5, 1.5)
+		_cyl(0.1, 0.1, 0.02, _m(Color(1.0, 0.85, 0.55), 3.0), _at(q, GROUND_Y + 3.99), Basis.IDENTITY, null, 10)
+	Geo.light(root, _at(_hp(10, len_ - 2.5, 1.6), GROUND_Y + 3.4), Color(1.0, 0.85, 0.6), 0.9, 6.0)
+	# The silver pillar under its front, with a round plate at its head.
+	var pp := _hp(10, len_ - 3.0, 3.3)
+	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
+	_cyl(0.28, 0.28, 4.0, silver, _at(pp, GROUND_Y + 2.0), Basis.IDENTITY, null, 20)
+	_cyl(0.9, 0.9, 0.06, silver, _at(pp, GROUND_Y + 4.02), Basis.IDENTITY, null, 24)
+	_solid_cyl(pp, 0.3, 3.0)
+	# Blue back wall with notice boards, and the counter.
+	var b := _facing(_hall[10][2])
+	var blue := _m(Color(0.17, 0.2, 0.4), 0.05, 0.1, 0.7)
+	_box(Vector3(4.4, 3.8, 0.04), blue, _at(_hp(10, len_ - 3.2, 0.23), GROUND_Y + 1.95), b)
+	for k in 4:
+		var q := _hp(10, len_ - 5.0 + k * 0.6, 0.27)
+		_box(Vector3(0.45, 0.6, 0.02), _m(Color(0.92, 0.9, 0.85), 0.2), _at(q, GROUND_Y + 1.9 + (k % 2) * 0.3), b)
+	_box(Vector3(1.4, 0.9, 0.02), _m(Color(0.1, 0.2, 0.5), 0.4), _at(_hp(10, len_ - 2.4, 0.27), GROUND_Y + 1.8), b)
+	_label("GUEST\nSERVICES", _at(_hp(10, len_ - 2.4, 0.29), GROUND_Y + 1.8), 34, Color(0.9, 0.95, 1.0), b, 0)
+	var counter := _m(Color(0.14, 0.14, 0.16), 0.0, 0.3, 0.5)
+	_block(Vector3(3.0, 1.0, 0.7), counter, _at(_hp(10, len_ - 4.6, 1.0), GROUND_Y + 0.5), b)
+	_box(Vector3(3.1, 0.05, 0.8), _m(C_STEEL, 0.05, 0.85, 0.3), _at(_hp(10, len_ - 4.6, 1.0), GROUND_Y + 1.02), b)
+	_box(Vector3(0.4, 0.28, 0.04), _m(Color(0.2, 0.6, 1.0), 1.2), _at(_hp(10, len_ - 4.0, 0.85), GROUND_Y + 1.2), b)
+
+
+## A flat slab over the floor plan poly from y0 to y1 (looks only): top, bottom and sides.
+func _prism(poly: PackedVector2Array, y0: float, y1: float, mat: StandardMaterial3D) -> void:
+	var m := mat.duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y: float in [y0, y1]:
+		for i in Geometry2D.triangulate_polygon(poly):
+			st.set_normal(Vector3.UP if y == y1 else Vector3.DOWN)
+			st.add_vertex(_at(poly[i], y))
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var nrm := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
+		for v: Vector3 in [_at(a, y0), _at(b, y0), _at(b, y1), _at(a, y0), _at(b, y1), _at(a, y1)]:
+			st.set_normal(nrm)
+			st.add_vertex(v)
+	_mesh(st.commit(), m, Vector3.ZERO)
+
+
+## The big round pillar on the right (Mikey's photo): a grey column up into a huge dark purple drum,
+## its underside a cone, and a thin silver pillar by the glass.
+func _drum_pillar() -> void:
+	var p := _hp(12, 4.2, 1.1)
+	var grey := _m(Color(0.55, 0.55, 0.58), 0.03, 0.5, 0.4)
+	var drum := _m(Color(0.24, 0.12, 0.22), 0.0, 0.0, 0.8)
+	var cone := _m(Color(0.33, 0.18, 0.3), 0.0, 0.0, 0.8)
+	_cyl(0.45, 0.45, 6.4, grey, _at(p, GROUND_Y + 3.2), Basis.IDENTITY, null, 24)
+	_solid_cyl(p, 0.47, 3.0)
+	_cyl(1.9, 0.5, 1.8, cone, _at(p, GROUND_Y + 6.9), Basis.IDENTITY, null, 32)
+	var top := CEIL_Y - 0.2
+	_cyl(1.9, 1.9, top - (GROUND_Y + 7.8), drum, _at(p, (GROUND_Y + 7.8 + top) * 0.5), Basis.IDENTITY, null, 32)
+	var q := _hp(12, 1.0, 0.45)
+	_cyl(0.16, 0.16, 6.0, _m(C_SILVER, 0.08, 0.7, 0.25), _at(q, GROUND_Y + 3.0), Basis.IDENTITY, null, 16)
+	_solid_cyl(q, 0.18, 3.0)
+
+
+## Ticket podiums in the hall (Mikey's photo): two black lecterns, posts with black belts in lines
+## back to the doors, a sign stand, a bin, and a black skirted table on the right.
+func _ticket_podiums() -> void:
+	var w: Array = _hall[11]
+	var len_: float = w[3]
+	var into: Vector2 = w[2]
+	var along: Vector2 = w[1]
+	var b := _facing(into)
+	var black := _m(Color(0.06, 0.06, 0.07), 0.0, 0.3, 0.45)
+	var steel := _m(C_STEEL, 0.08, 0.9, 0.25)
+	var c := _hp(11, len_ * 0.5, 5.6)
+	for s: float in [-0.95, 0.95]:
+		var q := c + along * s
+		_block(Vector3(0.6, 1.1, 0.5), black, _at(q, GROUND_Y + 0.55), b)
+		_box(Vector3(0.66, 0.06, 0.6), _m(Color(0.85, 0.86, 0.88), 0.1, 0.6, 0.3), _at(q, GROUND_Y + 1.12), b * Basis(Vector3.RIGHT, -0.25))
+		_box(Vector3(0.62, 0.08, 0.52), steel, _at(q, GROUND_Y + 0.04), b)
+	# Belt posts: two lines from the podiums back towards the doors (looks only).
+	for s: float in [-1.6, 1.6]:
+		var prev := Vector3.INF
+		for k in 4:
+			var q := c + along * s - into * (k * 1.1)
+			var top := _at(q, GROUND_Y + 0.95)
+			_cyl(0.025, 0.025, 0.95, steel, _at(q, GROUND_Y + 0.475))
+			_cyl(0.16, 0.16, 0.03, steel, _at(q, GROUND_Y + 0.015))
+			if prev != Vector3.INF:
+				_box(Vector3(0.05, 0.05, prev.distance_to(top)), black, (prev + top) * 0.5 + Vector3(0, -0.06, 0), _facing(into))
+			prev = top
+	# Sign stand.
+	var sp := c - into * 1.8
+	_cyl(0.02, 0.02, 1.2, steel, _at(sp, GROUND_Y + 0.6))
+	_cyl(0.2, 0.2, 0.03, steel, _at(sp, GROUND_Y + 0.015))
+	_box(Vector3(0.6, 0.85, 0.03), black, _at(sp, GROUND_Y + 1.45), b)
+	_label("PLEASE\nKEEP YOUR\nTICKET", _at(sp + into * 0.02, GROUND_Y + 1.5), 22, Color(0.9, 0.9, 0.9), b, 0)
+	# A steel bin.
+	_cyl(0.25, 0.25, 0.9, steel, _at(c + along * 2.4 - into * 0.8, GROUND_Y + 0.45), Basis.IDENTITY, null, 14)
+	# Black skirted table on the right, near the glass.
+	var tp := _hp(12, 2.8, 1.0)
+	_block(Vector3(1.8, 0.9, 0.8), black, _at(tp, GROUND_Y + 0.45), _facing(_hall[12][2]))
+
+
+## The front hall's exposed roof (Mikey's photo): a ribbed dark blue deck with steel trusses
+## across it and a big round duct down its length.
+func _hall_ceiling() -> void:
+	var deck := _m(Color(0.1, 0.13, 0.25), 0.0, 0.4, 0.6)
+	var steel := _m(Color(0.32, 0.36, 0.45), 0.02, 0.7, 0.4)
+	var duct := _m(Color(0.25, 0.3, 0.45), 0.02, 0.6, 0.45)
+	var a0: Vector2 = NORTH[10]
+	var a1: Vector2 = NORTH[13]
+	var g0: Vector2 = NORTH[11]
+	var g1: Vector2 = NORTH[12]
+	_quad([_at(a0, CEIL_Y - 0.02), _at(g0, CEIL_Y - 0.02), _at(g1, CEIL_Y - 0.02), _at(a1, CEIL_Y - 0.02)], _two_sided(deck))
+	var trusses := 8
+	for k in trusses + 1:
+		var f := float(k) / trusses
+		var l := a0.lerp(g0, f)
+		var r := a1.lerp(g1, f)
+		_rod(_at(l, CEIL_Y - 0.25), _at(r, CEIL_Y - 0.25), 0.06, steel, null, 6)
+		_rod(_at(l, CEIL_Y - 0.9), _at(r, CEIL_Y - 0.9), 0.05, steel, null, 6)
+		var n := 6
+		for j in n:
+			var p0 := l.lerp(r, float(j) / n)
+			var p1 := l.lerp(r, float(j + 1) / n)
+			_rod(_at(p0, CEIL_Y - 0.25 if j % 2 == 0 else CEIL_Y - 0.9), _at(p1, CEIL_Y - 0.9 if j % 2 == 0 else CEIL_Y - 0.25), 0.03, steel, null, 5)
+	var d0 := a1.lerp(a0, 0.3)
+	var d1 := g1.lerp(g0, 0.3)
+	_rod(_at(d0, CEIL_Y - 1.6), _at(d1, CEIL_Y - 1.6), 0.5, duct, null, 16)
+
+
+# ---------------------------------------------------------------- landing A
+## Landing A from Mikey's photo of auditoriums 1-3: a huge near-black overhang over the landing
+## (Walkway.overhang_polygon) with the auditoriums' numbers in big silver cut-out figures on its
+## front, a slanted maroon canopy with downlights over each doorway, silver pillars under its
+## front edge, a portrait poster screen beside each doorway, a long bar table with stools and a
+## small table with chairs at its east end, and a popcorn display and dark cabinet at its west end.
+## rooms: level_builder.gd's GROUND_AUDITORIUMS entries off landing A.
+func landing_a_dressing(rooms: Array) -> void:
+	var black := _m(Color(0.05, 0.04, 0.07), 0.0, 0.0, 0.85)
+	_prism(overhang_polygon(), GROUND_Y + OVERHANG_Y0, GROUND_Y + OVERHANG_Y1, black)
+	var apoly := atrium_polygon()
+	var maroon := _m(Color(0.42, 0.12, 0.2), 0.05, 0.0, 0.7)
+	var lamp := _m(Color(1.0, 0.9, 0.7), 3.0)
+	var fy := GROUND_Y + LANDING_H
+	for au: Array in rooms:
+		var a: Vector2 = NORTH[au[0]]
+		var b: Vector2 = NORTH[au[0] + 1]
+		var u := (b - a).normalized()
+		var n := inward(a, b, apoly)
+		var w: float = au[2]
+		var mouth: Vector2 = a + u * float(au[1])
+		# The canopy: from the wall over the doorway, sloping down a little to the lobby.
+		var cb := _facing(n) * Basis(Vector3.RIGHT, deg_to_rad(10.0))
+		var cc := mouth + n * 1.1
+		_box(Vector3(w + 1.0, 0.35, 2.2), maroon, _at(cc, fy + 4.05), cb)
+		_box(Vector3(w * 0.7, 0.1, 0.04), _m(Color(0.1, 0.05, 0.06)), _at(mouth + n * 2.2, fy + 3.78), _facing(n))
+		_box(Vector3(w + 1.0, 0.06, 0.06), _m(Color(1.0, 0.55, 0.3), 1.5), _at(mouth + n * 2.2, fy + 3.83), _facing(n))
+		for s: float in [-0.5, 0.5]:
+			_cyl(0.08, 0.08, 0.02, lamp, _at(cc + u * (s * w * 0.6), fy + 3.84), Basis.IDENTITY, null, 10)
+		Geo.light(root, _at(mouth + n * 1.2, fy + 3.2), Color(1.0, 0.85, 0.65), 0.8, 5.0)
+		# A portrait poster screen beside the doorway.
+		var side := 1.0 if float(au[1]) + w * 0.5 + 1.2 < a.distance_to(b) else -1.0
+		var sp := mouth + u * (side * (w * 0.5 + 0.65)) + n * 0.24
+		_box(Vector3(0.9, 1.55, 0.06), _m(Color(0.04, 0.04, 0.05), 0.0, 0.5, 0.4), _at(sp, fy + 1.75), _facing(n))
+		_box(Vector3(0.8, 1.42, 0.02), _m(Color.from_hsv(0.08 + au[4] * 0.21, 0.55, 0.85), 1.1), _at(sp + n * 0.035, fy + 1.75), _facing(n))
+		_label("NOW\nPLAYING", _at(sp + n * 0.05, fy + 2.15), 28, Color(1, 1, 1), _facing(n), 4)
+	# Silver pillars under the overhang's front edge, just off the landing.
+	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
+	var fa: Vector2 = LANDING_A_FRONT[1]
+	var fb: Vector2 = LANDING_A_FRONT[0]
+	var out := (fb - fa).normalized().orthogonal()  # off the landing, into the lobby
+	if not Geometry2D.is_point_in_polygon((fa + fb) * 0.5 + out * 0.5, ground_polygon()):
+		out = -out
+	for t: float in [0.45, 0.85]:
+		_pillar(fa.lerp(fb, t) + out * 0.45, silver)
+	_pillar(fb + out * 0.45 + (fb - fa).normalized() * 0.1, silver)
+	# The numbers, evenly along the overhang's front face towards the lobby, 1 at the east end.
+	for k in rooms.size():
+		var f := fa.lerp(fb, (k + 0.5) / rooms.size()) + out * (OVERHANG_OUT + 0.06)
+		_label(str(rooms[k][4]), _at(f, GROUND_Y + OVERHANG_Y0 + 1.7 + (1.0 if k == 0 else 0.0)), 260, Color(0.86, 0.87, 0.9), _facing(out), 10)
+	_landing_a_seating(fa, out)
+	_popcorn_display(Vector2(5.4, 64.25), Vector2(0, -1))
+
+
+## A silver pillar from the lobby floor up to the overhang's underside, solid.
+func _pillar(p: Vector2, silver: Material) -> void:
+	_cyl(0.35, 0.35, OVERHANG_Y0, silver, _at(p, GROUND_Y + OVERHANG_Y0 * 0.5), Basis.IDENTITY, null, 20)
+	_solid_cyl(p, 0.37, 3.0)
+
+
+## A long bar table with stools along landing A's east front, and a small round table with two
+## chairs beside it (Mikey's photo).
+func _landing_a_seating(fa: Vector2, out: Vector2) -> void:
+	var e: Vector2 = NORTH[LANDING_A[0]]
+	var u := (fa - e).normalized()
+	var o := Vector2(-u.y, u.x)
+	if o.dot(out) < 0.0:
+		o = -o
+	var b := _facing(o)
+	var wood := _m(Color(0.32, 0.2, 0.12), 0.0, 0.1, 0.5)
+	var black := _m(Color(0.07, 0.07, 0.08), 0.0, 0.6, 0.4)
+	var c := e.lerp(fa, 0.5) + o * 1.9
+	_box(Vector3(3.6, 0.06, 0.65), wood, _at(c, GROUND_Y + 1.05), b)
+	for s: float in [-1.6, 1.6]:
+		_box(Vector3(0.06, 1.02, 0.5), black, _at(c + u * s, GROUND_Y + 0.51), b)
+	_box(Vector3(3.2, 0.05, 0.05), black, _at(c, GROUND_Y + 0.3), b)
+	_solid(Vector3(3.6, 1.1, 0.65), _at(c, GROUND_Y + 0.55), b)
+	for k in 4:
+		var q := c + u * ((k - 1.5) * 0.9) + o * 0.6
+		_cyl(0.18, 0.18, 0.04, black, _at(q, GROUND_Y + 0.78), Basis.IDENTITY, null, 12)
+		for leg in 4:
+			var lv := Vector2(cos(leg * PI * 0.5 + 0.78), sin(leg * PI * 0.5 + 0.78))
+			_rod(_at(q + lv * 0.12, GROUND_Y + 0.76), _at(q + lv * 0.2, GROUND_Y), 0.015, black, null, 4)
+	# The small round table and two chairs.
+	var t := c + u * 3.2 + o * 0.9
+	_cyl(0.4, 0.4, 0.04, black, _at(t, GROUND_Y + 0.74), Basis.IDENTITY, null, 16)
+	_cyl(0.04, 0.04, 0.72, black, _at(t, GROUND_Y + 0.36))
+	_solid_cyl(t, 0.4, 0.8)
+	for s: float in [-1.0, 1.0]:
+		var q := t + u * (s * 0.75)
+		var cb := _facing(-u * s)
+		_box(Vector3(0.42, 0.04, 0.42), wood, _at(q, GROUND_Y + 0.46), cb)
+		_box(Vector3(0.42, 0.45, 0.04), wood, _at(q + u * (s * 0.2), GROUND_Y + 0.72), cb)
+		for leg in 4:
+			var lv := Vector2(cos(leg * PI * 0.5 + 0.78), sin(leg * PI * 0.5 + 0.78)) * 0.2
+			_rod(_at(q + lv, GROUND_Y + 0.45), _at(q + lv, GROUND_Y), 0.012, black, null, 4)
+
+
+## A popcorn display (a big printed popcorn box with popcorn spilling out of its top) beside a
+## dark cabinet and a steel bin, at p, facing face (Mikey's photo of landing A's west end).
+func _popcorn_display(p: Vector2, face: Vector2) -> void:
+	var b := _facing(face)
+	var lat := Vector2(-face.y, face.x)
+	var box := p + lat * 1.6
+	_block(Vector3(0.75, 1.7, 0.45), _m(Color(0.2, 0.32, 0.75), 0.15), _at(box, GROUND_Y + 0.85), b)
+	_box(Vector3(0.6, 0.5, 0.02), _m(Color(1.0, 0.85, 0.2), 0.6), _at(box + face * 0.235, GROUND_Y + 1.2), b)
+	_label("POPCORN\nSWEETER", _at(box + face * 0.25, GROUND_Y + 1.2), 22, Color(0.15, 0.2, 0.55), b, 0)
+	var corn := _m(Color(1.0, 0.92, 0.6), 0.2)
+	for k in 14:
+		var q := box + lat * (fmod(k * 0.37, 0.6) - 0.3) + face * (fmod(k * 0.23, 0.3) - 0.15)
+		_sphere(0.09, corn, _at(q, GROUND_Y + 1.75 + fmod(k * 0.13, 0.25)))
+	_block(Vector3(1.6, 0.9, 0.6), _m(Color(0.08, 0.08, 0.1), 0.0, 0.3, 0.5), _at(p, GROUND_Y + 0.45), b)
+	_cyl(0.24, 0.24, 0.9, _m(C_STEEL, 0.08, 0.9, 0.25), _at(p - lat * 1.3, GROUND_Y + 0.45), Basis.IDENTITY, null, 14)
 
 
 ## A cream swirl high on the purple far wall behind landing A (photo 10): a wave of short strips.
+## (No longer built: landing A's overhang covers that wall.)
 func _swirl_wall() -> void:
 	var m := _m(C_CREAM, 0.15)
 	for seg: int in [5, 6]:

@@ -155,6 +155,33 @@ static func landing_polygon(span: Array, front: Array) -> PackedVector2Array:
 	return poly
 
 
+## The dark overhang over landing A (Mikey's photo of auditoriums 1-3): the landing's outline grown
+## OVERHANG_OUT out over the lobby, from OVERHANG_Y0 to OVERHANG_Y1 above the lobby floor.
+const OVERHANG_OUT := 0.5
+const OVERHANG_Y0 := 5.0
+const OVERHANG_Y1 := 9.5
+
+
+static func overhang_polygon() -> PackedVector2Array:
+	# Along NORTH, then back along the front from its west end (landing_polygon() takes the front
+	# the other way round, which crosses over itself for landing A).
+	var poly := PackedVector2Array()
+	for i in range(LANDING_A[0], LANDING_A[1] + 1):
+		poly.append(NORTH[i])
+	for p: Vector2 in LANDING_A_FRONT:
+		poly.append(p)
+	return Geometry2D.offset_polygon(poly, OVERHANG_OUT, Geometry2D.JOIN_MITER)[0]
+
+
+## Where a ray from p (on landing A) out along dir leaves the overhang: its front face there.
+static func overhang_front(p: Vector2, dir: Vector2) -> Vector2:
+	var poly := overhang_polygon()
+	var s := 0.0
+	while s < 20.0 and Geometry2D.is_point_in_polygon(p + dir * s, poly):
+		s += 0.05
+	return p + dir * s
+
+
 ## The atrium polygon (far wall, then back along the railing).
 static func atrium_polygon() -> PackedVector2Array:
 	var poly := PackedVector2Array(NORTH)
