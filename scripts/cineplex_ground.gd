@@ -9,7 +9,7 @@ extends "res://scripts/cineplex_walkway.gd"
 ## itself: the floor, the back rooms' walls along the walkway side (LOBBY_SOUTH) and their dark
 ## roof, the snack bar under the railing, the round concession island (its drinks station's dispensers are all
 ## four perk machines), the box office by the front doors, the closed Mall Entrance with the power switch
-## beside it, Pack-a-Punch, a movie standee, a giant hanging gorilla, a chrome pillar with ring
+## beside it, Pack-a-Punch, a giant hanging gorilla, a chrome pillar with ring
 ## lights, a water station by the stairs, high-top tables and the lights. Names are generic.
 
 const C_STEEL := Color(0.7, 0.71, 0.74)
@@ -26,7 +26,6 @@ const ISLAND_R := 3.8
 const BOOTH_MID := -34.0
 const BOOTH_STEP := 22.0
 const BOOTH := ["tough_nut", "rapid_fire", "", "fast_hands", "second_chance"]
-const STANDEE := Vector2(-2.0, 59.5)
 const WATER_STATION := Vector2(-3.6, 54.0)
 const GORILLA := Vector3(-14.0, 1.2, 54.9)
 const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
@@ -57,7 +56,6 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	_glass_front()
 	_swirl_wall()
 	_mall_entrance()
-	_standee(STANDEE, Vector2(-0.96, -0.29).normalized())  # towards the foot of the stairs
 	_water_station(WATER_STATION, Vector2(1, 0))
 	_gorilla(GORILLA)
 	_ring_lights(RING_PILLAR)
@@ -611,34 +609,6 @@ func _swirl_wall() -> void:
 
 
 # ---------------------------------------------------------------- decor
-## A big movie standee (photo 15): a steel-masked villain on a throne in a green-lit frame, on a
-## stepped gold base, with a "coming soon" line. An original character.
-func _standee(p: Vector2, face: Vector2) -> void:
-	var lat := Vector2(-face.y, face.x)
-	var b := _facing(face)
-	var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
-	var green := _m(Color(0.15, 0.55, 0.25), 0.6)
-	_block(Vector3(4.2, 0.3, 2.2), gold, _at(p, GROUND_Y + 0.15), b)
-	_block(Vector3(3.6, 0.3, 1.6), _m(Color(0.1, 0.1, 0.1)), _at(p - face * 0.2, GROUND_Y + 0.45), b)
-	_box(Vector3(4.0, 3.6, 0.1), _m(Color(0.04, 0.1, 0.06)), _at(p - face * 0.9, GROUND_Y + 2.4), b)
-	for s: float in [-1.0, 1.0]:
-		_box(Vector3(0.7, 3.4, 0.12), green, _at(p - face * 0.8 + lat * (s * 1.7), GROUND_Y + 2.3), b)
-	var throne := _m(Color(0.2, 0.22, 0.2), 0.0, 0.6, 0.4)
-	_box(Vector3(1.6, 2.4, 0.4), throne, _at(p - face * 0.6, GROUND_Y + 1.8), b)
-	_box(Vector3(1.6, 0.4, 1.0), throne, _at(p - face * 0.2, GROUND_Y + 0.8), b)
-	var cloak := _m(Color(0.1, 0.3, 0.15), 0.1)
-	var metal := _m(Color(0.6, 0.62, 0.66), 0.1, 0.9, 0.3)
-	_box(Vector3(0.9, 1.1, 0.5), cloak, _at(p - face * 0.25, GROUND_Y + 1.6), b)
-	_sphere(0.24, metal, _at(p - face * 0.2, GROUND_Y + 2.4))
-	_box(Vector3(0.5, 0.12, 0.04), _m(Color(0.2, 1.0, 0.4), 2.5), _at(p - face * 0.0, GROUND_Y + 2.42), b)
-	for s: float in [-1.0, 1.0]:
-		_rod(_at(p - face * 0.2 + lat * (s * 0.4), GROUND_Y + 1.9), _at(p + face * 0.2 + lat * (s * 0.6), GROUND_Y + 1.2), 0.11, metal)
-		_rod(_at(p + lat * (s * 0.25), GROUND_Y + 1.0), _at(p + face * 0.35 + lat * (s * 0.3), GROUND_Y + 0.6), 0.13, cloak)
-	_label("THE IRON TYRANT", _at(p - face * 0.83, GROUND_Y + 3.9), 64, Color(0.85, 1.0, 0.85), b, 8)
-	_label("COMING SOON", _at(p + face * 1.11, GROUND_Y + 0.15), 36, Color(0.95, 0.85, 0.5), b, 0)
-	Geo.light(root, _at(p + face * 2.0, GROUND_Y + 3.0), Color(0.4, 1.0, 0.5), 0.9, 6.0)
-
-
 ## A water station: a dark counter with two steel taps (photo 15, under the stairs).
 func _water_station(p: Vector2, face: Vector2) -> void:
 	var b := _facing(face)
