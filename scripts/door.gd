@@ -53,6 +53,16 @@ func force_open() -> void:
 	_open()
 
 
+## For joiners (Net): open or not.
+func net_state() -> bool:
+	return opened
+
+
+func net_apply(o: bool) -> void:
+	if o and not opened:
+		force_open()
+
+
 func _open() -> void:
 	opened = true
 	var t := create_tween()

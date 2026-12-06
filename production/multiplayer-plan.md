@@ -26,11 +26,25 @@ announcement. Nothing in stages 1-3 needs redoing for it.
 | # | Stage | Status |
 |---|-------|--------|
 | 1 | Up to 4 players in the game: each with their own points, guns and perks; zombies go for the nearest player standing; downed players bleed out over 30 s unless a teammate holds interact on them for 4 s; bled-out players come back next round with a pistol; game over once nobody is standing; more zombies per round with more players (data/coop_tuning.json); the box gun belongs to whoever paid. tests/coop_test.gd | Done |
-| 2 | Wi-Fi play: host and join, the host announcing itself, players' positions and actions sent between devices, zombies and events from the host | In progress |
-| 3 | Menu: Solo / Host / Join, the list of games found on the Wi-Fi, ready-up and start | Planned |
+| 2 | Wi-Fi play: host and join, the host announcing itself, players' positions and actions sent between devices, zombies and events from the host. scripts/net.gd; tests/net_test.gd run by tools/run_net_test.sh (two copies of the game, host and joiner) | Done |
+| 3 | Menu: Solo / Host / Join, the list of games found on the Wi-Fi (or type the host's address), lobby and Start. scenes/menu.tscn is now the game's first screen. Game over: Enter plays again (host: everyone), M back to the menu | Done |
 | 4 | Mobile: touch controls (on-screen stick, fire, aim, reload, use, swap), phone performance (anti-aliasing and detail settings), Android export (iPhone needs a Mac) | Planned |
 | 5 | Playtest on real phones; tune zombie counts, health and lag smoothing for four | Planned |
 | 6 | Room codes for friends online (relay server) | Later |
+
+## What's sent (scripts/net.gd)
+
+- Joiner to host, 20 a second: its player (position, aim, guns and ammo, perks, health, downed).
+- Host to joiners, 20 a second: every player, every zombie's position and pose, power-up timers, kills.
+- Host to joiners when they happen: zombies and power-ups appearing and going, deaths, crawlers,
+  points, rounds, messages, power, the boss bar, game over; window boards, doors, the box and the
+  power switch (checked 6 times a second).
+- Joiner to host when they happen: hits on zombies, buys and rebuilds, revives.
+- Host to one joiner: their player being hit, given a gun, ammo, a perk, Pack-a-Punch, or respawned.
+
+Not yet: joining a game already playing; a joiner who drops can't come back into that game; perk
+and Pack-a-Punch sounds play only on the device that bought; Windows asks to allow the game
+through its firewall the first time it hosts.
 
 ## Tuning
 

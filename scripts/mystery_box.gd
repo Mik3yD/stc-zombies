@@ -88,11 +88,11 @@ func _process(delta: float) -> void:
 				var id: String = W.BOX_POOL[randi() % W.BOX_POOL.size()]
 				name_label.text = W.DATA[id]["name"]
 				_show_gun(id)
-			if timer <= 0.0:
+			if timer <= 0.0 and Game.is_authority():  # a joiner's box waits for the host's result
 				_finish_roll()
 		State.OFFERING:
 			timer -= delta
-			if timer <= 0.0:
+			if timer <= 0.0 and Game.is_authority():
 				_close()
 
 
@@ -174,6 +174,52 @@ func _show_gun(id: String) -> void:
 		Geo.deco(gun_display, Vector3.ZERO, Vector3(length, 0.12, 0.08), W.DATA[id]["color"])
 
 
+## The lid opens with the jingle and the guns start cycling.
+func _start_roll() -> void:
+	state = State.ROLLING
+	timer = ROLL_TIME
+	cycle_timer = 0.0
+	Game.audio.play_on(voice, "box_open")
+	create_tween().tween_property(lid, "position:y", 1.3, 0.3)
+	# The gun rises out of the box while it rolls, ending just under the open lid.
+	gun_display.position.y = 0.6
+	create_tween().tween_property(gun_display, "position:y", 1.05, ROLL_TIME * 0.8)
+
+
+## For joiners (Net): what the box is doing, where it is, the gun it offers and who paid.
+func net_state() -> Array:
+	return [int(state), current, offered_id, buyer.slot if is_instance_valid(buyer) else -1]
+
+
+## A joiner's box follows the host's.
+func net_apply(st: Array) -> void:
+	var s: int = st[0]
+	buyer = Game.net.player_by_slot(int(st[3])) if int(st[3]) >= 0 else null
+	if int(st[1]) != current:
+		current = int(st[1])
+		_place()
+		Game.audio.play("box_bye_bye")
+	if s == int(state) and String(st[2]) == offered_id:
+		return
+	match s:
+		State.IDLE:
+			if state != State.IDLE:
+				_close()
+		State.ROLLING:
+			_start_roll()
+		State.OFFERING:
+			state = State.OFFERING
+			timer = OFFER_TIME
+			offered_id = st[2]
+			name_label.text = W.DATA[offered_id]["name"]
+			_show_gun(offered_id)
+		State.MOVING:
+			state = State.MOVING
+			name_label.text = "TEDDY BEAR — bye bye!"
+			gun_display.visible = false
+			Game.audio.play_on(voice, "box_teddy_giggle")
+
+
 func get_prompt(player: Node) -> String:
 	match state:
 		State.IDLE:
@@ -190,14 +236,7 @@ func interact(player: Node) -> void:
 		State.IDLE:
 			if Game.spend(COST, player):
 				buyer = player
-				state = State.ROLLING
-				timer = ROLL_TIME
-				cycle_timer = 0.0
-				Game.audio.play_on(voice, "box_open")
-				create_tween().tween_property(lid, "position:y", 1.3, 0.3)
-				# The gun rises out of the box while it rolls, ending just under the open lid.
-				gun_display.position.y = 0.6
-				create_tween().tween_property(gun_display, "position:y", 1.05, ROLL_TIME * 0.8)
+				_start_roll()
 		State.OFFERING:
 			if player != buyer:
 				return  # the gun is for whoever paid for the spin

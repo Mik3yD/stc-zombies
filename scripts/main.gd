@@ -42,7 +42,10 @@ func _ready() -> void:
 	add_child(hud)
 	Game.hud = hud
 
-	add_player(0, true)
+	if Game.net.in_session:
+		Game.net.add_session_players(self)  # a co-op game: one per device in it
+	else:
+		add_player(0, true)
 
 	nav.bake_finished.connect(_on_first_bake, CONNECT_ONE_SHOT)
 	nav.bake_finished.connect(Game.on_bake_finished)
@@ -53,11 +56,13 @@ func _ready() -> void:
 const START_OFFSETS := [Vector3.ZERO, Vector3(1.2, 0, 0), Vector3(-1.2, 0, 0), Vector3(2.4, 0, 0)]
 
 
-## Adds the player in join slot (0-3) at its start spot. local: this device's player.
-func add_player(slot: int, local: bool) -> Node3D:
+## Adds the player in join slot (0-3) at its start spot. local: this device's player. puppet: a
+## teammate on another device, shown where the network says.
+func add_player(slot: int, local: bool, puppet := false) -> Node3D:
 	var p = PlayerScript.new()
 	p.slot = slot
 	p.is_local = local
+	p.puppet = puppet
 	p.name = "Player%d" % (slot + 1)
 	add_child(p)
 	p.global_position = PLAYER_START + START_OFFSETS[slot % START_OFFSETS.size()]
@@ -65,7 +70,10 @@ func add_player(slot: int, local: bool) -> Node3D:
 
 
 func _on_first_bake() -> void:
-	Game.start_game()
+	if Game.net.in_session:
+		Game.net.world_ready()  # the host starts once every device is ready
+	else:
+		Game.start_game()
 
 
 func _setup_environment() -> void:

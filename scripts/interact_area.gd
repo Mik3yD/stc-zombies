@@ -22,6 +22,7 @@ static func create(owner_node: Node3D, size: Vector3, offset: Vector3) -> Area3D
 
 
 func _ready() -> void:
+	Game.net.register_object(target)  # numbered in build order, the same on every device
 	body_entered.connect(_on_enter)
 	body_exited.connect(_on_exit)
 

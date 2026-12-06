@@ -67,6 +67,17 @@ var head_popped := false
 var attacking := false
 ## The player it is going for this frame: the nearest one standing (Game.nearest_player).
 var target: Node3D = null
+## On a joiner's device: shows the host's zombie (Net), which does the thinking. Set before adding.
+var puppet := false
+## The host's number for it (0: not in a co-op game).
+var net_id := 0
+## Where the host last had it (a puppet glides there), its heading and pace.
+var net_target := Vector3.ZERO
+var net_yaw := 0.0
+var _net_speed := 0.0
+## The model and size it was built with (joiners build the same).
+var model_entry: Dictionary = {}
+var model_size := 1.0
 ## Getting unstuck: where it last made progress, how long since, and a sidestep in progress.
 var progress_anchor := Vector3.ZERO
 var stuck_time := 0.0
@@ -123,6 +134,8 @@ func _ready() -> void:
 	add_child(col)
 	body_shape = col
 	_build_body()
+	if puppet:
+		return  # the host's zombie finds the way; this one only shows it
 
 	agent = NavigationAgent3D.new()
 	agent.path_desired_distance = 0.6
@@ -146,11 +159,13 @@ func _build_body() -> void:
 	variant = _pick_variant()
 	tempo = float(variant.get("tempo", 1.0))
 	speed *= tempo
-	var entry := _pick_model()
+	var entry: Dictionary = get_meta("force_model") if has_meta("force_model") else _pick_model()
+	model_entry = entry
 	if entry.is_empty() or not _build_model(entry):
 		_build_shapes()
 	var h: Array = variant.get("height", [1.0, 1.0])
-	var size := randf_range(float(h[0]), float(h[1]))
+	var size: float = get_meta("force_size") if has_meta("force_size") else randf_range(float(h[0]), float(h[1]))
+	model_size = size
 	if model:
 		model.scale *= size
 	head_height *= size
@@ -370,6 +385,9 @@ func _build_shapes() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if puppet:
+		_puppet_step(delta)
+		return
 	if state == State.DEAD or state == State.CLIMBING:
 		return
 	# It goes for the nearest player still standing; with nobody standing it waits.
@@ -671,6 +689,12 @@ func _face(dir: Vector3) -> void:
 func take_damage(amount: float, headshot: bool, melee: bool, by: Node3D = null) -> void:
 	if state == State.DEAD:
 		return
+	if puppet:
+		# The host deals it (and pays the shooter); flash now so the hit shows at once.
+		Game.net.request_hit(self, amount, headshot, melee, 0.0)
+		_set_flash(true)
+		flash_timer = 0.08
+		return
 	if Game.is_instakill() and not instakill_immune:
 		amount = health
 	health -= int(amount)
@@ -720,6 +744,9 @@ func head_position() -> Vector3:
 func leg_hit(amount: float) -> void:
 	if state == State.DEAD or legless or "boss_name" in self:
 		return
+	if puppet:
+		Game.net.request_hit(self, 0.0, false, false, amount)
+		return
 	leg_damage += amount
 	if leg_damage >= spawn_health * float(_move.get("crawler", {}).get("leg_damage_fraction", 0.6)):
 		become_crawler()
@@ -731,6 +758,7 @@ func become_crawler() -> void:
 	if legless:
 		return
 	legless = true
+	Game.net.zombie_crawls(self)
 	var cfg: Dictionary = _move.get("crawler", {})
 	speed = float(cfg.get("speed", 0.8))
 	if agent:
@@ -867,8 +895,53 @@ func die(headshot: bool, melee: bool, award: bool, by: Node3D = null) -> void:
 	collision_mask = 1
 	if crawl_hitbox:
 		crawl_hitbox.collision_layer = 0
-	Game.audio.play_at("zombie_death", global_position)
 	Game.on_zombie_killed(self, headshot, melee, award, by)
+	Game.net.zombie_died(self, headshot)
+	_die_look(headshot)
+
+
+## The host says this puppet died: it falls as the host's did.
+func net_die(headshot: bool) -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	remove_from_group("zombies")
+	collision_layer = 0
+	if crawl_hitbox:
+		crawl_hitbox.collision_layer = 0
+	_die_look(headshot)
+
+
+## The host's latest pose for this puppet.
+func net_pose(pos: Vector3, yaw: float, st: int, is_attacking: bool, pace: float) -> void:
+	if state == State.DEAD:
+		return
+	net_target = pos
+	net_yaw = yaw
+	state = st as State
+	attacking = is_attacking
+	_net_speed = pace
+
+
+## A puppet glides to the host's position for it, facing the host's way.
+func _puppet_step(delta: float) -> void:
+	if state == State.DEAD:
+		return
+	var k := clampf(12.0 * delta, 0.0, 1.0)
+	var to := net_target - global_position
+	if to.length() > 3.0:
+		global_position = net_target
+	else:
+		global_position += to * k
+	rotation.y = lerp_angle(rotation.y, net_yaw, k)
+	# Its walk cycle follows the host's pace (the animation reads velocity).
+	var flat := Vector3(to.x, 0.0, to.z)
+	velocity = flat.normalized() * _net_speed if flat.length() > 0.02 else Vector3.ZERO
+
+
+## The death sound, the head popping and the fall, then gone.
+func _die_look(headshot: bool) -> void:
+	Game.audio.play_at("zombie_death", global_position)
 	_set_flash(false)
 	if headshot:
 		if head_mesh:

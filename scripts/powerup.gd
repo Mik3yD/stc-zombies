@@ -21,6 +21,8 @@ const INFO := {
 }
 
 var kind := "max_ammo"
+## On a joiner's device: only shows the host's power-up (the host sees who picks it up).
+var puppet := false
 var age := 0.0
 ## The object itself: it bobs and turns.
 var core: Node3D
@@ -68,6 +70,8 @@ func _process(delta: float) -> void:
 		visible = fmod(age, 0.3) < 0.18
 	if age > LIFETIME:
 		queue_free()
+		return
+	if puppet:
 		return
 	for p: Node3D in Game.standing_players():
 		if p.global_position.distance_to(global_position - Vector3(0, 0.9, 0)) < 1.4:

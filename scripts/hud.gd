@@ -346,8 +346,16 @@ func _on_game_over(r: int) -> void:
 
 func _draw_game_over() -> void:
 	var r := game_over_round
-	game_over_label.text = "GAME OVER\n\nYou survived %d round%s\nKills: %d   Headshots: %d\n%s\n\nPress Enter to play again" % [
-		r, "" if r == 1 else "s", Game.kills, Game.headshots, _community_text()]
+	game_over_label.text = "GAME OVER\n\nYou survived %d round%s\nKills: %d   Headshots: %d\n%s\n\n%s" % [
+		r, "" if r == 1 else "s", Game.kills, Game.headshots, _community_text(), _again_text()]
+
+
+func _again_text() -> String:
+	if Game.net.is_client():
+		return "Waiting for the host to play again\nM: back to the menu"
+	if Game.net.is_host():
+		return "Press Enter to play again (everyone)\nM: back to the menu"
+	return "Press Enter to play again\nM: back to the menu"
 
 
 ## Community kill counter line, e.g. "COMMUNITY KILLS 123,456 / 1,000,000".

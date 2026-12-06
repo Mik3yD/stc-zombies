@@ -25,6 +25,9 @@ const AudioScript := preload("res://scripts/audio.gd")
 const BossScript := preload("res://scripts/boss.gd")
 const LevelBuilder := preload("res://scripts/level_builder.gd")
 const KillCounterScript := preload("res://scripts/kill_counter.gd")
+const NetScript := preload("res://scripts/net.gd")
+const MAIN_SCENE := "res://scenes/main.tscn"
+const MENU_SCENE := "res://scenes/menu.tscn"
 ## Flooded lower level tuning (story 003). Keys:
 ##   water_speed                 move-speed multiplier for anyone standing in the flood water
 ##   horde_every                 a round n (n % horde_every == 0) that starts with the player in the
@@ -98,6 +101,8 @@ var lower_config: Dictionary = {}
 var horde_active := false
 ## Community kill counter (story 004); a child of this autoload, so it survives restarts.
 var kill_counter: KillCounterScript = null
+## Wi-Fi co-op (net.gd); a child of this autoload. Offline unless a game was hosted or joined.
+var net: NetScript = null
 ## A debug cheat was used this run: the run's kills are not reported to the community counter.
 var cheats_used := false
 ## Debug cheat (F6): every zombie stands still and harmless, none spawn and the round waits.
@@ -114,6 +119,9 @@ func _ready() -> void:
 	add_child(audio)
 	kill_counter = KillCounterScript.new()
 	add_child(kill_counter)
+	net = NetScript.new()
+	net.name = "Net"
+	add_child(net)
 	kill_counter.unlock_reached.connect(func():
 		if running:
 			unlock_lower_level()
@@ -154,10 +162,18 @@ func reset() -> void:
 	zombies_frozen = false
 
 
+## True on the device that runs the game: alone, or the host. A joiner shows what the host sends.
+func is_authority() -> bool:
+	return net == null or not net.is_client()
+
+
 func start_game() -> void:
+	if net.is_host():
+		net.hook_game_signals()
 	running = true
 	intermission = 3.0
-	message.emit("Scarborough Town Centre")
+	if is_authority():
+		message.emit("Scarborough Town Centre")
 	audio.start_music()
 	if kill_counter.unlocked:
 		unlock_lower_level()  # the community already unlocked it in an earlier run
@@ -209,10 +225,23 @@ func nearest_player_distance(pos: Vector3) -> float:
 
 
 ## A player went down or bled out: the game ends once nobody is left standing.
-func on_player_down(_p: Node3D) -> void:
+func on_player_down(p: Node3D) -> void:
 	players_changed.emit()
+	if not is_authority():
+		return  # the host decides, from this player's state
+	if p.dead:
+		message.emit("%s BLED OUT" % p.player_name())
+	elif players.size() > 1 and p.bleed_left > 0.0:
+		message.emit("%s IS DOWN! Revive them!" % p.player_name())
 	if standing_players().is_empty():
 		trigger_game_over()
+
+
+## A downed player is up again.
+func on_player_revived(p: Node3D) -> void:
+	players_changed.emit()
+	if is_authority():
+		message.emit("%s is back up" % p.player_name())
 
 
 func coop_value(key: String) -> Variant:
@@ -240,6 +269,7 @@ func _setup_input() -> void:
 	_key("weapon_1", KEY_1)
 	_key("weapon_2", KEY_2)
 	_key("restart", KEY_ENTER)
+	_key("menu", KEY_M)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)
 
@@ -336,9 +366,14 @@ func _cheat_skip_to_boss() -> void:
 func _process(delta: float) -> void:
 	if is_game_over:
 		if Input.is_action_just_pressed("restart"):
-			restart()
+			if net.is_host():
+				net.restart_session()  # everyone plays again
+			elif not net.is_client():
+				restart()
+		elif Input.is_action_just_pressed("menu"):
+			to_menu()
 		return
-	if not running or get_tree().paused or zombies_frozen:
+	if not running or get_tree().paused or zombies_frozen or not is_authority():
 		return
 
 	if instakill_time > 0.0:
@@ -490,6 +525,7 @@ func _spawn_zombie() -> bool:
 		z.setup(pick, zombie_health_for(current_round), pick_speed_type())
 	world.add_child(z)
 	zombies_alive += 1
+	net.zombie_spawned(z)
 	return true
 
 
@@ -610,11 +646,13 @@ func spawn_powerup(kind: String, pos: Vector3) -> void:
 	# 0.9 m above the floor it drops on (pos is at floor level: a zombie's feet). It used to be at
 	# y 0.9 everywhere, which put drops on the theatre's raised rows and in the pit out of reach.
 	p.global_position = pos + Vector3(0, 0.9, 0)
+	net.powerup_spawned(p)
 
 
 ## A power-up was picked up (by: who walked into it). Its effects reach every player.
 func apply_powerup(kind: String, _by: Node3D = null) -> void:
 	audio.play("powerup_pickup")
+	net.broadcast_sound("powerup_pickup")
 	match kind:
 		"max_ammo":
 			for p: Node3D in players:
@@ -708,12 +746,14 @@ func _load_lower_config() -> Dictionary:
 	return cfg
 
 
-func turn_power_on() -> void:
+## announce: show "POWER IS ON" (a joiner gets the host's message instead).
+func turn_power_on(announce := true) -> void:
 	if power_on:
 		return
 	power_on = true
 	power_turned_on.emit()
-	message.emit("POWER IS ON")
+	if announce:
+		message.emit("POWER IS ON")
 
 
 # ---------------------------------------------------------------- end
@@ -722,14 +762,24 @@ func trigger_game_over() -> void:
 		return
 	is_game_over = true
 	running = false
-	if not cheats_used:
+	if not cheats_used and is_authority():
 		kill_counter.report(kills, current_round)
 	game_over.emit(current_round)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
 
 
+## Back to the start menu (leaves a co-op game).
+func to_menu() -> void:
+	get_tree().paused = false
+	reset()
+	net.leave()
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## A fresh game: the main scene is built again (from the menu too, when a co-op game starts).
 func restart() -> void:
 	get_tree().paused = false
 	reset()
-	get_tree().reload_current_scene()
+	net._reset_world()
+	get_tree().change_scene_to_file(MAIN_SCENE)

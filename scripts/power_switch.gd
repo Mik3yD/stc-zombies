@@ -24,6 +24,20 @@ func get_prompt(_player: Node) -> String:
 func interact(_player: Node) -> void:
 	if Game.power_on:
 		return
+	_show_on()
+	Game.turn_power_on()
+
+
+func _show_on() -> void:
 	create_tween().tween_property(lever, "position:y", 1.5, 0.3)
 	lamp.light_color = Color(0.3, 1.0, 0.3)
-	Game.turn_power_on()
+
+
+## For joiners (Net): the lever's up once the power is on.
+func net_state() -> bool:
+	return Game.power_on
+
+
+func net_apply(on: bool) -> void:
+	if on and lamp.light_color != Color(0.3, 1.0, 0.3):
+		_show_on()

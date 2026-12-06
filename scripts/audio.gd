@@ -139,6 +139,13 @@ func play_weapon(weapon_id: String, kind: String) -> void:
 		_play_gun(_weapon_sounds[weapon_id][kind])
 
 
+## Plays a weapon's sound positioned in the world (a teammate's gunfire).
+func play_weapon_at(weapon_id: String, kind: String, pos: Vector3) -> void:
+	if _streams.is_empty() or not _weapon_sounds.has(weapon_id):
+		return
+	play_at(_weapon_sounds[weapon_id][kind], pos)
+
+
 ## The perk machine jingle timing from data/audio.json "perk_jingle" (empty if not set).
 func perk_jingle_config() -> Dictionary:
 	return _perk_jingle

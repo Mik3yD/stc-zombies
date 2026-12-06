@@ -119,6 +119,18 @@ func repair_all() -> void:
 		repair_board()
 
 
+## For joiners (Net): how many boards are up.
+func net_state() -> int:
+	return boards
+
+
+func net_apply(n: int) -> void:
+	while boards > n:
+		remove_board()
+	while boards < n and not open:
+		repair_board()
+
+
 # ---- interactable
 func get_prompt(_player: Node) -> String:
 	if not open and boards < MAX_BOARDS:

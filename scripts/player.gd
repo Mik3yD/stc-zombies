@@ -94,7 +94,21 @@ var dead := false
 var bleed_left := 0.0
 ## Seconds a teammate has held interact on this downed player.
 var revive_progress := 0.0
-var _revive_frame := -10
+## Seconds the last revive hold still counts for (holds arrive every frame, or over the network
+## ten times a second).
+var _revive_grace := 0.0
+## A teammate on another device, shown where the network says (Net): nothing here simulates it.
+## Set before adding the player to the tree.
+var puppet := false
+## The network peer whose device runs this player (1: the host).
+var peer_id := 1
+## Shots fired so far: teammates' devices play a shot for each new one.
+var shots := 0
+var _net_pos := Vector3.ZERO
+var _net_yaw := 0.0
+var _net_pitch := 0.0
+var _net_seen_shots := -1
+var _net_has_pos := false
 ## The figure teammates see (not built for the local player).
 var body_root: Node3D = null
 
@@ -154,7 +168,8 @@ func _ready() -> void:
 	muzzle_light.visible = false
 	viewmodel.add_child(muzzle_light)
 
-	give_weapon("m1911")
+	if not puppet:
+		give_weapon("m1911")
 	if is_local:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
@@ -229,6 +244,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- movement
 func _physics_process(delta: float) -> void:
+	if puppet:
+		_puppet_step(delta)
+		return
 	if is_local:
 		ctl.poll_local()
 	if dead:
@@ -313,6 +331,7 @@ func _try_fire(w: Dictionary, d: Dictionary) -> void:
 		start_reload()
 		return
 	w["mag"] -= 1
+	shots += 1
 	if is_local:
 		Game.audio.play_weapon(w["id"], "fire")
 	var rate := 1.33 if perks.has("rapid_fire") else 1.0
@@ -450,6 +469,9 @@ func _select(i: int) -> void:
 
 
 func give_weapon(id: String) -> void:
+	if puppet:
+		Game.net.call_owner(self, "give_weapon", [id])
+		return
 	for i in weapons.size():
 		if weapons[i]["id"] == id:
 			refill_ammo(id)
@@ -492,6 +514,9 @@ func ammo_full(id: String) -> bool:
 
 
 func refill_ammo(id: String) -> void:
+	if puppet:
+		Game.net.call_owner(self, "refill_ammo", [id])
+		return
 	for w in weapons:
 		if w["id"] == id:
 			w["mag"] = W.max_mag(id, w["upgraded"])
@@ -500,12 +525,18 @@ func refill_ammo(id: String) -> void:
 
 
 func refill_all_ammo() -> void:
+	if puppet:
+		Game.net.call_owner(self, "refill_all_ammo", [])
+		return
 	for w in weapons:
 		w["reserve"] = W.max_reserve(w["id"], w["upgraded"])
 	_refresh_hud()
 
 
 func upgrade_current() -> void:
+	if puppet:
+		Game.net.call_owner(self, "upgrade_current", [])
+		return
 	if weapons.is_empty():
 		return
 	var w := _w()
@@ -805,6 +836,72 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
 
 
+## The network: a teammate (by_slot) is holding interact on us, from their device.
+func net_revive_hold(by_slot: int, delta: float) -> void:
+	var by := Game.net.player_by_slot(by_slot)
+	if by:
+		hold_interact(by, delta)
+
+
+## What teammates' devices need to show this player (and what the host needs to sell to it).
+func net_state() -> Dictionary:
+	return {"p": global_position, "y": rotation.y, "x": head.rotation.x, "d": downed, "dd": dead,
+		"bl": bleed_left, "rv": revive_progress, "hp": health, "mh": max_health, "w": weapons.duplicate(true),
+		"c": current, "pk": perks.keys(), "sr": self_revives, "f": shots, "a": aiming}
+
+
+## A teammate's latest state, from the network. The host notes them going down or getting up.
+func net_apply(st: Dictionary) -> void:
+	_net_pos = st["p"]
+	_net_yaw = st["y"]
+	_net_pitch = st["x"]
+	if not _net_has_pos:
+		_net_has_pos = true
+		global_position = _net_pos
+		rotation.y = _net_yaw
+	var was_down := downed
+	var was_dead := dead
+	downed = st["d"]
+	dead = st["dd"]
+	bleed_left = st["bl"]
+	revive_progress = st["rv"]
+	health = st["hp"]
+	max_health = st["mh"]
+	weapons = st["w"]
+	current = st["c"]
+	perks = {}
+	for k: String in st["pk"]:
+		perks[k] = true
+	self_revives = st["sr"]
+	aiming = st["a"]
+	visible = not dead
+	collision_layer = 0 if dead else 16
+	var f: int = st["f"]
+	if _net_seen_shots >= 0 and f > _net_seen_shots and not weapons.is_empty() and current < weapons.size():
+		Game.audio.play_weapon_at(String(weapons[current]["id"]), "fire", global_position + Vector3(0, 1.4, 0))
+	_net_seen_shots = f
+	if (downed and not was_down) or (dead and not was_dead):
+		Game.on_player_down(self)
+	elif was_down and not downed and not dead:
+		Game.on_player_revived(self)
+	elif was_dead != dead or was_down != downed:
+		Game.players_changed.emit()
+
+
+## A teammate's figure glides to where the network last put it.
+func _puppet_step(delta: float) -> void:
+	if not _net_has_pos:
+		return
+	var k := clampf(15.0 * delta, 0.0, 1.0)
+	if global_position.distance_to(_net_pos) > 4.0:
+		global_position = _net_pos
+	else:
+		global_position = global_position.lerp(_net_pos, k)
+	rotation.y = lerp_angle(rotation.y, _net_yaw, k)
+	head.rotation.x = lerpf(head.rotation.x, _net_pitch, k)
+	_update_body(delta)
+
+
 ## Teammates' view of this player: lying on its side while downed.
 func _update_body(delta: float) -> void:
 	if body_root == null:
@@ -831,7 +928,8 @@ func _update_health(delta: float) -> void:
 func _update_downed(delta: float) -> void:
 	if bleed_left <= 0.0:
 		return  # downed on a Second Chance self-revive, or the game is over
-	if Engine.get_physics_frames() - _revive_frame > 2:
+	_revive_grace -= delta
+	if _revive_grace <= 0.0:
 		revive_progress = 0.0  # the teammate let go
 	else:
 		bleed_left += delta  # no bleeding while being revived
@@ -843,6 +941,9 @@ func _update_downed(delta: float) -> void:
 
 
 func take_hit(damage: int) -> void:
+	if puppet:
+		Game.net.call_owner(self, "take_hit", [damage])
+		return
 	if downed or invulnerable > 0.0 or Game.is_game_over or god_mode:
 		return
 	health -= damage
@@ -880,8 +981,6 @@ func _go_down() -> void:
 		_refresh_perks()
 		revive_progress = 0.0
 		bleed_left = float(Game.coop_value("bleed_out_seconds")) if Game.players.size() > 1 else 0.0
-		if Game.players.size() > 1:
-			Game.message.emit("%s IS DOWN! Revive them!" % player_name())
 		Game.on_player_down(self)
 
 
@@ -898,7 +997,10 @@ func get_prompt(by: Node) -> String:
 func hold_interact(by: Node, delta: float) -> void:
 	if by == self or not downed or dead or bleed_left <= 0.0:
 		return
-	_revive_frame = Engine.get_physics_frames()
+	if puppet:
+		Game.net.call_owner(self, "net_revive_hold", [by.slot, delta])
+		return
+	_revive_grace = 0.3
 	revive_progress += delta
 	if revive_progress >= float(Game.coop_value("revive_seconds")):
 		revive(by)
@@ -913,8 +1015,7 @@ func revive(by: Node = null) -> void:
 	revive_progress = 0.0
 	health = max_health * float(Game.coop_value("revive_health"))
 	invulnerable = 2.0
-	Game.message.emit("%s revived %s" % [by.player_name(), player_name()] if by else "%s is back up" % player_name())
-	Game.players_changed.emit()
+	Game.on_player_revived(self)
 
 
 ## Nobody revived us in time: out until the next round (Game._begin_round calls respawn).
@@ -928,13 +1029,18 @@ func _bleed_out() -> void:
 	interactables.clear()
 	if is_local and Game.hud:
 		Game.hud.set_prompt("")
-	Game.message.emit("%s BLED OUT" % player_name())
 	Game.on_player_down(self)
 
 
 ## Back in at the start of a round, beside a standing teammate, with a pistol and no perks.
 func respawn() -> void:
 	if not dead:
+		return
+	var floor_pts := int(Game.coop_value("respawn_points_floor"))
+	if Game.is_authority() and points < floor_pts:
+		Game.refund(floor_pts - points, self)
+	if puppet:
+		Game.net.call_owner(self, "respawn", [])
 		return
 	var mate: Node3D = Game.nearest_player(global_position)
 	if mate:
@@ -944,7 +1050,6 @@ func respawn() -> void:
 	collision_layer = 16
 	health = max_health
 	invulnerable = 3.0
-	points = maxi(points, int(Game.coop_value("respawn_points_floor")))
 	give_weapon("m1911")
 	Game.players_changed.emit()
 
@@ -954,6 +1059,9 @@ func has_perk(id: String) -> bool:
 
 
 func add_perk(id: String) -> void:
+	if puppet:
+		Game.net.call_owner(self, "add_perk", [id])
+		return
 	perks[id] = true
 	if id == "tough_nut":
 		max_health = 250
@@ -996,7 +1104,15 @@ func _update_interaction(delta: float) -> void:
 		Game.hud.set_prompt(prompt if not downed else "")
 	if focused == null or downed:
 		return
+	# A joiner's buys and rebuilds are done by the host (teammates are revived through their device).
+	var by_host: bool = Game.net.is_client() and not "slot" in focused
 	if ctl.just("interact") and focused.has_method("interact"):
-		focused.interact(self)
+		if by_host:
+			Game.net.request_interact(focused)
+		else:
+			focused.interact(self)
 	elif ctl.is_held("interact") and focused.has_method("hold_interact"):
-		focused.hold_interact(self, delta)
+		if by_host:
+			Game.net.request_hold(focused, delta)
+		else:
+			focused.hold_interact(self, delta)

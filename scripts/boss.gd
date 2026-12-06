@@ -102,8 +102,9 @@ func _ready() -> void:
 			shape.radius *= body_size
 			shape.height *= body_size
 			c.position.y *= body_size
-	agent.radius *= body_size
-	agent.height *= body_size
+	if agent:
+		agent.radius *= body_size
+		agent.height *= body_size
 	Game.on_boss_hurt(self)
 
 
@@ -124,7 +125,7 @@ func _pick_model() -> Dictionary:
 
 func _process(delta: float) -> void:
 	super(delta)  # flash and animation
-	if not retreats or state == State.DEAD or get_tree().paused or Game.zombies_frozen:
+	if not retreats or state == State.DEAD or get_tree().paused or Game.zombies_frozen or puppet:
 		return
 	retreat_left -= delta
 	if retreat_left <= 0.0:
