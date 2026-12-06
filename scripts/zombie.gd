@@ -271,6 +271,8 @@ func _process(delta: float) -> void:
 			_set_flash(false)
 	if anim == null:
 		return
+	if Game.zombies_frozen and state != State.DEAD:
+		return  # held mid-pose
 	if legless:
 		if state != State.DEAD:
 			_play("crawler")
@@ -369,6 +371,9 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD or state == State.CLIMBING:
 		return
 	if Game.player == null:
+		return
+	if Game.zombies_frozen:  # debug cheat (F6): stand still, no attacks
+		velocity = Vector3.ZERO
 		return
 	if state == State.ROW_WALK:
 		_do_row_walk(delta)

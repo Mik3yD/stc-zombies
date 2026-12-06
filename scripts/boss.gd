@@ -124,7 +124,7 @@ func _pick_model() -> Dictionary:
 
 func _process(delta: float) -> void:
 	super(delta)  # flash and animation
-	if not retreats or state == State.DEAD or get_tree().paused:
+	if not retreats or state == State.DEAD or get_tree().paused or Game.zombies_frozen:
 		return
 	retreat_left -= delta
 	if retreat_left <= 0.0:

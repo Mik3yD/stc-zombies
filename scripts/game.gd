@@ -76,6 +76,8 @@ var horde_active := false
 var kill_counter: KillCounterScript = null
 ## A debug cheat was used this run: the run's kills are not reported to the community counter.
 var cheats_used := false
+## Debug cheat (F6): every zombie stands still and harmless, none spawn and the round waits.
+var zombies_frozen := false
 
 
 func _ready() -> void:
@@ -124,6 +126,7 @@ func reset() -> void:
 	boss_stats = {}
 	horde_active = false
 	cheats_used = false
+	zombies_frozen = false
 
 
 func start_game() -> void:
@@ -173,7 +176,8 @@ func _mouse(action: String, button: MouseButton) -> void:
 # ---------------------------------------------------------------- debug cheats
 ## Debug builds only (running from the Godot editor); exported release builds ignore these keys.
 ## F1 skip to the next boss round · F2 +10,000 points · F3 god mode · F4 kill all normal zombies
-## F5 unlock the flooded lower level
+## F5 unlock the flooded lower level · F6 freeze all zombies and open every buyable door and
+## debris for free (again: unfreeze; the doors stay open)
 const CHEAT_POINTS := 10000
 
 
@@ -183,7 +187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key := (event as InputEventKey).physical_keycode
-	if key in [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5]:
+	if key in [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6]:
 		cheats_used = true
 	match key:
 		KEY_F1:
@@ -204,9 +208,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F5:
 			unlock_lower_level()
 			message.emit("CHEAT: LOWER LEVEL UNLOCKED")
+		KEY_F6:
+			zombies_frozen = not zombies_frozen
+			if zombies_frozen:
+				open_buy_gates()
+				message.emit("CHEAT: ZOMBIES FROZEN · GATES OPEN")
+			else:
+				message.emit("CHEAT: ZOMBIES UNFROZEN")
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## Opens every buyable door and debris pile for free (not locked ones, like the lower level's gate).
+func open_buy_gates() -> void:
+	if nav_region == null:
+		return
+	for n in nav_region.find_children("*", "", true, false):
+		if "opens_zone" in n and n.has_method("force_open") and n.locked_text == "":
+			n.force_open()
 
 
 ## Clears the map (no points) and starts the next boss round after a short pause.
@@ -232,7 +252,7 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("restart"):
 			restart()
 		return
-	if not running or get_tree().paused:
+	if not running or get_tree().paused or zombies_frozen:
 		return
 
 	if instakill_time > 0.0:
