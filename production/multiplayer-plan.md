@@ -28,7 +28,7 @@ announcement. Nothing in stages 1-3 needs redoing for it.
 | 1 | Up to 4 players in the game: each with their own points, guns and perks; zombies go for the nearest player standing; downed players bleed out over 30 s unless a teammate holds interact on them for 4 s; bled-out players come back next round with a pistol; game over once nobody is standing; more zombies per round with more players (data/coop_tuning.json); the box gun belongs to whoever paid. tests/coop_test.gd | Done |
 | 2 | Wi-Fi play: host and join, the host announcing itself, players' positions and actions sent between devices, zombies and events from the host. scripts/net.gd; tests/net_test.gd run by tools/run_net_test.sh (two copies of the game, host and joiner) | Done |
 | 3 | Menu: Solo / Host / Join, the list of games found on the Wi-Fi (or type the host's address), lobby and Start. scenes/menu.tscn is now the game's first screen. Game over: Enter plays again (host: everyone), M back to the menu | Done |
-| 4 | Mobile: touch controls (on-screen stick, fire, aim, reload, use, swap), phone performance (anti-aliasing and detail settings), Android export (iPhone needs a Mac) | Planned |
+| 4 | Mobile: touch controls (on-screen stick, fire, aim, reload, use, swap), phone performance (anti-aliasing and detail settings), Android export (iPhone needs a Mac) | Touch controls done (`scripts/touch_controls.gd`, tuning in `data/touch_controls.json`, test `tests/touch_test.gd`, shots in `production/qa/evidence/touch/`); performance and Android export next |
 | 5 | Playtest on real phones; tune zombie counts, health and lag smoothing for four | Planned |
 | 6 | Room codes for friends online (relay server) | Later |
 

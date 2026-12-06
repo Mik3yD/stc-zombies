@@ -1,0 +1,18 @@
+{
+	"_doc": "On-screen touch controls (scripts/touch_controls.gd). Sizes and positions are in screen units of a 1280x720 screen; button 'at' is measured from the bottom-right corner. look_sensitivity: radians turned per screen unit dragged. stick_zone: the left fraction of the screen where a thumb grabs the move stick. sprint_at: how far the stick must be pushed forward to sprint (0-1). aim_toggle: tap AIM to aim and tap again to stop, instead of holding it. 'look': true lets a thumb on that button also turn the view by dragging.",
+	"look_sensitivity": 0.0055,
+	"stick_radius": 95,
+	"stick_zone": 0.42,
+	"stick_rest": [190, 520],
+	"sprint_at": 0.92,
+	"aim_toggle": true,
+	"buttons": [
+		{"action": "fire", "label": "FIRE", "at": [-150, -190], "radius": 74, "look": true},
+		{"action": "aim", "label": "AIM", "at": [-300, -95], "radius": 50, "look": true},
+		{"action": "reload", "label": "RELOAD", "at": [-290, -285], "radius": 46},
+		{"action": "jump", "label": "JUMP", "at": [-70, -365], "radius": 44},
+		{"action": "melee", "label": "KNIFE", "at": [-185, -370], "radius": 44},
+		{"action": "switch_weapon", "label": "SWAP", "at": [-62, -68], "radius": 40},
+		{"action": "interact", "label": "USE", "at": [-445, -225], "radius": 54}
+	]
+}

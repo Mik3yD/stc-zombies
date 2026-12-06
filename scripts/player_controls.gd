@@ -13,7 +13,7 @@ var move := Vector2.ZERO
 var held := {}
 ## action -> pressed since the last frame.
 var pressed := {}
-## False while this device's mouse is free (Esc): clicks then don't shoot.
+## False while this device's mouse is free (Esc): clicks then don't shoot. Always true on touch.
 var can_fire := true
 
 
@@ -23,7 +23,7 @@ func poll_local() -> void:
 	for a: String in ACTIONS:
 		held[a] = Input.is_action_pressed(a)
 		pressed[a] = Input.is_action_just_pressed(a)
-	can_fire = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	can_fire = Game.touch_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 
 func is_held(action: String) -> bool:

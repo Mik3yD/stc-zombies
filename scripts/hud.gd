@@ -42,6 +42,9 @@ var team_box: VBoxContainer
 var downed_label: Label
 ## Round the run ended on; -1 while playing. The game-over text is redrawn when the community total arrives.
 var game_over_round := -1
+## Game-over buttons (for touch, and for the mouse): play again (not for a joiner) and back to the menu.
+var again_button: Button
+var menu_button: Button
 
 
 func _ready() -> void:
@@ -164,6 +167,8 @@ func _ready() -> void:
 
 	help_label = _label(root, "WASD move · Shift sprint · Space jump · Mouse aim/fire · R reload\nE use/buy (hold to rebuild) · V knife · Q or 1/2 switch gun · Esc free mouse", 18, Color(1, 1, 1, 0.75))
 	help_label.position = Vector2(20, 16)
+	if Game.touch_mode:
+		help_label.text = "Left thumb: move (push all the way to sprint) · Drag right side: look\nUSE lights up when there's something to buy · Hold USE to rebuild"
 	var ht := create_tween()
 	ht.tween_interval(20.0)
 	ht.tween_property(help_label, "modulate:a", 0.0, 2.0)
@@ -178,6 +183,15 @@ func _ready() -> void:
 	game_over_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	game_over_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 30)
+	_place(row, Vector2(0.5, 1), Vector2(-300, -120), Vector2(600, 72))
+	game_over_panel.add_child(row)
+	again_button = _game_over_button(row, "Play Again", Game.play_again)
+	menu_button = _game_over_button(row, "Menu", Game.to_menu)
+	if Game.touch_mode:
+		_touch_layout()
 
 	Game.points_changed.connect(_on_points)
 	Game.round_changed.connect(_on_round)
@@ -188,6 +202,26 @@ func _ready() -> void:
 	Game.boss_left.connect(_on_boss_left)
 	Game.main_quest_won.connect(_on_main_quest_won)
 	Game.kill_counter.total_changed.connect(_on_community)
+
+
+func _game_over_button(parent: Node, text: String, f: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(240, 72)
+	b.add_theme_font_size_override("font_size", 30)
+	b.pressed.connect(f)
+	parent.add_child(b)
+	return b
+
+
+## On touch the buttons fill the bottom-right, so the points, team list and gun move to the top.
+func _touch_layout() -> void:
+	_place(points_label, Vector2(0, 0), Vector2(30, 14), Vector2(300, 50))
+	_place(popup_anchor, Vector2(0, 0), Vector2(170, 14), Vector2(300, 50))
+	_place(team_box, Vector2(0, 0), Vector2(30, 66), Vector2(220, 160))
+	_place(weapon_label, Vector2(1, 0), Vector2(-360, 44), Vector2(330, 30))
+	_place(ammo_label, Vector2(1, 0), Vector2(-360, 72), Vector2(330, 50))
+	help_label.position = Vector2(20, 240)
 
 
 func _place(c: Control, anchor: Vector2, offset: Vector2, size: Vector2) -> void:
@@ -340,6 +374,7 @@ func _on_game_over(r: int) -> void:
 	points_label.visible = false
 	popup_anchor.visible = false
 	game_over_panel.visible = true
+	again_button.visible = not Game.net.is_client()
 	game_over_round = r
 	_draw_game_over()
 
@@ -351,6 +386,8 @@ func _draw_game_over() -> void:
 
 
 func _again_text() -> String:
+	if Game.touch_mode:
+		return "Waiting for the host to play again" if Game.net.is_client() else ""
 	if Game.net.is_client():
 		return "Waiting for the host to play again\nM: back to the menu"
 	if Game.net.is_host():
@@ -396,6 +433,8 @@ func set_weapon(weapon_name: String, mag: int, reserve: int, upgraded: bool) -> 
 
 
 func set_prompt(text: String) -> void:
+	if Game.touch_mode:
+		text = text.replace("Press E", "Tap USE").replace("Hold E", "Hold USE")
 	prompt_label.text = text
 
 

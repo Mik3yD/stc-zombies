@@ -107,11 +107,16 @@ var net: NetScript = null
 var cheats_used := false
 ## Debug cheat (F6): every zombie stands still and harmless, none spawn and the round waits.
 var zombies_frozen := false
+## Phone or tablet (or a PC started with `-- --touch`): on-screen controls instead of keyboard and mouse.
+var touch_mode := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
+	touch_mode = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") 		or "--touch" in OS.get_cmdline_user_args()
+	if touch_mode and not OS.has_feature("mobile"):
+		Input.emulate_touch_from_mouse = true  # try the touch controls on a PC with the mouse
 	boss_config = BossScript.load_config()
 	lower_config = _load_lower_config()
 	coop = _load_json_over(COOP_CONFIG, COOP_DEFAULTS)
@@ -366,10 +371,7 @@ func _cheat_skip_to_boss() -> void:
 func _process(delta: float) -> void:
 	if is_game_over:
 		if Input.is_action_just_pressed("restart"):
-			if net.is_host():
-				net.restart_session()  # everyone plays again
-			elif not net.is_client():
-				restart()
+			play_again()
 		elif Input.is_action_just_pressed("menu"):
 			to_menu()
 		return
@@ -767,6 +769,14 @@ func trigger_game_over() -> void:
 	game_over.emit(current_round)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
+
+
+## After a game over: the host restarts everyone, solo restarts; a joiner waits for the host.
+func play_again() -> void:
+	if net.is_host():
+		net.restart_session()  # everyone plays again
+	elif not net.is_client():
+		restart()
 
 
 ## Back to the start menu (leaves a co-op game).

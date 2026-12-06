@@ -7,6 +7,7 @@ const W := preload("res://scripts/weapons.gd")
 const RayGunModel := preload("res://scripts/ray_gun_model.gd")
 const Controls := preload("res://scripts/player_controls.gd")
 const InteractArea := preload("res://scripts/interact_area.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
 
 const WALK_SPEED := 4.6
 const SPRINT_SPEED := 6.6
@@ -170,7 +171,9 @@ func _ready() -> void:
 
 	if not puppet:
 		give_weapon("m1911")
-	if is_local:
+	if is_local and Game.touch_mode:
+		add_child(TouchControls.new(self))
+	elif is_local:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_build_body()
@@ -225,13 +228,10 @@ func _build_body() -> void:
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_local:
-		return
+	if not is_local or Game.touch_mode:
+		return  # on touch, touch_controls.gd turns the view; the mouse events a touch makes are ignored
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens := MOUSE_SENS * (0.6 if aiming else 1.0)
-		rotate_y(-event.relative.x * sens)
-		head.rotate_x(-event.relative.y * sens)
-		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88), deg_to_rad(88))
+		apply_look(event.relative, MOUSE_SENS)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -240,6 +240,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			switch_weapon()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Turns the view by a mouse move or a finger drag (radians per unit of `relative`); slower while aiming.
+func apply_look(relative: Vector2, sens: float) -> void:
+	sens *= 0.6 if aiming else 1.0
+	rotate_y(-relative.x * sens)
+	head.rotate_x(-relative.y * sens)
+	head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88), deg_to_rad(88))
 
 
 # ---------------------------------------------------------------- movement
