@@ -790,6 +790,13 @@ func _cineplex_ground(walk: Ground) -> void:
 	for d: float in FRONT_DOORS:
 		feats[FRONT_SEG] = feats.get(FRONT_SEG, []) + [{"d": d, "kind": "window", "depth": 8.0}]
 	var north: Array = Walkway.NORTH
+	# The opened corner beside Pack-a-Punch: both walls cut back from it (walk.build_ground builds
+	# its floor, back walls and pillars).
+	var cc := Walkway.CUT_CORNER
+	var cut := Walkway.CORNER_CUT
+	var len_in: float = (north[cc - 1] as Vector2).distance_to(north[cc])
+	feats[cc - 1] = feats.get(cc - 1, []) + [{"d": len_in - cut * 0.5, "kind": "door", "w": cut, "b": 0.0, "t": Walkway.OVERHANG_Y0}]
+	feats[cc] = feats.get(cc, []) + [{"d": cut * 0.5, "kind": "door", "w": cut, "b": 0.0, "t": Walkway.OVERHANG_Y0}]
 	for i in north.size() - 1:
 		var a: Vector2 = north[i]
 		var b: Vector2 = north[i + 1]

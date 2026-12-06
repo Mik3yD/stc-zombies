@@ -34,7 +34,7 @@ const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
 const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.0, 60.0)]
 ## Buyables on the far wall: [NORTH segment, distance along it].
 const POWER_AT := [1, 1.6]  ## beside the Mall Entrance
-const PAP_AT := [9, 2.4]
+const PAP_AT := [9, 1.2]  ## clear of the opened corner (CUT_CORNER)
 const BOX_AT := [12, 4.0]
 ## How high the back rooms' walls go: up to the walkway's underside.
 const BACK_TOP := -0.5
@@ -59,6 +59,7 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	_mall_entrance()
 	_topping_counter(TOPPING_COUNTER, Vector2(1, 0))
 	_alcove()
+	_corner_cut(floor_m)
 	_gorilla(GORILLA)
 	_ring_lights(RING_PILLAR)
 	for p: Vector2 in HIGH_TOPS:
@@ -1107,6 +1108,30 @@ func _gorilla(pos: Vector3) -> void:
 	_sphere(0.36, skin, Vector3(-2.1, -0.5, 1.0), n)
 	_hang(n, [Vector3(1.0, 2.8, 0.1), Vector3(0, 1.8, 0.3)])
 	Geo.light(root, pos + Vector3(0, -2.5, 1.5), Color(1.0, 0.8, 0.6), 0.8, 6.0)
+
+
+## The opened corner between the lobby and the front hall (corner_cut_polygon()): carpet under it,
+## purple walls round its back up to a dark ceiling at OVERHANG_Y0 (level_builder.gd cuts the far
+## wall away over it), a silver pillar at the corner and one where the cut starts on the lobby side.
+func _corner_cut(floor_m: Material) -> void:
+	var poly := corner_cut_polygon()
+	_flat_floor(poly, GROUND_Y, floor_m, "CornerCut")
+	var wall := _m(C_WALL)
+	var top := OVERHANG_Y0 + 0.3
+	for k: int in [1, 2]:
+		var a: Vector2 = poly[k]
+		var b: Vector2 = poly[k + 1]
+		var u := (b - a).normalized()
+		var out := u.orthogonal()
+		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.3, poly):
+			out = -out
+		# Its inside face on the floor's edge; the ends run on past the corners to close them.
+		_block(Vector3(a.distance_to(b) + WALL_T, top, WALL_T), wall, _at((a + b) * 0.5 + out * WALL_T * 0.5, GROUND_Y + top * 0.5), _facing(out))
+	_prism(poly, GROUND_Y + OVERHANG_Y0, GROUND_Y + OVERHANG_Y0 + 0.2, _m(Color(0.05, 0.04, 0.07), 0.0, 0.0, 0.85))
+	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
+	_pillar(poly[0], silver)
+	_pillar(poly[1], silver)
+	Geo.light(root, _at((poly[0] + poly[2]) * 0.5, GROUND_Y + 4.0), Color(1.0, 0.85, 0.65), 0.6, 5.0)
 
 
 ## Rings of little lights round a chrome pillar (photo 19), at three heights.

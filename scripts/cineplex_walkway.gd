@@ -166,6 +166,21 @@ const OVERHANG_Y0 := 5.0
 const OVERHANG_Y1 := 9.5
 const LANDING_A_PILLARS := [Vector2(16.55, 61.63), Vector2(9.17, 64.88), Vector2(5.75, 65.05)]
 const LANDING_B_PILLARS := [Vector2(-11.03, 57.3), Vector2(-10.84, 53.0)]
+## The corner between the lobby and the front hall (NORTH[CUT_CORNER], beside Pack-a-Punch), opened
+## up at ground level from Mikey's screenshot markup: the far wall is cut back CORNER_CUT along both
+## of its sides up to OVERHANG_Y0, so players walk under the corner, which stands on two silver
+## pillars (one at the corner, one where the cut starts on the lobby side).
+const CUT_CORNER := 10
+const CORNER_CUT := 2.4
+
+
+## The opened corner's floor: the corner, the cut's end on the lobby side, the point behind them,
+## the cut's end on the front hall side.
+static func corner_cut_polygon() -> PackedVector2Array:
+	var c: Vector2 = NORTH[CUT_CORNER]
+	var p1: Vector2 = c + (NORTH[CUT_CORNER - 1] - c).normalized() * CORNER_CUT
+	var p2: Vector2 = c + (NORTH[CUT_CORNER + 1] - c).normalized() * CORNER_CUT
+	return PackedVector2Array([c, p1, p1 + p2 - c, p2])
 
 
 static func overhang_polygon(span: Array, front: Array) -> PackedVector2Array:
