@@ -395,9 +395,10 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		up = -up
 	var basis := Basis(up.cross(-slope).normalized(), up, -slope)
 	var steel := _m(Color(0.65, 0.66, 0.7), 0.05, 0.9, 0.3)
-	var step_m := _m(Color(0.25, 0.25, 0.27), 0.0, 0.8, 0.4)
-	var glass := _m(Color(0.7, 0.85, 0.95), 0.1, 0.0, 0.05, 0.3)
-	var rail := _m(Color(0.04, 0.04, 0.04), 0.0, 0.0, 0.4)
+	var step_m := _m(Color(0.3, 0.3, 0.32), 0.0, 0.8, 0.35)
+	var riser := _m(Color(0.08, 0.08, 0.09), 0.0, 0.6, 0.5)
+	var glass := _m(Color(0.72, 0.85, 0.92), 0.05, 0.0, 0.03, 0.22)
+	var rail := _m(Color(0.03, 0.03, 0.035), 0.0, 0.0, 0.12)  # glossy black rubber
 	var comb := _m(Color(1.0, 0.8, 0.1), 0.6)
 	# Beside the stairs; or, for the down escalator (which runs along the atrium edge), out over
 	# the atrium, clear of the walkway, with a landing at its top that the walkway steps onto.
@@ -423,7 +424,15 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		tread.position = a.lerp(b, (i + 0.5) / n)
 		esc.add_child(tread)
 		_box(Vector3(1.0, 0.2, 0.4), step_m, up * 0.02 + Vector3(0, 0.08, 0), _facing(h), tread)
+		# Dark grooves across the tread, the yellow edge line at its nose and down both sides
+		# (photos), and a dark riser.
+		for g in 5:
+			_box(Vector3(0.86, 0.006, 0.012), riser, Vector3(0, 0.181, 0) + fwd * (-0.15 + g * 0.065), _facing(h), tread)
 		_box(Vector3(1.0, 0.03, 0.03), comb, Vector3(0, 0.19, 0) + fwd * 0.19, _facing(h), tread)
+		for sd: float in [-0.47, 0.47]:
+			var side3 := Vector3(lat.x, 0, lat.y) * sd
+			_box(Vector3(0.05, 0.012, 0.4), comb, Vector3(0, 0.183, 0) + side3, _facing(h), tread)
+		_box(Vector3(1.0, 0.16, 0.02), riser, Vector3(0, 0.08, 0) - fwd * 0.2, _facing(h), tread)
 		esc.steps.append([tread, (i + 0.5) / n, Vector3.ZERO])
 	var belt := Area3D.new()
 	belt.collision_layer = 0
@@ -441,6 +450,8 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		var off := Vector3(lat.x, 0, lat.y) * s
 		_box(Vector3(0.03, 0.9, length), glass, mid + off + up * 0.5, basis)
 		_box(Vector3(0.09, 0.07, length + 0.6), rail, mid + off + up * 0.98, basis)
+		# Steel skirt panels along the foot of the glass, inside.
+		_box(Vector3(0.02, 0.22, length), steel, mid + off * 0.93 + up * 0.13, basis)
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
 	_ramp(a, b, 2.0, up, basis)
 	var lat3 := Vector3(lat.x, 0, lat.y)
