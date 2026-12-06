@@ -51,7 +51,7 @@ const MALL_SEG := 0
 const MALL_D := 3.4
 ## The raised landings in front of the auditoriums: zombies only (they come out of the auditoriums
 ## and down the steps). Each runs along NORTH from its first to its last index; its front edge (the
-## steps down to the lobby) runs back from the last one to the first.
+## steps down to the lobby), listed in order, runs back from the last one to the first.
 const LANDING_A := [2, 8]
 const LANDING_H := 0.6  ## how high the landings are above the lobby: four 0.15 m steps
 const LANDING_A_FRONT := [Vector2(8.2, 65.8), Vector2(15.9, 62.4)]
@@ -144,14 +144,15 @@ static func ground_polygon() -> PackedVector2Array:
 	return poly
 
 
-## One raised landing's outline (LANDING_A or LANDING_B, with its front): along NORTH, then back
-## along the front.
+## One raised landing's outline (LANDING_A or LANDING_B, with its front): along NORTH from its
+## first index to its last, then back along the front, which is listed from that last end round to
+## the first.
 static func landing_polygon(span: Array, front: Array) -> PackedVector2Array:
 	var poly := PackedVector2Array()
 	for i in range(span[0], span[1] + 1):
 		poly.append(NORTH[i])
-	for i in range(front.size() - 1, -1, -1):
-		poly.append(front[i])
+	for p: Vector2 in front:
+		poly.append(p)
 	return poly
 
 
@@ -163,14 +164,7 @@ const OVERHANG_Y1 := 9.5
 
 
 static func overhang_polygon() -> PackedVector2Array:
-	# Along NORTH, then back along the front from its west end (landing_polygon() takes the front
-	# the other way round, which crosses over itself for landing A).
-	var poly := PackedVector2Array()
-	for i in range(LANDING_A[0], LANDING_A[1] + 1):
-		poly.append(NORTH[i])
-	for p: Vector2 in LANDING_A_FRONT:
-		poly.append(p)
-	return Geometry2D.offset_polygon(poly, OVERHANG_OUT, Geometry2D.JOIN_MITER)[0]
+	return Geometry2D.offset_polygon(landing_polygon(LANDING_A, LANDING_A_FRONT), OVERHANG_OUT, Geometry2D.JOIN_MITER)[0]
 
 
 ## Where a ray from p (on landing A) out along dir leaves the overhang: its front face there.
