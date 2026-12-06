@@ -42,13 +42,26 @@ func _ready() -> void:
 	add_child(hud)
 	Game.hud = hud
 
-	var player = PlayerScript.new()
-	add_child(player)
-	player.global_position = PLAYER_START
+	add_player(0, true)
 
 	nav.bake_finished.connect(_on_first_bake, CONNECT_ONE_SHOT)
 	nav.bake_finished.connect(Game.on_bake_finished)
 	nav.bake_navigation_mesh(true)
+
+
+## Where each join slot starts: side by side across the theatre's cross aisle.
+const START_OFFSETS := [Vector3.ZERO, Vector3(1.2, 0, 0), Vector3(-1.2, 0, 0), Vector3(2.4, 0, 0)]
+
+
+## Adds the player in join slot (0-3) at its start spot. local: this device's player.
+func add_player(slot: int, local: bool) -> Node3D:
+	var p = PlayerScript.new()
+	p.slot = slot
+	p.is_local = local
+	p.name = "Player%d" % (slot + 1)
+	add_child(p)
+	p.global_position = PLAYER_START + START_OFFSETS[slot % START_OFFSETS.size()]
+	return p
 
 
 func _on_first_bake() -> void:

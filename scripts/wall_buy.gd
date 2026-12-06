@@ -38,7 +38,7 @@ func interact(player: Node) -> void:
 		if player.ammo_full(weapon_id):
 			Game.message.emit("Ammo is full")
 			return
-		if Game.spend(_ammo_cost(player)):
+		if Game.spend(_ammo_cost(player), player):
 			player.refill_ammo(weapon_id)
-	elif Game.spend(cost):
+	elif Game.spend(cost, player):
 		player.give_weapon(weapon_id)

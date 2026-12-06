@@ -126,11 +126,11 @@ func get_prompt(_player: Node) -> String:
 	return ""
 
 
-func hold_interact(_player: Node, delta: float) -> void:
+func hold_interact(player: Node, delta: float) -> void:
 	if open or boards >= MAX_BOARDS:
 		return
 	repair_timer -= delta
 	if repair_timer <= 0.0:
 		repair_timer = REPAIR_TIME
 		repair_board()
-		Game.add_points(10)
+		Game.add_points(10, player)

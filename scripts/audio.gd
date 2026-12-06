@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 	if zombies.is_empty():
 		return
 	var z: Node3D = zombies.pick_random()
-	if z.global_position.distance_to(Game.player.global_position) > _max_distance:
+	if Game.player == null or z.global_position.distance_to(Game.player.global_position) > _max_distance:
 		return
 	_play_3d(_groan_players, _groan_sounds.pick_random(), z.global_position)
 

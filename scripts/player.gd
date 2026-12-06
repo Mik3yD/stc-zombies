@@ -1,8 +1,12 @@
 extends CharacterBody3D
-## First-person player: movement, guns, melee, perks, health and getting downed.
+## A player: movement, guns, melee, perks, health, points, getting downed and revived.
+## The one on this device (is_local) has the camera, HUD and keyboard and mouse; others in the
+## game (teammates) are seen as a coloured figure and driven by their own controls (ctl).
 
 const W := preload("res://scripts/weapons.gd")
 const RayGunModel := preload("res://scripts/ray_gun_model.gd")
+const Controls := preload("res://scripts/player_controls.gd")
+const InteractArea := preload("res://scripts/interact_area.gd")
 
 const WALK_SPEED := 4.6
 const SPRINT_SPEED := 6.6
@@ -76,9 +80,27 @@ var bob_time := 0.0
 var interactables: Array = []
 var focused: Node = null
 
+## This device's player: camera, HUD, keyboard and mouse. Set before adding the player to the tree.
+var is_local := true
+## Join order, 0-3: the player's colour and name (P1-P4).
+var slot := 0
+## This player's own points (Game.add_points / spend / refund).
+var points: int = Game.START_POINTS
+## Where this player's buttons come from (local: this device, read each physics frame).
+var ctl = Controls.new()
+## Bled out (co-op): out of the game until the next round starts (respawn).
+var dead := false
+## Seconds a downed player has left before bleeding out.
+var bleed_left := 0.0
+## Seconds a teammate has held interact on this downed player.
+var revive_progress := 0.0
+var _revive_frame := -10
+## The figure teammates see (not built for the local player).
+var body_root: Node3D = null
+
 
 func _ready() -> void:
-	Game.player = self
+	Game.register_player(self)
 	collision_layer = 16
 	collision_mask = 1 | 2 | 4 | 64
 
@@ -96,10 +118,11 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = BASE_FOV
 	camera.near = 0.05
-	camera.current = true
+	camera.current = is_local
 	head.add_child(camera)
 
 	viewmodel = Node3D.new()
+	viewmodel.visible = is_local
 	camera.add_child(viewmodel)
 	gun_root = Node3D.new()
 	viewmodel.add_child(gun_root)
@@ -132,11 +155,63 @@ func _ready() -> void:
 	viewmodel.add_child(muzzle_light)
 
 	give_weapon("m1911")
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if is_local:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_build_body()
+	# Teammates walking up to this player while it is down can revive it.
+	InteractArea.create(self, Vector3(2.4, 2.0, 2.4), Vector3(0, 0.9, 0))
+
+
+func _exit_tree() -> void:
+	Game.unregister_player(self)
+
+
+## P1-P4.
+func player_name() -> String:
+	return "P%d" % (slot + 1)
+
+
+## The figure teammates see: a body and head in this player's colour, a gun, and their name.
+func _build_body() -> void:
+	body_root = Node3D.new()
+	add_child(body_root)
+	var col := Game.player_color(slot)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.12, 0.12, 0.14)
+	var parts := [
+		[Vector3(0.5, 0.7, 0.3), Vector3(0, 1.15, 0), mat],
+		[Vector3(0.22, 0.8, 0.24), Vector3(-0.13, 0.4, 0), dark],
+		[Vector3(0.22, 0.8, 0.24), Vector3(0.13, 0.4, 0), dark],
+		[Vector3(0.3, 0.3, 0.3), Vector3(0, 1.65, 0), mat],
+		[Vector3(0.08, 0.1, 0.55), Vector3(0.2, 1.3, -0.35), dark],
+	]
+	for part: Array in parts:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = part[0]
+		m.mesh = b
+		m.material_override = part[2]
+		m.position = part[1]
+		body_root.add_child(m)
+	var tag := Label3D.new()
+	tag.text = player_name()
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.font_size = 48
+	tag.pixel_size = 0.004
+	tag.modulate = col
+	tag.outline_size = 10
+	tag.position = Vector3(0, 2.1, 0)
+	body_root.add_child(tag)
 
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_local:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENS * (0.6 if aiming else 1.0)
 		rotate_y(-event.relative.x * sens)
@@ -150,29 +225,34 @@ func _unhandled_input(event: InputEvent) -> void:
 			switch_weapon()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event.is_action_pressed("switch_weapon"):
-		switch_weapon()
-	elif event.is_action_pressed("weapon_1"):
-		_select(0)
-	elif event.is_action_pressed("weapon_2"):
-		_select(1)
 
 
 # ---------------------------------------------------------------- movement
 func _physics_process(delta: float) -> void:
+	if is_local:
+		ctl.poll_local()
+	if dead:
+		ctl.end_frame()
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
 	var input := Vector2.ZERO
 	if not downed:
-		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if Input.is_action_just_pressed("jump") and is_on_floor():
+		input = ctl.move
+		if ctl.just("jump") and is_on_floor():
 			velocity.y = JUMP_VELOCITY
+		if ctl.just("switch_weapon"):
+			switch_weapon()
+		elif ctl.just("weapon_1"):
+			_select(0)
+		elif ctl.just("weapon_2"):
+			_select(1)
 
-	aiming = Input.is_action_pressed("aim") and not downed and reloading <= 0.0
+	aiming = ctl.is_held("aim") and not downed and reloading <= 0.0
 	# Flood water (lower level): slower, and no sprinting.
 	var water := Game.water_speed(global_position)
-	var sprinting := Input.is_action_pressed("sprint") and input.y < 0.0 and not aiming and water >= 1.0
+	var sprinting := ctl.is_held("sprint") and input.y < 0.0 and not aiming and water >= 1.0
 	var speed := (AIM_SPEED if aiming else (SPRINT_SPEED if sprinting else WALK_SPEED)) * water
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	velocity.x = lerpf(velocity.x, dir.x * speed, clampf(ACCEL * delta, 0, 1))
@@ -183,6 +263,9 @@ func _physics_process(delta: float) -> void:
 	_update_view(delta, input.length() > 0.1 and is_on_floor(), sprinting)
 	_update_health(delta)
 	_update_interaction(delta)
+	_update_body(delta)
+	if not is_local:
+		ctl.end_frame()
 
 
 # ---------------------------------------------------------------- weapons
@@ -212,14 +295,14 @@ func _update_weapons(delta: float, sprinting: bool) -> void:
 			w["reserve"] -= take
 			_refresh_hud()
 
-	if Input.is_action_just_pressed("melee") and melee_cooldown <= 0.0:
+	if ctl.just("melee") and melee_cooldown <= 0.0:
 		_melee()
 		return
-	if Input.is_action_just_pressed("reload"):
+	if ctl.just("reload"):
 		start_reload()
 
-	var wants_fire := Input.is_action_pressed("fire") if d["auto"] else Input.is_action_just_pressed("fire")
-	if wants_fire and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sprinting:
+	var wants_fire := ctl.is_held("fire") if d["auto"] else ctl.just("fire")
+	if wants_fire and ctl.can_fire and not sprinting:
 		_try_fire(w, d)
 
 
@@ -230,7 +313,8 @@ func _try_fire(w: Dictionary, d: Dictionary) -> void:
 		start_reload()
 		return
 	w["mag"] -= 1
-	Game.audio.play_weapon(w["id"], "fire")
+	if is_local:
+		Game.audio.play_weapon(w["id"], "fire")
 	var rate := 1.33 if perks.has("rapid_fire") else 1.0
 	fire_cooldown = 60.0 / (float(d["rpm"]) * rate)
 	if gun_anim and fire_frames.size() == 2:
@@ -263,7 +347,7 @@ func _shoot_ray(d: Dictionary, upgraded: bool, spread_deg: float) -> void:
 		return
 	var mult := 2.0 if upgraded else 1.0
 	if d.has("splash"):
-		Game.explode(hit["position"], d["splash"], float(d["splash_damage"]) * mult)
+		Game.explode(hit["position"], d["splash"], float(d["splash_damage"]) * mult, self)
 		_spawn_impact(hit["position"], Color(0.3, 1.0, 0.5), 0.5)
 	var col: Object = hit["collider"]
 	if col and col.has_meta("hit_owner"):
@@ -276,10 +360,10 @@ func _shoot_ray(d: Dictionary, upgraded: bool, spread_deg: float) -> void:
 			region = "head"
 		var headshot := region == "head"
 		var dmg := float(d["damage"]) * mult * (float(d["head"]) if headshot else 1.0)
-		col.take_damage(dmg, headshot, false)
+		col.take_damage(dmg, headshot, false, self)
 		if region == "legs" and col.has_method("leg_hit"):
 			col.leg_hit(dmg)  # enough to the legs and it crawls (if it lived)
-		if Game.hud:
+		if Game.hud and is_local:
 			Game.hud.hitmarker(headshot)
 	else:
 		_spawn_impact(hit["position"], Color(1, 0.85, 0.5), 0.06)
@@ -320,7 +404,9 @@ func _melee() -> void:
 	var k: Dictionary = model_cfg.get("knife", {})
 	var move: Dictionary = k.get("lunge" if best else "slash", {"frames": [0, 3], "time": 0.45})
 	_start_knife(move["frames"], float(move["time"]))
-	if best:
+	if not is_local:
+		pass
+	elif best:
 		Game.audio.play("knife_hit_body")
 	else:
 		var t := camera.global_transform
@@ -329,8 +415,8 @@ func _melee() -> void:
 		var wall := not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 		Game.audio.play("knife_hit_wall" if wall else "knife_swing")
 	if best:
-		best.take_damage(MELEE_DAMAGE, false, true)
-		if Game.hud:
+		best.take_damage(MELEE_DAMAGE, false, true, self)
+		if Game.hud and is_local:
 			Game.hud.hitmarker(false)
 
 
@@ -600,6 +686,8 @@ func _update_gun_anim(delta: float) -> void:
 
 ## Plays the reload sounds whose moment falls after progress `from` and up to `to` (0 to 1).
 func _play_reload_sounds(weapon_id: String, from: float, to: float) -> void:
+	if not is_local:
+		return
 	var frames := reload_frames
 	var loop := reload_loop
 	if frames.size() != 2:
@@ -688,7 +776,7 @@ static func _vec3(a: Variant) -> Vector3:
 
 
 func _refresh_hud() -> void:
-	if Game.hud == null or weapons.is_empty():
+	if Game.hud == null or weapons.is_empty() or not is_local:
 		return
 	var w := _w()
 	Game.hud.set_weapon(W.display_name(w["id"], w["upgraded"]), int(w["mag"]), int(w["reserve"]), w["upgraded"])
@@ -717,16 +805,41 @@ func _update_view(delta: float, moving: bool, sprinting: bool) -> void:
 	head.position.y = lerpf(head.position.y, target_h, clampf(6.0 * delta, 0, 1))
 
 
+## Teammates' view of this player: lying on its side while downed.
+func _update_body(delta: float) -> void:
+	if body_root == null:
+		return
+	var lie := -PI * 0.5 if downed else 0.0
+	body_root.rotation.z = lerpf(body_root.rotation.z, lie, clampf(6.0 * delta, 0, 1))
+	body_root.position.y = lerpf(body_root.position.y, 0.3 if downed else 0.0, clampf(6.0 * delta, 0, 1))
+
+
 # ---------------------------------------------------------------- health
 func _update_health(delta: float) -> void:
 	invulnerable -= delta
 	if downed:
+		_update_downed(delta)
 		return
 	regen_delay -= delta
 	if regen_delay <= 0.0 and health < max_health:
 		health = minf(health + 80.0 * delta, max_health)
-	if Game.hud:
+	if Game.hud and is_local:
 		Game.hud.set_damage(1.0 - health / float(max_health))
+
+
+## Downed in co-op: bleeding out unless a teammate keeps holding interact on us long enough.
+func _update_downed(delta: float) -> void:
+	if bleed_left <= 0.0:
+		return  # downed on a Second Chance self-revive, or the game is over
+	if Engine.get_physics_frames() - _revive_frame > 2:
+		revive_progress = 0.0  # the teammate let go
+	else:
+		bleed_left += delta  # no bleeding while being revived
+	bleed_left -= delta
+	if is_local and Game.hud:
+		Game.hud.set_damage(1.0)
+	if bleed_left <= 0.0:
+		_bleed_out()
 
 
 func take_hit(damage: int) -> void:
@@ -739,6 +852,8 @@ func take_hit(damage: int) -> void:
 
 
 func _go_down() -> void:
+	reloading = 0.0
+	aiming = false
 	if perks.has("second_chance") and self_revives > 0:
 		self_revives -= 1
 		downed = true
@@ -759,7 +874,79 @@ func _go_down() -> void:
 				z.global_position += away.normalized() * (4.0 - away.length())
 	else:
 		downed = true
-		Game.trigger_game_over()
+		health = 0.0
+		perks.clear()
+		max_health = 100
+		_refresh_perks()
+		revive_progress = 0.0
+		bleed_left = float(Game.coop_value("bleed_out_seconds")) if Game.players.size() > 1 else 0.0
+		if Game.players.size() > 1:
+			Game.message.emit("%s IS DOWN! Revive them!" % player_name())
+		Game.on_player_down(self)
+
+
+## Teammate `by` holds interact on us while we are down (interactable: get_prompt / hold_interact).
+func get_prompt(by: Node) -> String:
+	if by == self or not downed or dead or bleed_left <= 0.0:
+		return ""
+	var need := float(Game.coop_value("revive_seconds"))
+	if revive_progress > 0.0:
+		return "Reviving %s... %d%%" % [player_name(), int(100.0 * revive_progress / need)]
+	return "Hold E to revive %s" % player_name()
+
+
+func hold_interact(by: Node, delta: float) -> void:
+	if by == self or not downed or dead or bleed_left <= 0.0:
+		return
+	_revive_frame = Engine.get_physics_frames()
+	revive_progress += delta
+	if revive_progress >= float(Game.coop_value("revive_seconds")):
+		revive(by)
+
+
+## Back on our feet (a teammate finished reviving us).
+func revive(by: Node = null) -> void:
+	if not downed:
+		return
+	downed = false
+	bleed_left = 0.0
+	revive_progress = 0.0
+	health = max_health * float(Game.coop_value("revive_health"))
+	invulnerable = 2.0
+	Game.message.emit("%s revived %s" % [by.player_name(), player_name()] if by else "%s is back up" % player_name())
+	Game.players_changed.emit()
+
+
+## Nobody revived us in time: out until the next round (Game._begin_round calls respawn).
+func _bleed_out() -> void:
+	downed = false
+	dead = true
+	visible = false
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	weapons.clear()
+	interactables.clear()
+	if is_local and Game.hud:
+		Game.hud.set_prompt("")
+	Game.message.emit("%s BLED OUT" % player_name())
+	Game.on_player_down(self)
+
+
+## Back in at the start of a round, beside a standing teammate, with a pistol and no perks.
+func respawn() -> void:
+	if not dead:
+		return
+	var mate: Node3D = Game.nearest_player(global_position)
+	if mate:
+		global_position = mate.global_position + Vector3(0.8, 0.2, 0.0)
+	dead = false
+	visible = true
+	collision_layer = 16
+	health = max_health
+	invulnerable = 3.0
+	points = maxi(points, int(Game.coop_value("respawn_points_floor")))
+	give_weapon("m1911")
+	Game.players_changed.emit()
 
 
 func has_perk(id: String) -> bool:
@@ -775,7 +962,7 @@ func add_perk(id: String) -> void:
 
 
 func _refresh_perks() -> void:
-	if Game.hud:
+	if Game.hud and is_local:
 		Game.hud.set_perks(perks.keys())
 
 
@@ -805,11 +992,11 @@ func _update_interaction(delta: float) -> void:
 			best_d = d
 			focused = n
 			prompt = p
-	if Game.hud:
-		Game.hud.set_prompt(prompt)
+	if Game.hud and is_local:
+		Game.hud.set_prompt(prompt if not downed else "")
 	if focused == null or downed:
 		return
-	if Input.is_action_just_pressed("interact") and focused.has_method("interact"):
+	if ctl.just("interact") and focused.has_method("interact"):
 		focused.interact(self)
-	elif Input.is_action_pressed("interact") and focused.has_method("hold_interact"):
+	elif ctl.is_held("interact") and focused.has_method("hold_interact"):
 		focused.hold_interact(self, delta)

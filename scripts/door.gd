@@ -38,7 +38,7 @@ func get_prompt(_player: Node) -> String:
 
 
 func interact(player: Node) -> void:
-	if opened or locked_text != "" or not Game.spend(cost):
+	if opened or locked_text != "" or not Game.spend(cost, player):
 		return
 	player.remove_interactable(self)
 	_open()
@@ -48,8 +48,8 @@ func interact(player: Node) -> void:
 func force_open() -> void:
 	if opened:
 		return
-	if Game.player:
-		Game.player.remove_interactable(self)
+	for p: Node3D in Game.players:
+		p.remove_interactable(self)
 	_open()
 
 

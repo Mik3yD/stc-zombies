@@ -144,21 +144,21 @@ func _drop_point() -> Vector3:
 	if not barrier.row_exits.is_empty():
 		var best: Vector3 = barrier.row_exits[0]
 		for e in barrier.row_exits:
-			if e.distance_to(Game.player.global_position) < best.distance_to(Game.player.global_position):
+			if Game.nearest_player_distance(e) < Game.nearest_player_distance(best):
 				best = e
 		return best
 	return barrier.inside_point()
 
 
-func take_damage(amount: float, headshot: bool, melee: bool) -> void:
-	super(amount, headshot, melee)
+func take_damage(amount: float, headshot: bool, melee: bool, by: Node3D = null) -> void:
+	super(amount, headshot, melee, by)
 	if state != State.DEAD:
 		Game.on_boss_hurt(self)
 
 
 ## A Nuke (award == false) does not kill a boss; only damage does.
-func die(headshot: bool, melee: bool, award: bool) -> void:
+func die(headshot: bool, melee: bool, award: bool, by: Node3D = null) -> void:
 	if not award or state == State.DEAD:
 		return
-	super(headshot, melee, award)
+	super(headshot, melee, award, by)
 	Game.on_boss_killed(self)

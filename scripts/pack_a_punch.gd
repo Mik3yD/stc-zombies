@@ -40,7 +40,7 @@ func interact(player: Node) -> void:
 	var id: String = player.current_weapon_id()
 	if id == "" or player.is_upgraded(id):
 		return
-	if Game.spend(COST):
+	if Game.spend(COST, player):
 		busy = true
 		player.upgrade_current()
 		Game.message.emit(W.display_name(id, true).to_upper())

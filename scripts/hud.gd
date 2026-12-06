@@ -36,6 +36,10 @@ var victory_label: Label
 var victory_sub_label: Label
 var victory_tween: Tween
 var community_label: Label
+## Co-op: each teammate's points, and whether they are down or out, under our points.
+var team_box: VBoxContainer
+## Co-op: "DOWN — bleeding out" while we wait for a teammate to revive us.
+var downed_label: Label
 ## Round the run ended on; -1 while playing. The game-over text is redrawn when the community total arrives.
 var game_over_round := -1
 
@@ -70,6 +74,13 @@ func _ready() -> void:
 
 	points_label = _label(root, "500", 40, Color(1, 0.92, 0.6))
 	_place(points_label, Vector2(1, 0.5), Vector2(-220, 40), Vector2(400, 60))
+	team_box = VBoxContainer.new()
+	_place(team_box, Vector2(1, 0.5), Vector2(-220, 100), Vector2(220, 160))
+	team_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(team_box)
+	downed_label = _label(root, "", 34, Color(1, 0.3, 0.25))
+	_place(downed_label, Vector2(0.5, 0.5), Vector2(-300, 60), Vector2(600, 100))
+	downed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	popup_anchor = Control.new()
 	_place(popup_anchor, Vector2(1, 0.5), Vector2(-120, 40), Vector2(400, 60))
 	popup_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,6 +214,7 @@ func _label(parent: Node, text: String, size: int, color: Color) -> Label:
 
 
 func _process(_delta: float) -> void:
+	_update_team()
 	var parts: Array = []
 	if Game.instakill_time > 0.0:
 		parts.append("INSTA-KILL %d" % ceili(Game.instakill_time))
@@ -216,6 +228,35 @@ func _process(_delta: float) -> void:
 		boss_timer_label.text = "%d:%02d" % [secs / 60, secs % 60]
 		# The last 10 seconds turn red.
 		boss_timer_label.add_theme_color_override("font_color", Color(1, 0.25, 0.2) if secs <= 10 else Color(1, 0.9, 0.8))
+
+
+## Teammates' points and state (co-op only), and our own downed / bled-out notice.
+func _update_team() -> void:
+	var others: Array = Game.players.filter(func(p: Node3D) -> bool: return is_instance_valid(p) and p != Game.player)
+	while team_box.get_child_count() < others.size():
+		_label(team_box, "", 24, Color.WHITE)
+	for i in team_box.get_child_count():
+		var l := team_box.get_child(i) as Label
+		l.visible = i < others.size()
+		if not l.visible:
+			continue
+		var p: Node3D = others[i]
+		var state := ""
+		if p.dead:
+			state = "  OUT"
+		elif p.downed:
+			state = "  DOWN %d" % ceili(p.bleed_left)
+		l.text = "%s  %s%s" % [p.player_name(), _commas(p.points), state]
+		l.add_theme_color_override("font_color", Game.player_color(p.slot))
+	var me: Node3D = Game.player
+	downed_label.text = ""
+	if me and me.dead:
+		downed_label.text = "YOU BLED OUT
+Back in next round"
+	elif me and me.downed and me.bleed_left > 0.0:
+		downed_label.text = "DOWN!  Bleeding out %d
+%s" % [ceili(me.bleed_left),
+			"Being revived..." if me.revive_progress > 0.0 else "A teammate can revive you"]
 
 
 func _on_points(total: int, delta: int) -> void:

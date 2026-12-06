@@ -1,0 +1,10 @@
+{
+	"_doc": "Co-op tuning (scripts/game.gd). zombie_count_mult: a round's zombie count is multiplied by entry [players - 1]. bleed_out_seconds: how long a downed player lasts before bleeding out (co-op only). revive_seconds: how long a teammate holds interact to revive them. revive_health: health after a revive, as a fraction of max. respawn_points_floor: a player who bled out comes back next round with at least this many points.",
+	"max_players": 4,
+	"zombie_count_mult": [1.0, 1.5, 2.0, 2.5],
+	"bleed_out_seconds": 30.0,
+	"revive_seconds": 4.0,
+	"revive_health": 1.0,
+	"respawn_points_floor": 500,
+	"colors": ["#4da6ff", "#ff5a5a", "#5aff7a", "#ffd24d"]
+}

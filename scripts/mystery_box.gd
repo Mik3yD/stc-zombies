@@ -17,6 +17,8 @@ var current := 0
 var state: State = State.IDLE
 var uses := 0
 var offered_id := ""
+## Who paid for the spin in progress: only they can take the gun it offers.
+var buyer: Node3D = null
 var timer := 0.0
 var cycle_timer := 0.0
 var lid: MeshInstance3D
@@ -100,7 +102,7 @@ func _finish_roll() -> void:
 		state = State.MOVING
 		name_label.text = "TEDDY BEAR — bye bye!"
 		gun_display.visible = false
-		Game.refund(COST)
+		Game.refund(COST, buyer)
 		Game.audio.play("purchase")
 		Game.audio.play_on(voice, "box_teddy_giggle")
 		Game.message.emit("The box is moving...")
@@ -117,7 +119,7 @@ func _finish_roll() -> void:
 		return
 	var pool: Array = []
 	for id in W.BOX_POOL:
-		if not Game.player.has_weapon(id):
+		if not (buyer if is_instance_valid(buyer) else Game.player).has_weapon(id):
 			pool.append(id)
 	if pool.is_empty():
 		pool = W.BOX_POOL.duplicate()
@@ -172,11 +174,13 @@ func _show_gun(id: String) -> void:
 		Geo.deco(gun_display, Vector3.ZERO, Vector3(length, 0.12, 0.08), W.DATA[id]["color"])
 
 
-func get_prompt(_player: Node) -> String:
+func get_prompt(player: Node) -> String:
 	match state:
 		State.IDLE:
 			return "Press E for a random weapon [Cost: %d]" % COST
 		State.OFFERING:
+			if player != buyer:
+				return ""
 			return "Press E to take %s" % W.DATA[offered_id]["name"]
 	return ""
 
@@ -184,7 +188,8 @@ func get_prompt(_player: Node) -> String:
 func interact(player: Node) -> void:
 	match state:
 		State.IDLE:
-			if Game.spend(COST):
+			if Game.spend(COST, player):
+				buyer = player
 				state = State.ROLLING
 				timer = ROLL_TIME
 				cycle_timer = 0.0
@@ -194,5 +199,7 @@ func interact(player: Node) -> void:
 				gun_display.position.y = 0.6
 				create_tween().tween_property(gun_display, "position:y", 1.05, ROLL_TIME * 0.8)
 		State.OFFERING:
+			if player != buyer:
+				return  # the gun is for whoever paid for the spin
 			player.give_weapon(offered_id)
 			_close()

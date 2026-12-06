@@ -69,10 +69,11 @@ func _process(delta: float) -> void:
 	if age > LIFETIME:
 		queue_free()
 		return
-	var p := Game.player
-	if p and p.global_position.distance_to(global_position - Vector3(0, 0.9, 0)) < 1.4:
-		Game.apply_powerup(kind)
-		queue_free()
+	for p: Node3D in Game.standing_players():
+		if p.global_position.distance_to(global_position - Vector3(0, 0.9, 0)) < 1.4:
+			Game.apply_powerup(kind, p)
+			queue_free()
+			return
 
 
 # ---------------------------------------------------------------- shared look

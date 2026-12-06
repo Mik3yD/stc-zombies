@@ -65,6 +65,8 @@ var head_bone := -1
 var head_popped := false
 ## True while close enough to hit the player (plays the attack animation).
 var attacking := false
+## The player it is going for this frame: the nearest one standing (Game.nearest_player).
+var target: Node3D = null
 ## Getting unstuck: where it last made progress, how long since, and a sidestep in progress.
 var progress_anchor := Vector3.ZERO
 var stuck_time := 0.0
@@ -370,7 +372,12 @@ func _build_shapes() -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD or state == State.CLIMBING:
 		return
-	if Game.player == null:
+	# It goes for the nearest player still standing; with nobody standing it waits.
+	target = Game.nearest_player(global_position)
+	if target == null:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		attacking = false
 		return
 	if Game.zombies_frozen:  # debug cheat (F6): stand still, no attacks
 		velocity = Vector3.ZERO
@@ -445,7 +452,7 @@ func _step_up(wanted: Vector3) -> void:
 ## sidestep and a new path, then a hop to its next path point (or back to its window), and as a
 ## last resort, far from the player and off screen, back into the spawn queue.
 func _check_stuck(delta: float) -> void:
-	var player_d := global_position.distance_to(Game.player.global_position)
+	var player_d := Game.nearest_player_distance(global_position)
 	if attacking or player_d < float(_move.get("near_player", 2.5)) 			or global_position.distance_to(progress_anchor) > float(_move.get("progress_distance", 0.5)):
 		progress_anchor = global_position
 		stuck_time = 0.0
@@ -491,8 +498,10 @@ func _hop() -> void:
 
 
 func _on_screen() -> bool:
-	var cam: Camera3D = Game.player.camera
-	return cam != null and cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0))
+	# Only this device's camera can be checked; other players count by distance (respawn_min_distance).
+	if Game.player == null or Game.player.camera == null:
+		return false
+	return Game.player.camera.is_position_in_frustum(global_position + Vector3(0, 1.0, 0))
 
 
 func _do_approach() -> void:
@@ -515,10 +524,10 @@ func _do_breaking(delta: float) -> void:
 	velocity.z = 0.0
 	_face(-barrier.outward)
 	# Swipe through the window if the player is standing right there.
-	var p := Game.player.global_position
+	var p := target.global_position
 	if p.distance_to(global_position) < 2.0 and attack_timer <= 0.0:
 		attack_timer = ATTACK_COOLDOWN
-		Game.player.take_hit(attack_damage)
+		target.take_hit(attack_damage)
 	if barrier.boards <= 0:
 		_start_climb()
 		return
@@ -564,7 +573,7 @@ func _start_row_walk() -> void:
 	state = State.ROW_WALK
 	var exits: Array = barrier.row_exits
 	var best: Vector3 = exits[randi() % exits.size()]
-	var px: float = Game.player.global_position.x - global_position.x
+	var px: float = (target.global_position.x if target else global_position.x) - global_position.x
 	if absf(px) > 1.0:
 		for e in exits:
 			if signf(e.x - global_position.x) == signf(px):
@@ -579,7 +588,7 @@ func _do_row_walk(delta: float) -> void:
 	var step := speed * Game.water_speed(global_position) * delta
 	# The row is too narrow for the navmesh, so it walks straight along it. If the player is up on
 	# the row too, it goes along the row to them and attacks there.
-	var pp := Game.player.global_position
+	var pp := target.global_position
 	var end_x := absf(row_exit.x)
 	if absf(pp.y - global_position.y) < 0.8 and absf(pp.z - global_position.z) < 1.0 and absf(pp.x) < end_x:
 		var along := Vector3(pp.x - global_position.x, 0.0, 0.0)
@@ -589,7 +598,7 @@ func _do_row_walk(delta: float) -> void:
 			velocity = Vector3.ZERO
 			if attack_timer <= 0.0:
 				attack_timer = ATTACK_COOLDOWN
-				Game.player.take_hit(attack_damage)
+				target.take_hit(attack_damage)
 			return
 		global_position += along.normalized() * minf(step, along.length())
 		velocity = along.normalized() * speed
@@ -618,7 +627,7 @@ func _do_row_walk(delta: float) -> void:
 
 
 func _do_chase(delta: float) -> void:
-	var ppos := Game.player.global_position
+	var ppos := target.global_position
 	var to_player := ppos - global_position
 	to_player.y = 0.0
 	attacking = to_player.length() < attack_range
@@ -628,7 +637,7 @@ func _do_chase(delta: float) -> void:
 		_face(to_player)
 		if attack_timer <= 0.0:
 			attack_timer = ATTACK_COOLDOWN
-			Game.player.take_hit(attack_damage)
+			target.take_hit(attack_damage)
 		return
 
 	repath_timer -= delta
@@ -658,7 +667,8 @@ func _face(dir: Vector3) -> void:
 	rotation.y = lerp_angle(rotation.y, target_yaw, 0.25)
 
 
-func take_damage(amount: float, headshot: bool, melee: bool) -> void:
+## by: the player who hit it, who gets the points (null: the local player).
+func take_damage(amount: float, headshot: bool, melee: bool, by: Node3D = null) -> void:
 	if state == State.DEAD:
 		return
 	if Game.is_instakill() and not instakill_immune:
@@ -667,9 +677,9 @@ func take_damage(amount: float, headshot: bool, melee: bool) -> void:
 	_set_flash(true)
 	flash_timer = 0.08
 	# +10 for every bullet or knife hit, the killing one included; the kill bonus comes after it.
-	Game.add_points(10)
+	Game.add_points(10, by)
 	if health <= 0:
-		die(headshot, melee, true)
+		die(headshot, melee, true, by)
 
 
 ## Where a bullet hitting at pos struck: "head", "legs" or "body". Standing, by height above the
@@ -848,7 +858,7 @@ func _make_crawler_clip() -> Animation:
 	return clip
 
 
-func die(headshot: bool, melee: bool, award: bool) -> void:
+func die(headshot: bool, melee: bool, award: bool, by: Node3D = null) -> void:
 	if state == State.DEAD:
 		return
 	state = State.DEAD
@@ -858,7 +868,7 @@ func die(headshot: bool, melee: bool, award: bool) -> void:
 	if crawl_hitbox:
 		crawl_hitbox.collision_layer = 0
 	Game.audio.play_at("zombie_death", global_position)
-	Game.on_zombie_killed(self, headshot, melee, award)
+	Game.on_zombie_killed(self, headshot, melee, award, by)
 	_set_flash(false)
 	if headshot:
 		if head_mesh:

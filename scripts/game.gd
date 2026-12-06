@@ -1,7 +1,12 @@
 extends Node
 ## Global game state (autoload "Game"): points, rounds, spawning, power-ups, zones.
 
+## The local player's points changed (other players' points: player_points_changed).
 signal points_changed(points: int, delta: int)
+## Any player's points changed (the HUD's team list).
+signal player_points_changed(who: Node3D, points: int)
+## A player joined or left, or went down, was revived or bled out (the HUD's team list).
+signal players_changed
 signal round_changed(round_number: int)
 signal round_ended(round_number: int)
 signal message(text: String)
@@ -31,13 +36,32 @@ const LOWER_LEVEL_CONFIG := "res://data/lower_level.json"
 const LOWER_LEVEL_DEFAULTS := {"water_speed": 1.0, "horde_every": 0, "horde_size_mult": 0.0,
 	"horde_spawn_interval_mult": 1.0, "horde_max_alive": 24}
 
+## Co-op tuning: data/coop_tuning.json, merged over COOP_DEFAULTS (see its "_doc").
+const COOP_CONFIG := "res://data/coop_tuning.json"
+const COOP_DEFAULTS := {"max_players": 4, "zombie_count_mult": [1.0, 1.5, 2.0, 2.5], "bleed_out_seconds": 30.0,
+	"revive_seconds": 4.0, "revive_health": 1.0, "respawn_points_floor": 500,
+	"colors": ["#4da6ff", "#ff5a5a", "#5aff7a", "#ffd24d"]}
+const START_POINTS := 500
+
 const MAX_ALIVE := 24
 const INTERMISSION := 10.0
 const POWERUP_KINDS := ["max_ammo", "insta_kill", "double_points", "nuke", "carpenter"]
 
-var points := 500
 var current_round := 0
+## The player on this device (camera, HUD, controls). Other players are in players too.
 var player: Node3D = null
+## Every player in the game, this device's included, in the order they joined.
+var players: Array = []
+## data/coop_tuning.json merged over COOP_DEFAULTS.
+var coop: Dictionary = {}
+## The local player's points. Each player keeps their own (player.points); this reads and sets the
+## local one's, as the single-player game always did.
+var points: int:
+	get:
+		return player.points if player else START_POINTS
+	set(v):
+		if player:
+			player.points = v
 var hud: Node = null
 var world: Node3D = null
 ## Sound and music player, created in _ready.
@@ -85,6 +109,7 @@ func _ready() -> void:
 	_setup_input()
 	boss_config = BossScript.load_config()
 	lower_config = _load_lower_config()
+	coop = _load_json_over(COOP_CONFIG, COOP_DEFAULTS)
 	audio = AudioScript.new()
 	add_child(audio)
 	kill_counter = KillCounterScript.new()
@@ -100,9 +125,9 @@ func _ready() -> void:
 
 
 func reset() -> void:
-	points = 500
 	current_round = 0
 	player = null
+	players.clear()
 	hud = null
 	world = null
 	nav_region = null
@@ -136,6 +161,68 @@ func start_game() -> void:
 	audio.start_music()
 	if kill_counter.unlocked:
 		unlock_lower_level()  # the community already unlocked it in an earlier run
+
+
+# ---------------------------------------------------------------- players
+## Adds a player to the game (players call this from _ready). The local one becomes Game.player.
+func register_player(p: Node3D) -> void:
+	if not players.has(p):
+		players.append(p)
+	if p.is_local and player == null:
+		player = p
+	players_changed.emit()
+
+
+func unregister_player(p: Node3D) -> void:
+	players.erase(p)
+	if player == p:
+		player = null
+	players_changed.emit()
+	if running and not players.is_empty() and standing_players().is_empty():
+		trigger_game_over()
+
+
+## Players up and fighting: not downed, not bled out.
+func standing_players() -> Array:
+	return players.filter(func(p: Node3D) -> bool: return is_instance_valid(p) and not p.downed and not p.dead)
+
+
+## The standing player nearest pos (null if nobody is standing). Zombies chase this one.
+func nearest_player(pos: Vector3) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for p: Node3D in standing_players():
+		var d := p.global_position.distance_squared_to(pos)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+## The distance from pos to the nearest player, standing or not (INF with no players).
+func nearest_player_distance(pos: Vector3) -> float:
+	var best := INF
+	for p: Node3D in players:
+		if is_instance_valid(p):
+			best = minf(best, p.global_position.distance_to(pos))
+	return best
+
+
+## A player went down or bled out: the game ends once nobody is left standing.
+func on_player_down(_p: Node3D) -> void:
+	players_changed.emit()
+	if standing_players().is_empty():
+		trigger_game_over()
+
+
+func coop_value(key: String) -> Variant:
+	return coop.get(key, COOP_DEFAULTS[key])
+
+
+## The colour of the player in join slot i (the HUD's team list and their body).
+func player_color(i: int) -> Color:
+	var cols: Array = coop_value("colors")
+	return Color.html(String(cols[i % cols.size()]))
 
 
 # ---------------------------------------------------------------- input
@@ -193,8 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F1:
 			_cheat_skip_to_boss()
 		KEY_F2:
-			points += CHEAT_POINTS
-			points_changed.emit(points, CHEAT_POINTS)
+			refund(CHEAT_POINTS)
 			message.emit("CHEAT: +%d POINTS" % CHEAT_POINTS)
 		KEY_F3:
 			if player:
@@ -290,6 +376,10 @@ func _begin_round(r: int) -> void:
 		to_spawn += int(zombie_count_for(r) * float(lower_config["horde_size_mult"]))
 	drops_this_round = 0
 	spawn_timer = 1.0
+	# Anyone who bled out last round comes back beside a teammate.
+	for p: Node3D in players:
+		if p.dead:
+			p.respawn()
 	round_changed.emit(r)
 	if is_boss_round(r):
 		# Show the boss's bar (with any health it carried over) from the start of the round.
@@ -300,10 +390,15 @@ func _begin_round(r: int) -> void:
 
 
 ## True if round r, starting now, is a lower-level horde round: every horde_every-th round that
-## starts with the player in the lower level, unless it is a boss round.
+## starts with a player in the lower level, unless it is a boss round.
 func is_horde_round(r: int) -> bool:
 	var every := int(lower_config["horde_every"])
-	return every > 0 and r % every == 0 and not is_boss_round(r) 		and player != null and LevelBuilder.in_lower_level(player.global_position)
+	if every <= 0 or r % every != 0 or is_boss_round(r):
+		return false
+	for p: Node3D in players:
+		if LevelBuilder.in_lower_level(p.global_position):
+			return true
+	return false
 
 
 ## Seconds left in the boss round: the boss's time until it retreats, or the full round before
@@ -323,7 +418,14 @@ func is_boss_round(r: int) -> bool:
 	return not boss_config.is_empty() and r % int(boss_config["interval"]) == 0
 
 
+## Zombies in round r, scaled up for co-op (data/coop_tuning.json zombie_count_mult).
 func zombie_count_for(r: int) -> int:
+	var mults: Array = coop_value("zombie_count_mult")
+	var n := clampi(players.size(), 1, mults.size())
+	return int(round(solo_zombie_count_for(r) * float(mults[n - 1])))
+
+
+func solo_zombie_count_for(r: int) -> int:
 	match r:
 		1: return 6
 		2: return 8
@@ -363,7 +465,7 @@ func pick_speed_type() -> String:
 
 
 func _spawn_zombie() -> bool:
-	if world == null or player == null:
+	if world == null or standing_players().is_empty():
 		return false
 	var candidates: Array = []
 	for b in barriers:
@@ -371,8 +473,8 @@ func _spawn_zombie() -> bool:
 			candidates.append(b)
 	if candidates.is_empty():
 		return false
-	var ppos := player.global_position
-	candidates.sort_custom(func(a, b): return a.global_position.distance_to(ppos) < b.global_position.distance_to(ppos))
+	# Windows near any player: sorted by the distance to whoever is nearest each.
+	candidates.sort_custom(func(a, b): return nearest_player_distance(a.global_position) < nearest_player_distance(b.global_position))
 	var pick = candidates[randi() % mini(4, candidates.size())]
 	var z
 	if is_boss_round(current_round):
@@ -392,27 +494,40 @@ func _spawn_zombie() -> bool:
 
 
 # ---------------------------------------------------------------- economy
-func add_points(amount: int) -> void:
+## Points for who (null: the local player), doubled under Double Points.
+func add_points(amount: int, who: Node3D = null) -> void:
 	if double_points_time > 0.0:
 		amount *= 2
-	points += amount
-	points_changed.emit(points, amount)
+	_change_points(who, amount)
 
 
-func spend(cost: int) -> bool:
-	if points < cost:
-		message.emit("Not enough points")
-		audio.play("deny_buy")
+## who (null: the local player) pays cost, if they have it.
+func spend(cost: int, who: Node3D = null) -> bool:
+	who = who if who else player
+	if who == null:
 		return false
-	points -= cost
-	points_changed.emit(points, -cost)
+	if who.points < cost:
+		if who.is_local:
+			message.emit("Not enough points")
+			audio.play("deny_buy")
+		return false
+	_change_points(who, -cost)
 	audio.play("purchase")  # every wall buy, perk, box, Pack-a-Punch and door goes through here
 	return true
 
 
-func refund(amount: int) -> void:
-	points += amount
-	points_changed.emit(points, amount)
+func refund(amount: int, who: Node3D = null) -> void:
+	_change_points(who, amount)
+
+
+func _change_points(who: Node3D, amount: int) -> void:
+	who = who if who else player
+	if who == null or not is_instance_valid(who):
+		return
+	who.points += amount
+	if who == player:
+		points_changed.emit(who.points, amount)
+	player_points_changed.emit(who, who.points)
 
 
 func is_instakill() -> bool:
@@ -420,7 +535,8 @@ func is_instakill() -> bool:
 
 
 # ---------------------------------------------------------------- zombies
-func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool) -> void:
+## by: the player who killed it (null: the local player).
+func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool, by: Node3D = null) -> void:
 	zombies_alive = maxi(zombies_alive - 1, 0)
 	kills += 1
 	if headshot:
@@ -428,11 +544,11 @@ func on_zombie_killed(z: Node3D, headshot: bool, melee: bool, award: bool) -> vo
 	if award:
 		# Kill bonus on top of the +10 the killing hit already gave (take_damage): 60 / 100 / 130 in all.
 		if melee:
-			add_points(120)
+			add_points(120, by)
 		elif headshot:
-			add_points(90)
+			add_points(90, by)
 		else:
-			add_points(50)
+			add_points(50, by)
 		_try_drop(z.global_position)
 
 
@@ -470,11 +586,12 @@ func on_zombie_lost(_z: Node3D) -> void:
 	to_spawn += 1
 
 
-func explode(pos: Vector3, radius: float, damage: float) -> void:
+## by: the player whose shot exploded (null: the local player).
+func explode(pos: Vector3, radius: float, damage: float, by: Node3D = null) -> void:
 	for z in get_tree().get_nodes_in_group("zombies"):
 		var d: float = z.global_position.distance_to(pos)
 		if d <= radius:
-			z.take_damage(damage * (1.0 - 0.5 * d / radius), false, false)
+			z.take_damage(damage * (1.0 - 0.5 * d / radius), false, false, by)
 
 
 # ---------------------------------------------------------------- power-ups
@@ -495,11 +612,13 @@ func spawn_powerup(kind: String, pos: Vector3) -> void:
 	p.global_position = pos + Vector3(0, 0.9, 0)
 
 
-func apply_powerup(kind: String) -> void:
+## A power-up was picked up (by: who walked into it). Its effects reach every player.
+func apply_powerup(kind: String, _by: Node3D = null) -> void:
 	audio.play("powerup_pickup")
 	match kind:
 		"max_ammo":
-			player.refill_all_ammo()
+			for p: Node3D in players:
+				p.refill_all_ammo()
 			message.emit("MAX AMMO!")
 		"insta_kill":
 			instakill_time = 30.0
@@ -510,12 +629,14 @@ func apply_powerup(kind: String) -> void:
 		"nuke":
 			for z in get_tree().get_nodes_in_group("zombies"):
 				z.die(false, false, false)
-			add_points(400)
+			for p: Node3D in players:
+				add_points(400, p)
 			message.emit("KABOOM!")
 		"carpenter":
 			for b in barriers:
 				b.repair_all()
-			add_points(200)
+			for p: Node3D in players:
+				add_points(200, p)
 			message.emit("CARPENTER!")
 
 
@@ -558,6 +679,20 @@ func unlock_lower_level() -> void:
 ## Move-speed multiplier at pos: data/lower_level.json water_speed in the flood water, else 1.
 func water_speed(pos: Vector3) -> float:
 	return float(lower_config["water_speed"]) if LevelBuilder.in_water(pos) else 1.0
+
+
+## The JSON object at path merged over defaults (just the defaults if it is missing or broken).
+func _load_json_over(path: String, defaults: Dictionary) -> Dictionary:
+	var cfg := defaults.duplicate(true)
+	if not FileAccess.file_exists(path):
+		push_warning("Game: %s is missing, using defaults" % path)
+		return cfg
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		push_warning("Game: %s is not valid JSON, using defaults" % path)
+		return cfg
+	cfg.merge(parsed, true)
+	return cfg
 
 
 func _load_lower_config() -> Dictionary:

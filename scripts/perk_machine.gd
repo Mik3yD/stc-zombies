@@ -94,7 +94,7 @@ func interact(player: Node) -> void:
 		return
 	if player.has_perk(perk_id) or (perk_id == "second_chance" and player.self_revives <= 0):
 		return
-	if Game.spend(info["cost"]):
+	if Game.spend(info["cost"], player):
 		player.add_perk(perk_id)
 		Game.message.emit(info["name"])
 		Game.audio.play_on(vend_voice, "perk_vend")
