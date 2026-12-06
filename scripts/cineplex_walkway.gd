@@ -3,8 +3,8 @@ extends "res://scripts/cineplex_atrium.gd"
 ## carpet round the south side of a big open atrium, at the theatre's level, with auditoriums 7 and
 ## 9-12 in rooms along its outer wall and a gold railing along the atrium edge. Two escalators run
 ## down to the ground floor (cineplex_ground.gd, 5.5 m down), each blocked at the top by debris
-## the players buy their way through (zone "cineplex_ground"). The mall entrance is on the ground
-## floor, in the far wall's east end (MALL_DOOR).
+## the players buy their way through (zone "cineplex_ground"). The (closed) mall entrance is on the
+## ground floor, in the far wall's east end (MALL_SEG).
 ##
 ## World coordinates (x east, z south), like the theatre: the walkway meets the theatre's "8" alcove
 ## on its south wall at x 0. The sketch is drawn the other way up: its bottom is the theatre side.
@@ -34,20 +34,42 @@ const RAIL := [
 	Vector2(-10.7, 50.3), Vector2(-13.1, 49.7),
 ]
 ## The atrium's outer wall on the far (north) side, from the railing's east end round to its west
-## end, the stub's wall along the atrium last. It runs from the ground floor up to the ceiling.
-## MALL_DOOR's two corners are in it.
+## end, the stub's wall along the atrium last, from Mikey's ground floor markup. It runs from the
+## ground floor up to the ceiling. Segments 2-7 back raised landing A (auditoriums 1-3) and 13-19
+## landing B (auditoriums 4-6); 11 is the glass front.
 const NORTH := [
-	Vector2(30.44, 56.7), Vector2(30.3, 63.8), Vector2(29.937, 64.163), Vector2(27.353, 66.747),
-	Vector2(26.99, 67.11), Vector2(26.1, 65.3), Vector2(21.1, 69.5),
-	Vector2(18.1, 70.6), Vector2(12.2, 72.7), Vector2(2.0, 71.4), Vector2(1.9, 70.6), Vector2(-7.8, 71.6),
-	Vector2(-15.0, 66.9), Vector2(-15.0, 65.1), Vector2(-21.1, 56.6), Vector2(-21.5, 51.0),
-	Vector2(-18.15, 49.0), Vector2(-13.1, 49.7),
+	Vector2(30.44, 56.7), Vector2(30.4, 61.9), Vector2(22.8, 59.5), Vector2(20.7, 64.2),
+	Vector2(18.6, 65.7), Vector2(14.5, 68.0), Vector2(12.4, 68.6), Vector2(6.1, 68.9),
+	Vector2(5.92, 65.58), Vector2(2.82, 64.96), Vector2(-1.95, 64.96), Vector2(-7.64, 71.44),
+	Vector2(-15.14, 66.86), Vector2(-10.0, 61.55), Vector2(-11.3, 62.8), Vector2(-13.67, 60.27),
+	Vector2(-15.5, 57.3), Vector2(-16.05, 54.8), Vector2(-16.4, 51.3), Vector2(-18.15, 49.0),
+	Vector2(-13.1, 49.7),
 ]
-## The Mall Entrance's wall segment in NORTH: the mall corridor's mouth, where level_builder.gd's
-## MALL_XFORM puts it (the old ring's _rot_point(15) and _rot_point(16)).
-const MALL_DOOR := [Vector2(29.937, 64.163), Vector2(27.353, 66.747)]
+## The closed Mall Entrance: the NORTH segment it is in and how far along it.
+const MALL_SEG := 0
+const MALL_D := 3.4
+## The raised landings in front of the auditoriums: zombies only (they come out of the auditoriums
+## and down the steps). Each runs along NORTH from its first to its last index; its front edge (the
+## steps down to the lobby) runs back from the last one to the first.
+const LANDING_A := [2, 8]
+const LANDING_H := 0.6  ## how high the landings are above the lobby: four 0.15 m steps
+const LANDING_A_FRONT := [Vector2(8.2, 65.8), Vector2(15.9, 62.4)]
+const LANDING_B := [13, 20]
+const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-11.1, 51.1), Vector2(-11.48, 54.96), Vector2(-11.48, 57.5)]
+## The lobby's edge on the walkway side, from landing B round to the outer wall's east end: walls
+## under the railing (the kitchen and back rooms behind them), the snack bar's curve between
+## SNACK_ARC's ends, and the corner under the walkway's east end (LOBBY_EAST, on the outer wall).
+const LOBBY_SOUTH := [
+	Vector2(-10.56, 50.38), Vector2(-9.6, 50.3), Vector2(-6.7, 49.6), Vector2(-5.24, 49.0),
+	Vector2(-2.3, 48.55), Vector2(0.26, 44.9), Vector2(12.4, 44.1), Vector2(15.27, 43.5),
+	Vector2(23.44, 52.95), Vector2(30.44, 55.77),
+]
+## The snack bar's curve: centre and radius of the arc between LOBBY_SOUTH's (0.26, 44.9) and
+## (12.4, 44.1), bulging into the lobby.
+const SNACK_ARC_C := Vector2(5.844, 37.121)
+const SNACK_ARC_R := 9.576
 ## Escalator tops on the railing and the way each runs down: A-B (up from the ground floor, with
-## stairs beside it) in the west, E-G (down to the arcade) in the east.
+## stairs on its east side) in the west, E-G (down to the soda island) in the east.
 const ESC_UP_TOP := Vector2(-6.4, 48.6)
 const ESC_UP_HEADING := Vector2(-0.12, 0.99)
 const ESC_DOWN_TOP := Vector2(13.35, 42.15)
@@ -91,12 +113,35 @@ func walkway_polygon() -> PackedVector2Array:
 	return poly
 
 
-## The whole ground floor (the outer wall, then back along the far wall). The two share their last
-## segment (the stub's wall along the atrium), which the ground floor runs round.
-func ground_polygon() -> PackedVector2Array:
-	var poly := PackedVector2Array(outer.slice(0, outer.size() - 1))
-	for i in range(NORTH.size() - 3, 0, -1):
+## The lobby, the ground floor's playable floor: round the far wall (skipping the landings, along
+## their fronts), then back along LOBBY_SOUTH, with the snack bar's curve in it.
+static func ground_polygon() -> PackedVector2Array:
+	var poly := PackedVector2Array([NORTH[1], NORTH[LANDING_A[0]]])
+	poly.append(LANDING_A_FRONT[1])
+	poly.append(LANDING_A_FRONT[0])
+	for i in range(LANDING_A[1], LANDING_B[0] + 1):
 		poly.append(NORTH[i])
+	for i in range(LANDING_B_FRONT.size() - 1, -1, -1):
+		poly.append(LANDING_B_FRONT[i])
+	for i in range(1, LOBBY_SOUTH.size()):
+		var p: Vector2 = LOBBY_SOUTH[i]
+		if p == LOBBY_SOUTH[6]:  # the snack bar's curve, from (0.26, 44.9) to here
+			var a0 := (LOBBY_SOUTH[5] - SNACK_ARC_C).angle()
+			var a1 := (p - SNACK_ARC_C).angle()
+			for k in range(7, 0, -1):
+				poly.append(SNACK_ARC_C + Vector2.from_angle(lerpf(a1, a0, k / 8.0)) * SNACK_ARC_R)
+		poly.append(p)
+	return poly
+
+
+## One raised landing's outline (LANDING_A or LANDING_B, with its front): along NORTH, then back
+## along the front.
+static func landing_polygon(span: Array, front: Array) -> PackedVector2Array:
+	var poly := PackedVector2Array()
+	for i in range(span[0], span[1] + 1):
+		poly.append(NORTH[i])
+	for i in range(front.size() - 1, -1, -1):
+		poly.append(front[i])
 	return poly
 
 
@@ -129,8 +174,8 @@ func _walkway_floor() -> void:
 
 
 ## A flat floor over poly at height y in material m: a mesh, and (named name) a walkable collider
-## on the navmesh.
-func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String) -> void:
+## on the navmesh; or, on another collision layer, one off it.
+func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String, layer := 1) -> void:
 	var idx := Geometry2D.triangulate_polygon(poly)
 	if idx.is_empty():
 		push_error("cineplex: %s's outline does not triangulate" % name)
@@ -146,6 +191,7 @@ func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String) 
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var body := StaticBody3D.new()
 	body.name = name
+	body.collision_layer = layer
 	body.collision_mask = 0
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
@@ -153,7 +199,7 @@ func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String) 
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	body.add_child(col)
-	nav.add_child(body)
+	(nav if layer == 1 else root).add_child(body)
 
 
 ## Along the railing: the balcony's edge (purple, a cream stripe, a gold lip), the gold railing with
@@ -252,8 +298,9 @@ func _walkway_underside() -> void:
 
 # ---------------------------------------------------------------- escalators
 ## An escalator from the railing at top down into the atrium, heading that way, with glass sides
-## and black handrails (and carpeted stairs beside it on its right when stairs). Both are walkable
-## ramps (30°, on the navmesh). Debris across the top blocks them until it is bought (_debris).
+## and black handrails (and carpeted stairs beside it on its left, going down, when stairs). Both
+## are walkable ramps (30°, on the navmesh), with invisible walls along their outer sides so nobody
+## drops off into the back rooms. Debris across the top blocks them until it is bought (_debris).
 func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var h := heading.normalized()
 	var lat := Vector2(-h.y, h.x)
@@ -273,7 +320,7 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var comb := _m(Color(1.0, 0.8, 0.1), 0.6)
 	# Beside the stairs; or, for the down escalator (which runs along the atrium edge), out over
 	# the atrium, clear of the walkway, with a landing at its top that the walkway steps onto.
-	var esc_off := -0.8 if stairs else 1.0
+	var esc_off := 1.35 if stairs else 1.0
 	var lo := lat * esc_off
 	var a := _at(top + lo, 0.0)
 	var b := _at(top + lo + h * run, GROUND_Y)
@@ -290,6 +337,10 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_box(Vector3(0.09, 0.07, length + 0.6), rail, mid + off + up * 0.98, basis)
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
 	_ramp(a, b, 2.0, up, basis)
+	var lat3 := Vector3(lat.x, 0, lat.y)
+	_solid(Vector3(0.1, 2.4, length), mid + lat3 * 0.72 + up * 1.0, basis)
+	if not stairs:
+		_solid(Vector3(0.1, 2.4, length), mid - lat3 * 0.72 + up * 1.0, basis)
 	if not stairs:
 		var land := top + lo - h * 1.2
 		_box(Vector3(1.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
@@ -297,7 +348,7 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_solid(Vector3(2.0, 0.2, 2.4), _at(land, -0.1), _facing(h))
 	if stairs:
 		# Carpeted stairs beside it, with a gold mesh side, as in the photos at A and B.
-		var so := lat * 1.15
+		var so := lat * -0.6
 		var steps := int(rise / 0.18)
 		var tread := run / steps
 		for i in steps:
@@ -306,12 +357,13 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 			_box(Vector3(1.6, 0.18, tread + 0.02), _carpet_mat(), _at(p, y + 0.09), _facing(h))
 		var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
 		var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
-		var sa := _at(top + so + lat * 0.85, 0.0)
-		var sb := _at(top + so + lat * 0.85 + h * run, GROUND_Y)
+		var sa := _at(top + so - lat * 0.85, 0.0)
+		var sb := _at(top + so - lat * 0.85 + h * run, GROUND_Y)
 		_rod(sa + Vector3(0, 1.0, 0), sb + Vector3(0, 1.0, 0), 0.04, gold)
 		_box(Vector3(0.02, 0.9, length), panel, (sa + sb) * 0.5 + up * 0.5, basis)
 		_ramp(_at(top + so, 0.0), _at(top + so + h * run, GROUND_Y), 2.2, up, basis)
-	_debris(top, top + lat * (esc_off * 0.5 + (0.6 if stairs else 0.0)), h, 3.6 if stairs else 2.0)
+		_solid(Vector3(0.1, 2.4, length), (sa + sb) * 0.5 - lat3 * 0.05 + up * 1.0, basis)
+	_debris(top, top + lat * (0.375 if stairs else esc_off * 0.5), h, 3.6 if stairs else 2.0)
 
 
 ## A walkable slope from a (top) to b (bottom), width wide, its surface on the line a-b: invisible,

@@ -532,11 +532,16 @@ func _start_climb() -> void:
 	var onto_row: bool = not barrier.row_exits.is_empty()
 	if onto_row:
 		inside = barrier.landing  # drops onto the cleared row below the window
-	var mid := (start + inside) * 0.5 + Vector3(0, 0.7, 0)
-	mid.y = maxf(mid.y, start.y + 0.7)
 	var t := create_tween()
-	t.tween_property(self, "global_position", mid, 0.55)
-	t.tween_property(self, "global_position", inside, 0.45)
+	if barrier.open:
+		# No window to climb: it walks on down the landing's steps.
+		_face(inside - start)
+		t.tween_property(self, "global_position", inside, start.distance_to(inside) / maxf(minf(speed, 3.0), 1.0))
+	else:
+		var mid := (start + inside) * 0.5 + Vector3(0, 0.7, 0)
+		mid.y = maxf(mid.y, start.y + 0.7)
+		t.tween_property(self, "global_position", mid, 0.55)
+		t.tween_property(self, "global_position", inside, 0.45)
 	t.tween_callback(func():
 		if state != State.CLIMBING:
 			return

@@ -33,12 +33,14 @@ func _process(delta: float) -> bool:
 		0:
 			game.points = 100000
 			find("opens_zone", "cineplex").interact(p)
-			find("opens_zone", "food_court").interact(p)
-			find("opens_zone", "upper_level").interact(p)
+			find("opens_zone", "cineplex_ground").interact(p)
 			step = 1
 		1:
 			if t > 6.0:
-				check(game.open_zones.has("cineplex") and game.open_zones.has("food_court") and game.open_zones.has("upper_level"), "doors open zones")
+				check(game.open_zones.has("cineplex") and game.open_zones.has("cineplex_ground"), "doors open zones")
+				check(find("opens_zone", "food_court") == null, "the Mall Entrance is closed, not for sale")
+				var open_ways: Array = game.barriers.filter(func(b): return b.open)
+				check(open_ways.size() == 4 and open_ways.all(func(b): return b.boards == 0 and b.get_prompt(p) == ""), "4 open auditorium ways in, nothing to rebuild")
 				var perk = find("perk_id", "tough_nut")
 				check(perk.get_prompt(p).contains("power"), "perk needs power: " + perk.get_prompt(p))
 				for n in game.nav_region.find_children("*", "", true, false):

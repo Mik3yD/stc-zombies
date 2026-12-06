@@ -26,10 +26,18 @@ var spawn_lateral := 1.2
 ## the window itself, and outward.
 var spawn_from := Vector3.INF
 var spawn_dir := Vector3.ZERO
+## An open way in, with no boards (the ground floor's auditorium landings): zombies just walk
+## through it, down to drop_to, and players can't rebuild it. Set before it enters the tree.
+var open := false
+## Where an open way in's zombies walk down to (INF: inside_point()).
+var drop_to := Vector3.INF
 
 
 func _ready() -> void:
 	outward = -global_transform.basis.z
+	if open:
+		boards = 0
+		return
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.45, 0.3, 0.17)
 	for i in MAX_BOARDS:
@@ -66,6 +74,8 @@ func outside_point() -> Vector3:
 
 
 func inside_point() -> Vector3:
+	if drop_to != Vector3.INF:
+		return drop_to
 	var p := global_position - outward * 1.0
 	p.y = global_position.y
 	return p
@@ -91,7 +101,7 @@ func remove_board() -> void:
 
 
 func repair_board() -> void:
-	if boards >= MAX_BOARDS:
+	if open or boards >= MAX_BOARDS:
 		return
 	var b := board_meshes[boards]
 	b.transform = board_rest[boards]
@@ -105,19 +115,19 @@ func repair_board() -> void:
 
 
 func repair_all() -> void:
-	while boards < MAX_BOARDS:
+	while not open and boards < MAX_BOARDS:
 		repair_board()
 
 
 # ---- interactable
 func get_prompt(_player: Node) -> String:
-	if boards < MAX_BOARDS:
+	if not open and boards < MAX_BOARDS:
 		return "Hold E to rebuild barrier"
 	return ""
 
 
 func hold_interact(_player: Node, delta: float) -> void:
-	if boards >= MAX_BOARDS:
+	if open or boards >= MAX_BOARDS:
 		return
 	repair_timer -= delta
 	if repair_timer <= 0.0:

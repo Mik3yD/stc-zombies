@@ -21,18 +21,14 @@ extends RefCounted
 ##                          alcove: a crescent round an open atrium, after Mikey's stage 2 sketch and
 ##                          photos (cineplex_walkway.gd). Auditoriums 7 and 9-12 in rooms along its outer
 ##                          wall, 10 and 12 with boarded windows. Debris (a buyable zone, "cineplex_ground") blocks the two
-##                          escalators down to the ground floor (cineplex_ground.gd): auditoriums 1-6,
-##                          the concession, the soda island, the arcade, the box office and the glass
-##                          front doors (zombie windows), and the Mall Entrance in the far wall.
-##  Stage 3  FOOD COURT     Curved corridor heading east from the Mall Entrance, opening into the food
-##                          court plaza.
-##  Stage 4  UPPER LEVEL    The store loop around a central block of shops.
+##                          escalators down to the ground floor (cineplex_ground.gd): the lobby, with the
+##                          round concession island (soda, perks), the snack bar, the box office, the glass
+##                          front doors (zombie windows) and the closed Mall Entrance; auditoriums 1-6 open
+##                          off two raised landings zombies come down from.
 ##
-## Store signs use generic names. Rename them in STORES.
+## The mall (food court, upper and lower level) comes after the Cineplex; it is not built yet.
 ##
-## Stages 1 and 2 are in world coordinates. Stages 3-5 are built in their own frame (the mall frame,
-## where the corridor heads west), under a node placed by MALL_XFORM; their coordinates below are in
-## that frame: MALL_XFORM * a position there gives the world position.
+## World coordinates throughout.
 
 const Geo := preload("res://scripts/geo.gd")
 const BarrierScript := preload("res://scripts/barrier.gd")
@@ -74,20 +70,23 @@ const AUDITORIUM_ROOMS := [
 	[6, 0.74, 7.24, 2.5, 2.74, 5.24, "door", "door", 7, []],
 ]
 const AUD_ALCOVE_H := 3.2  ## the auditorium rooms' and alcoves' ceiling height
-## The ground floor's auditoriums, each in an alcove in the atrium's far wall, from Mikey's ground
-## floor maps: [Walkway.NORTH segment (from NORTH[i] to NORTH[i + 1]), distance along it, width,
-## depth, number, far end ("window": boarded, zombies break in; "door": closed doors), how far the
-## zombies' ground behind a window reaches].
-## 1-3 in the east, 4-6 in the west; 2, 4 and 6 are boarded windows.
+## The ground floor's auditoriums, each in an alcove in the atrium's far wall off a raised landing
+## (cineplex_walkway.gd's LANDING_A and LANDING_B), from Mikey's ground floor markup: [Walkway.NORTH
+## segment (from NORTH[i] to NORTH[i + 1]), distance along it, width, depth, number, far end ("open":
+## a dark doorway zombies walk out of, across the landing and down its steps; "door": closed doors)].
+## 1-3 off landing A in the east, 4-6 off landing B in the west.
 const GROUND_AUDITORIUMS := [
-	[0, 3.6, 3.6, 3.0, 1, "door", 0.0],
-	[5, 3.3, 3.6, 3.0, 2, "window", 8.0],
-	[7, 3.1, 3.6, 3.0, 3, "door", 0.0],
-	[13, 2.8, 3.6, 3.0, 4, "window", 8.0],
-	[13, 7.6, 3.6, 3.0, 5, "door", 0.0],
-	[14, 2.8, 3.6, 3.0, 6, "window", 8.0],
+	[3, 1.29, 2.0, 2.0, 1, "open"],
+	[4, 2.35, 3.2, 2.0, 2, "door"],
+	[7, 1.66, 2.4, 2.0, 3, "open"],
+	[14, 1.73, 2.4, 2.5, 4, "open"],
+	[15, 1.745, 2.4, 2.5, 5, "door"],
+	[17, 1.76, 2.4, 2.5, 6, "open"],
 ]
-const AUD_PLATFORM := 0.6  ## the ground floor auditoriums' landings: four 0.15 m steps up
+## How far from an "open" auditorium's mouth (out across the landing) its zombies make for the
+## landing's front, and how far past the front (down the steps) they walk before they hunt.
+const LANDING_AIM := 1.5
+const LANDING_DROP := 1.6
 ## The glass front of the building: the Walkway.NORTH segment, and where its two boarded doors (zombie
 ## windows) are along it.
 const FRONT_SEG := 11
@@ -121,75 +120,17 @@ const BEAM_ROWS := ["F", "G", "H", "I", "J", "K", "L"]  ## seat rows under the b
 
 const C_THEATRE_WALL := Color(0.14, 0.11, 0.13)
 const C_CINEPLEX_WALL := Color(0.32, 0.12, 0.26)
-const C_MALL_WALL := Color(0.78, 0.76, 0.72)
-const C_STORE_GLASS := Color(0.35, 0.5, 0.6)
-
-## Real store (from the map) → name shown in game.
-const STORES := {
-	"uncle_tetsu": "CHEESECAKE CO.",
-	"urban_customz": "CUSTOM KICKS",
-	"sukoshi": "SNACK SHOP",
-	"urban_planet": "URBAN WEAR",
-	"old_navy": "FAMILY FASHION",
-	"wireless_wave": "WIRELESS",
-	"indigo": "BOOKS & MORE",
-	"lindt": "CHOCOLATIER",
-	"yogen_fruz": "FROZEN YOGURT",
-	"tim_hortons": "COFFEE & DONUTS",
-	"jollibee": "CHICKENJOY",
-	"sansotei": "RAMEN HOUSE",
-	"chick_fil_a": "CHICKEN SANDWICH",
-	"body_shop": "BODY CARE",
-	"zara": "FAST FASHION",
-	"uniqlo": "BASICS CO.",
-	"aritzia": "BOUTIQUE",
-	"lululemon": "ATHLEISURE",
-	"foot_locker": "SNEAKER SHOP",
-	"jd_sports": "SPORTS",
-	"samsung": "TECH STORE",
-	"coach": "LEATHER GOODS",
-	"michael_kors": "HANDBAGS",
-	"lenscrafters": "OPTICAL",
-}
-
-# The old Cineplex rotunda (24-sided, segment k centred at angle k*15°, 0° = east, 90° = south).
-# Stage 2 is now the walkway (cineplex_walkway.gd); the ring is kept only because the mall
-# corridor (stage 3) starts at its segment 15, and MALL_XFORM was worked out from it.
-const ROT_R := 14.0
-const ROT_N := 24
-## Centre in the mall frame (see MALL_XFORM).
-var rot_c := Vector2(-10.2 - 14.0 * cos(deg_to_rad(7.5)), 14.5)
-const ROT_APOTHEM := 13.880230  ## ROT_R * cos(7.5°): centre to the middle of a wall segment
-## Where stages 3-5 are placed: turned round (the corridor heads east) and down to the Cineplex ground
-## floor (Walkway.GROUND_Y), so the corridor's mouth (the old ring's segment 15, from _rot_point(15)
-## to _rot_point(16)) is the Mall Entrance in the atrium's far wall (Walkway.MALL_DOOR).
-## World position = MALL_XFORM * position in the mall frame.
-const MALL_XFORM := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 70.14))
-
-# Flooded lower level, under the food court. Reached by a ramp down the old escalator well.
-const LOWER_Y := -5.0  ## Lower-level floor height.
-const WATER_DEPTH := 0.6  ## Knee-deep.
-const LOWER_CEIL := -0.5  ## Underside of the food court floor.
-## Escalator well in the food court floor, as a Rect2 in (x, z). The ramp runs down it from east to west.
-const RAMP_HOLE := Rect2(-73.0, -6.0, 12.0, 3.0)
-## Lower-level footprint in (x, z), the food court's.
-const LOWER_RECT := Rect2(-86.0, -14.0, 31.5, 26.0)
-const C_LOWER_WALL := Color(0.3, 0.33, 0.31)
+## The mall's flooded lower level is not built yet (stages 3-5 come after the Cineplex): nowhere is
+## in it or in its water. Kept for game.gd's lower-level hordes and water slowdown.
+static func in_lower_level(_pos: Vector3) -> bool:
+	return false
 
 
-## True when pos (world) is anywhere in the lower level (floor, water or the bottom of the ramp).
-static func in_lower_level(pos: Vector3) -> bool:
-	var p := MALL_XFORM.affine_inverse() * pos
-	return p.y < LOWER_Y + 2.0 and LOWER_RECT.has_point(Vector2(p.x, p.z))
-
-
-## True when pos (world, feet) is standing in the flood water.
-static func in_water(pos: Vector3) -> bool:
-	var p := MALL_XFORM.affine_inverse() * pos
-	return p.y < LOWER_Y + WATER_DEPTH and LOWER_RECT.has_point(Vector2(p.x, p.z))
+static func in_water(_pos: Vector3) -> bool:
+	return false
 
 var root: Node3D
-var nav: Node3D  ## the navigation region, or (for stages 3-5) the node under it placed by MALL_XFORM
+var nav: Node3D  ## the navigation region
 var box_spots: Array = []
 var theatre_model: Node3D  ## the theatre room model (its seat meshes are reused for the lobby seat pile)
 
@@ -199,28 +140,6 @@ func build(root_node: Node3D, nav_region: NavigationRegion3D) -> void:
 	nav = nav_region
 	_theatre()
 	_cineplex()
-	var world_spots := box_spots.size()
-	# Stages 3-5, in the mall frame: one node under the scene root and one under the navigation
-	# region (so their colliders are baked into the navmesh), both placed by MALL_XFORM.
-	var mall_root := Node3D.new()
-	mall_root.name = "Mall"
-	mall_root.transform = MALL_XFORM
-	root_node.add_child(mall_root)
-	var mall_nav := Node3D.new()
-	mall_nav.name = "MallNav"
-	mall_nav.transform = MALL_XFORM
-	nav_region.add_child(mall_nav)
-	root = mall_root
-	nav = mall_nav
-	_floors_and_ceilings()
-	_corridor()
-	_food_court()
-	_upper_level()
-	_lower_level()
-	root = root_node
-	nav = nav_region
-	for i in range(world_spots, box_spots.size()):
-		box_spots[i] = [MALL_XFORM * (box_spots[i][0] as Vector3), MALL_XFORM.basis * (box_spots[i][1] as Vector3)]
 
 
 func box_locations() -> Array:
@@ -290,38 +209,10 @@ func _seg(a: Vector2, b: Vector2, h: float, color: Color, interior: Vector2, zon
 	return n
 
 
-## A closed run of walls through points.
-func _walls(points: Array, h: float, color: Color, interior: Vector2, zone := "", feats_by_seg := {}) -> void:
-	for i in points.size() - 1:
-		_seg(points[i], points[i + 1], h, color, interior, zone, feats_by_seg.get(i, []))
-
-
-## Point on the inside face of a wall plus the inward direction, for mounting things.
-func _mount(a: Vector2, b: Vector2, d: float, interior: Vector2) -> Array:
-	var u := (b - a).normalized()
-	var n := Vector2(-u.y, u.x)
-	if n.dot((a + b) * 0.5 - interior) < 0.0:
-		n = -n
-	var p := a + u * d - n * 0.2
-	return [_v3(p), _v3(-n)]
-
-
 func _wall_label(p: Vector2, inward: Vector2, text: String, y: float, size: int, color: Color) -> Label3D:
 	var l := Geo.label(root, text, _v3(p, y), size, color)
 	l.transform.basis = _facing_basis(_v3(-inward))
 	return l
-
-
-## Storefront: glass panel + lit sign on the inside face of a wall.
-func _storefront(a: Vector2, b: Vector2, d: float, width: float, store_key: String, interior: Vector2) -> void:
-	var m := _mount(a, b, d, interior)
-	var pos: Vector3 = m[0]
-	var inward: Vector3 = m[1]
-	var basis := _facing_basis(-inward)
-	Geo.deco(root, pos + inward * 0.02 + Vector3(0, 1.6, 0), Vector3(width, 2.6, 0.04), C_STORE_GLASS, 0.15, basis)
-	Geo.deco(root, pos + inward * 0.03 + Vector3(0, 3.3, 0), Vector3(width, 0.6, 0.06), Color(0.1, 0.1, 0.12), 0.0, basis)
-	var l := Geo.label(root, STORES.get(store_key, store_key), pos + inward * 0.1 + Vector3(0, 3.3, 0), 40, Color(1, 1, 1))
-	l.transform.basis = basis
 
 
 ## depth: how far out the zombies' ground behind the window reaches (none if under 0.4 m); width:
@@ -337,32 +228,6 @@ func _barrier(pos: Vector3, outward: Vector3, zone: String, depth := 10.0, width
 	if depth > 0.4:
 		Geo.box(root, pos + outward * (0.4 + depth) * 0.5 + Vector3(0, -0.25, 0), Vector3(width, 0.5, depth - 0.4), Color(0.06, 0.06, 0.07), 8, 0.0, basis)
 	Geo.light(root, pos + outward * 3.0 + Vector3(0, 2.5, 0), Color(0.5, 0.6, 0.8), 0.5, 7.0)
-
-
-# ================================================================ floors / ceilings
-func _floors_and_ceilings() -> void:
-	# Stages 3-5 only (mall frame): the theatre's floors come from the Blender model (see _theatre),
-	# the Cineplex's from cineplex_walkway.gd.
-	# Corridor, food court plaza, connector, upper-level loop
-	Geo.box(nav, Vector3(-46.35, -0.25, -2.0), Vector3(16.3, 0.5, 12.0), Color(0.6, 0.58, 0.55))
-	# Food court plaza, x -86.2..-54.5, z -14.2..12.2, with the escalator well (RAMP_HOLE) cut out.
-	var fc := Color(0.62, 0.6, 0.56)
-	var hx0 := RAMP_HOLE.position.x
-	var hx1 := RAMP_HOLE.end.x
-	var hz0 := RAMP_HOLE.position.y
-	var hz1 := RAMP_HOLE.end.y
-	Geo.box(nav, Vector3(-70.35, -0.25, (-14.2 + hz0) * 0.5), Vector3(31.7, 0.5, hz0 + 14.2), fc)
-	Geo.box(nav, Vector3(-70.35, -0.25, (hz1 + 12.2) * 0.5), Vector3(31.7, 0.5, 12.2 - hz1), fc)
-	Geo.box(nav, Vector3((-86.2 + hx0) * 0.5, -0.25, (hz0 + hz1) * 0.5), Vector3(hx0 + 86.2, 0.5, hz1 - hz0), fc)
-	Geo.box(nav, Vector3((hx1 - 54.5) * 0.5, -0.25, (hz0 + hz1) * 0.5), Vector3(-54.5 - hx1, 0.5, hz1 - hz0), fc)
-	Geo.box(nav, Vector3(-91.2, -0.25, 0.0), Vector3(10.0, 0.5, 8.4), Color(0.6, 0.58, 0.55))
-	Geo.box(nav, Vector3(-116.1, -0.25, 0.0), Vector3(40.2, 0.5, 48.4), Color(0.64, 0.62, 0.58))
-	# Ceilings (player-only layer so zombies never path over them)
-	var cc := Color(0.7, 0.7, 0.68)
-	Geo.box(root, Vector3(-46.35, 7.3, -2.0), Vector3(16.3, 0.5, 12.0), cc, 64)
-	Geo.box(root, Vector3(-70.35, 7.3, -1.0), Vector3(31.7, 0.5, 26.4), cc, 64)
-	Geo.box(root, Vector3(-91.2, 7.3, 0.0), Vector3(10.0, 0.5, 8.4), cc, 64)
-	Geo.box(root, Vector3(-116.1, 7.3, 0.0), Vector3(40.2, 0.5, 48.4), cc, 64)
 
 
 # ================================================================ stage 1: theatre
@@ -788,23 +653,6 @@ func _seat_blockade(xi: float) -> void:
 
 
 # ================================================================ stage 2: cineplex
-# The old ring's geometry now only fixes where the mall corridor starts (see MALL_XFORM).
-func _rot_point(k: int) -> Vector2:
-	var a := deg_to_rad((k - 0.5) * 360.0 / ROT_N)
-	return rot_c + Vector2(cos(a), sin(a)) * ROT_R
-
-
-func _rot_dir(k: int) -> Vector2:
-	var a := deg_to_rad(k * 360.0 / ROT_N)
-	return Vector2(cos(a), sin(a))
-
-
-func _rot_mount(k: int, extra := 0.0) -> Array:
-	var r := ROT_R * cos(deg_to_rad(180.0 / ROT_N)) - 0.2 - extra
-	var d := _rot_dir(k)
-	return [_v3(rot_c + d * r), _v3(-d)]
-
-
 ## Stage 2's upper walkway, from Mikey's sketch, photos and markup (see cineplex_walkway.gd): the
 ## outer walls round the walkway with the openings into the auditorium rooms and the theatre's "8"
 ## alcove, the rooms themselves, signs, posters and buyables. World coordinates: the walkway's south
@@ -863,7 +711,7 @@ func _cineplex() -> void:
 	var mw := _walk_mount(outer, poly, SOUTH_SEG, 14.6)
 	P.wall_buy(nav, mw[0], mw[1], "mp5", 1000)
 
-	_cineplex_ground(walk, outer)
+	_cineplex_ground(walk)
 
 
 ## One auditorium's room (spec: an AUDITORIUM_ROOMS entry) outside the walkway's outer wall from a
@@ -925,32 +773,23 @@ func _auditorium_room(a: Vector2, b: Vector2, inward: Vector2, spec: Array, carp
 			w.spawn_lateral = minf(past * 0.5 - 0.6, 1.2)
 
 
-## Stage 2's ground floor, from Mikey's ground floor maps and photos (see cineplex_ground.gd), a
-## buyable zone ("cineplex_ground", the debris at the escalator tops): the walls under the walkway,
-## the atrium's far wall from the floor to the ceiling with auditoriums 1-6 (GROUND_AUDITORIUMS),
-## the glass front doors (boarded, zombies break in) and the Mall Entrance; then the lobby itself.
-func _cineplex_ground(walk: Ground, outer: Array) -> void:
+## Stage 2's ground floor, from Mikey's ground floor markup and photos (see cineplex_ground.gd), a
+## buyable zone ("cineplex_ground", the debris at the escalator tops): the atrium's far wall from the
+## floor to the ceiling with auditoriums 1-6 (GROUND_AUDITORIUMS) off the two raised landings, the
+## landings' steps and the open ways zombies come down them, and the glass front doors (boarded,
+## zombies break in); then the lobby itself.
+func _cineplex_ground(walk: Ground) -> void:
 	var gy := Walkway.GROUND_Y
-	var poly := walk.ground_polygon()
+	var lh := Walkway.LANDING_H
 	var carpet: StandardMaterial3D = walk._carpet_mat()
-	# Under the walkway: the outer wall's ground floor storey (not its last segment, the far wall's).
-	for i in outer.size() - 2:
-		var a: Vector2 = outer[i]
-		var b: Vector2 = outer[i + 1]
-		var inside: Vector2 = (a + b) * 0.5 + Walkway.inward(a, b, poly)
-		_seg(a, b, 0.0, C_CINEPLEX_WALL, inside, "", [], gy)
-		_cineplex_wall_trim(a, b, inside, gy, false, true, [], false)
-	# The atrium's far wall, with its openings. (Its segments run the other way round the ground
-	# floor's outline, so their inside comes from the atrium's outline, which runs with them.)
+	# The far wall, with its openings. Its inside comes from the atrium's outline, which runs with it.
 	var apoly := Walkway.atrium_polygon()
 	var feats := {}
 	for au in GROUND_AUDITORIUMS:
-		feats[au[0]] = feats.get(au[0], []) + [{"d": au[1], "kind": "door", "w": au[2], "b": AUD_PLATFORM, "t": AUD_PLATFORM + AUD_ALCOVE_H}]
-	var north: Array = Walkway.NORTH
-	var mall_seg: int = north.find(Walkway.MALL_DOOR[0])
-	feats[mall_seg] = [{"d": Walkway.MALL_DOOR[0].distance_to(Walkway.MALL_DOOR[1]) * 0.5, "kind": "door", "w": 3.0, "t": 3.5}]
+		feats[au[0]] = feats.get(au[0], []) + [{"d": au[1], "kind": "door", "w": au[2], "b": lh, "t": lh + AUD_ALCOVE_H}]
 	for d: float in FRONT_DOORS:
 		feats[FRONT_SEG] = feats.get(FRONT_SEG, []) + [{"d": d, "kind": "window", "depth": 8.0}]
+	var north: Array = Walkway.NORTH
 	for i in north.size() - 1:
 		var a: Vector2 = north[i]
 		var b: Vector2 = north[i + 1]
@@ -961,16 +800,98 @@ func _cineplex_ground(walk: Ground, outer: Array) -> void:
 		for f in feats.get(i, []):
 			var fw: float = f.get("w", WIN_W)
 			gaps.append([f["d"] - fw * 0.5, f["d"] + fw * 0.5])
-		_cineplex_wall_trim(a, b, inside, gy, false, i != FRONT_SEG, gaps)
+		_cineplex_wall_trim(a, b, inside, gy + (lh if _on_landing(i) else 0.0), false, i != FRONT_SEG, gaps)
 	for au in GROUND_AUDITORIUMS:
 		var a: Vector2 = north[au[0]]
 		var b: Vector2 = north[au[0] + 1]
-		var inward := Walkway.inward(a, b, apoly)
-		_auditorium_alcove(a, b, inward, gy + AUD_PLATFORM, "cineplex_ground", au, carpet)
-		_auditorium_platform(a, b, inward, au[1], au[2], carpet)
+		_auditorium_alcove(a, b, Walkway.inward(a, b, apoly), gy + lh, au, carpet)
+	# The landings' fronts, from the far wall at one end round to where each ends.
+	var la: Array = Walkway.LANDING_A_FRONT
+	var lb: Array = Walkway.LANDING_B_FRONT
+	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], carpet)
+	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], carpet)
 	walk.build_ground(root, nav)
 	for spot in walk.box_spots:
 		box_spots.append(spot)
+
+
+## True when Walkway.NORTH segment i backs one of the raised landings.
+func _on_landing(i: int) -> bool:
+	for span: Array in [Walkway.LANDING_A, Walkway.LANDING_B]:
+		if i >= span[0] and i < span[1]:
+			return true
+	return false
+
+
+## A raised landing's front (edge: the points along it), as in Mikey's photos at B: three carpeted
+## steps down to the lobby with gold nosings, an invisible wall only players meet (the landings are
+## the zombies'), and for each "open" auditorium off it, an open way in (a barrier with no boards)
+## where its zombies come down.
+func _landing_front(edge: Array, carpet: StandardMaterial3D) -> void:
+	var gy := Walkway.GROUND_Y
+	var lh := Walkway.LANDING_H
+	var gold := Color(0.95, 0.72, 0.22)
+	var lobby := Walkway.ground_polygon()
+	var apoly := Walkway.atrium_polygon()
+	var outs: Array = []  # per edge piece: the way off the landing, into the lobby
+	for i in edge.size() - 1:
+		var a: Vector2 = edge[i]
+		var b: Vector2 = edge[i + 1]
+		var len_ := a.distance_to(b)
+		var u := (b - a) / len_
+		var out := Vector2(-u.y, u.x)
+		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.5, lobby):
+			out = -out
+		outs.append(out)
+		var basis := _yaw_basis(u)
+		var mid := (a + b) * 0.5
+		for k in 3:
+			var sh := lh * (3 - k) / 4.0
+			var sc := mid + out * (0.35 * k + 0.175)
+			var step := Geo.box(nav, _v3(sc, gy + sh * 0.5), Vector3(len_, sh, 0.35), C_ALCOVE_FLOOR, 1, 0.0, basis)
+			(step.get_child(0) as MeshInstance3D).material_override = carpet
+			Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(len_, 0.04, 0.04), gold, 0.4, basis)
+		Geo.deco(root, _v3(mid - out * 0.02, gy + lh - 0.02), Vector3(len_, 0.04, 0.05), gold, 0.4, basis)
+		# Players only: an invisible wall up the landing's edge (zombies walk through it).
+		var body := StaticBody3D.new()
+		body.collision_layer = 4
+		body.collision_mask = 0
+		body.transform = Transform3D(basis, _v3(mid - out * 0.1, gy + 1.8))
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(len_ + 0.2, 3.6, 0.2)
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		body.add_child(col)
+		root.add_child(body)
+	# The open ways in.
+	for au in GROUND_AUDITORIUMS:
+		if au[5] != "open":
+			continue
+		var a: Vector2 = Walkway.NORTH[au[0]]
+		var b: Vector2 = Walkway.NORTH[au[0] + 1]
+		var mouth: Vector2 = a + (b - a).normalized() * float(au[1])
+		var into := Walkway.inward(a, b, apoly)
+		var aim := mouth + into * LANDING_AIM
+		var best := Vector2.INF
+		var out := Vector2.ZERO
+		for i in edge.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(aim, edge[i], edge[i + 1])
+			if q.distance_to(aim) < best.distance_to(aim):
+				best = q
+				out = outs[i]
+		if best.distance_to(mouth) > 8.0:
+			continue  # off the other landing
+		var w = BarrierScript.new()
+		w.zone = "cineplex_ground"
+		w.open = true
+		w.transform = Transform3D(_facing_basis(_v3(-out)), _v3(best, gy + lh))
+		w.drop_to = _v3(best + out * LANDING_DROP, gy)
+		w.spawn_from = _v3(mouth - into * (float(au[3]) * 0.5), gy + lh)
+		w.spawn_dir = _v3(into)
+		w.spawn_range = Vector2(-0.4, 0.3)
+		w.spawn_lateral = minf(0.5, float(au[2]) * 0.5 - 0.5)
+		root.add_child(w)
+		Game.barriers.append(w)
 
 
 ## Point on the inside face of outer wall segment i, d along it (extra further in), and the
@@ -1005,9 +926,9 @@ func _auditorium_sign(pos: Vector3, inward: Vector3, number: int, door: bool) ->
 ## One auditorium's alcove, like the theatre's "8" one: a recess through the wall from a to b
 ## (inward: the unit normal into the lobby) with its floor at floor_y (spec: one GROUND_AUDITORIUMS
 ## entry), purple walls, carpet, a white ceiling with a downlight, the number
-## sign over its mouth, and at its far end either the auditorium's closed double doors or a boarded
-## window zombies break in through (in zone).
-func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float, zone: String, spec: Array, carpet: StandardMaterial3D) -> void:
+## sign over its mouth, and at its far end either the auditorium's closed double doors or ("open")
+## a dark doorway its zombies walk out of.
+func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float, spec: Array, carpet: StandardMaterial3D) -> void:
 	var d: float = spec[1]
 	var w: float = spec[2]
 	var depth: float = spec[3]
@@ -1020,14 +941,11 @@ func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float,
 	var mid := a + u * d + n * (depth * 0.5)
 	var hh := AUD_ALCOVE_H + 0.2
 	var basis := _yaw_basis(u)
-	# Walls: the two sides, then the far end (a boarded window, or plain behind the closed doors).
+	# Walls: the two sides, then the far end.
 	_seg(f0, b0, floor_y + hh, C_CINEPLEX_WALL, mid, "", [], floor_y)
 	_seg(f1, b1, floor_y + hh, C_CINEPLEX_WALL, mid, "", [], floor_y)
-	var window: bool = spec[5] == "window"
-	var far_feats: Array = []
-	if window:
-		far_feats = [{"d": w * 0.5, "kind": "window", "depth": spec[6]}]
-	_seg(b0, b1, floor_y + hh, C_CINEPLEX_WALL, mid, zone, far_feats, floor_y)
+	_seg(b0, b1, floor_y + hh, C_CINEPLEX_WALL, mid, "", [], floor_y)
+	var open: bool = spec[5] == "open"
 	# Floor (carpet, on the navmesh) and ceiling.
 	var floor_ := Geo.box(nav, _v3(a + u * d + n * (depth * 0.5 + 0.05), floor_y - 0.25), Vector3(w + 0.4, 0.5, depth + 0.3), C_ALCOVE_FLOOR, 1, 0.0, basis)
 	(floor_.get_child(0) as MeshInstance3D).material_override = carpet
@@ -1044,43 +962,16 @@ func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float,
 	# The far end, facing back out to the lobby.
 	var end := _v3(a + u * d + n * (depth - WALL_T * 0.5 - 0.01), floor_y)
 	var face := _facing_basis(_v3(n))
-	if window:
-		_wall_label(a + u * d + n * (depth - 0.22), -n, str(spec[4]), floor_y + 2.75, 64, Color(1, 0.85, 0.5))
+	if open:
+		# A dark doorway into the auditorium, with a dim red exit light over it.
+		Geo.deco(root, end + Vector3(0, 1.45, 0) - _v3(n) * 0.01, Vector3(minf(w - 0.6, 2.2), 2.9, 0.04), Color(0.01, 0.01, 0.015), 0.0, face)
+		Geo.deco(root, end + Vector3(0, 3.05, 0) - _v3(n) * 0.03, Vector3(0.6, 0.18, 0.06), Color(0.9, 0.1, 0.08), 2.0, face)
 	else:
 		for s: float in [-1.0, 1.0]:
 			var side := _v3(u) * s * 0.62
 			Geo.deco(root, end + Vector3(0, 1.4, 0) + side, Vector3(1.2, 2.8, 0.08), Color(0.12, 0.1, 0.13), 0.0, face)
 			Geo.deco(root, end + Vector3(0, 1.3, 0) + side * 0.25 - _v3(n) * 0.06, Vector3(0.05, 0.6, 0.05), Color(0.8, 0.8, 0.82), 0.2, face)
 		Geo.deco(root, end + Vector3(0, 2.95, 0) - _v3(n) * 0.01, Vector3(2.7, 0.3, 0.1), Color(0.95, 0.75, 0.3), 0.3, face)
-
-
-## The raised landing in front of a ground floor auditorium's alcove (d along the wall from a to b,
-## alcove width w), as in Mikey's photos at B: carpeted, AUD_PLATFORM high, three steps down to the
-## lobby across its front, with gold railings along its sides.
-func _auditorium_platform(a: Vector2, b: Vector2, inward: Vector2, d: float, w: float, carpet: StandardMaterial3D) -> void:
-	var gy := Walkway.GROUND_Y
-	var u := (b - a).normalized()
-	var basis := _yaw_basis(u)
-	var c := a + u * d
-	var depth := 2.0
-	var pw := w + 1.0
-	var gold := Color(0.95, 0.72, 0.22)
-	var top := Geo.box(nav, _v3(c + inward * (WALL_T * 0.5 + depth * 0.5), gy + AUD_PLATFORM * 0.5), Vector3(pw, AUD_PLATFORM, depth), C_ALCOVE_FLOOR, 1, 0.0, basis)
-	(top.get_child(0) as MeshInstance3D).material_override = carpet
-	for k in 3:
-		var sh := AUD_PLATFORM * (3 - k) / 4.0
-		var sc := c + inward * (WALL_T * 0.5 + depth + 0.35 * k + 0.175)
-		var step := Geo.box(nav, _v3(sc, gy + sh * 0.5), Vector3(pw, sh, 0.35), C_ALCOVE_FLOOR, 1, 0.0, basis)
-		(step.get_child(0) as MeshInstance3D).material_override = carpet
-		Geo.deco(root, _v3(sc + inward * 0.16, gy + sh - 0.02), Vector3(pw, 0.04, 0.04), gold, 0.4, basis)
-	for s: float in [-1.0, 1.0]:
-		var side := c + u * (s * (pw * 0.5 - 0.05))
-		var p0 := side + inward * (WALL_T * 0.5 + 0.1)
-		var p1 := side + inward * (WALL_T * 0.5 + depth - 0.05)
-		for p: Vector2 in [p0, p1]:
-			Geo.deco(root, _v3(p, gy + AUD_PLATFORM + 0.5), Vector3(0.06, 1.0, 0.06), gold, 0.2)
-		Geo.deco(root, _v3((p0 + p1) * 0.5, gy + AUD_PLATFORM + 1.0), Vector3(0.06, 0.06, depth - 0.15), gold, 0.3, basis)
-		Geo.deco(root, _v3((p0 + p1) * 0.5, gy + AUD_PLATFORM + 0.5), Vector3(0.02, 0.9, depth - 0.15), Color(0.12, 0.12, 0.14), 0.0, basis)
 
 
 ## Trim on the inside of the wall from a to b, as in the real lobby: a cream band and a gold line
@@ -1108,220 +999,3 @@ func _cineplex_wall_trim(a: Vector2, b: Vector2, inside: Vector2, floor_y: float
 			var c := _v3(a + u * ((cur + g[0]) * 0.5) + inward * (WALL_T * 0.5 + 0.02))
 			Geo.deco(root, c + Vector3(0, floor_y + 0.1, 0), Vector3(g[0] - cur, 0.2, 0.04), Color(0.08, 0.05, 0.08), 0.0, basis)
 		cur = maxf(cur, g[1])
-
-
-# ================================================================ stage 3: corridor + food court
-func _corridor() -> void:
-	var h := 7.0
-	var inside := Vector2(-46, -1)
-	var pa := _rot_point(15)  # south-west edge of the entrance
-	var pb := _rot_point(16)  # north-east edge
-	var s1 := Vector2(-39.5, 1.7)
-	var s2 := Vector2(-54.5, 2.0)
-	var n1 := Vector2(-37.0, -1.0)
-	var n2 := Vector2(-54.5, -6.0)
-	_seg(pa, s1, h, C_MALL_WALL, inside)
-	_seg(s1, s2, h, C_MALL_WALL, inside, "food_court", [{"d": 9.8, "kind": "window"}])
-	_seg(pb, n1, h, C_MALL_WALL, inside)
-	# Floor and ceiling where the corridor leaves the Cineplex ground floor (the old ring's slab,
-	# between its outer wall and the corridor floor), and the shutter at the Mall Entrance.
-	var mouth := rot_c + Vector2(-12.12, -12.1)
-	var mb := Basis(Vector3.UP, deg_to_rad(45.0))
-	Geo.box(nav, _v3(mouth, -0.25), Vector3(4.6, 0.5, 7.5), Color(0.6, 0.58, 0.55), 1, 0.0, mb)
-	Geo.box(root, _v3(mouth, 7.3), Vector3(4.6, 0.5, 7.5), Color(0.7, 0.7, 0.68), 64, 0.0, mb)
-	var m := _rot_mount(15, -0.2)
-	P.door(nav, m[0], -m[1], 3.0, 3.5, 1000, "food_court", "Mall Entrance", Color(0.45, 0.45, 0.5))
-	_wall_label(_rot_point(15).lerp(_rot_point(16), 0.5) - _rot_dir(15) * 0.25, -_rot_dir(15), "MALL", 4.4, 60, Color(1, 0.9, 0.6))
-	_seg(n1, n2, h, C_MALL_WALL, inside, "food_court", [{"d": 11.5, "kind": "window"}])
-	# Storefronts
-	_storefront(n1, n2, 3.5, 4.0, "uncle_tetsu", inside)
-	_storefront(n1, n2, 8.0, 3.5, "urban_customz", inside)
-	_storefront(n1, n2, 15.5, 3.5, "sukoshi", inside)
-	_storefront(s1, s2, 3.5, 4.0, "old_navy", inside)
-	_storefront(s1, s2, 12.8, 3.0, "wireless_wave", inside)
-	var mw := _mount(s1, s2, 7.0, inside)
-	P.wall_buy(nav, mw[0], mw[1], "remington", 1200)
-	for lp in [Vector3(-37, 6.4, 2.5), Vector3(-42, 6.4, 0), Vector3(-47, 6.4, -1.5), Vector3(-52, 6.4, -2)]:
-		Geo.light(root, lp, Color(1, 0.97, 0.9), 1.1, 10.0)
-
-
-func _food_court() -> void:
-	var h := 7.0
-	var inside := Vector2(-70, 0)
-	var nw := Vector2(-86, -14)
-	var ne := Vector2(-54.5, -14)
-	var se := Vector2(-54.5, 12)
-	var sw := Vector2(-86, 12)
-	_seg(ne, nw, h, C_MALL_WALL, inside, "food_court", [{"d": 8.0, "kind": "window"}, {"d": 23.0, "kind": "window"}])
-	_seg(ne, Vector2(-54.5, -6), h, C_MALL_WALL, inside)
-	_seg(Vector2(-54.5, 2), se, h, C_MALL_WALL, inside)
-	_seg(se, sw, h, C_MALL_WALL, inside, "food_court", [{"d": 13.5, "kind": "window"}, {"d": 23.75, "kind": "window"}])
-	_seg(sw, nw, h, C_MALL_WALL, inside, "", [{"d": 12.0, "kind": "door", "w": 3.0, "t": 3.5}])
-	P.door(nav, Vector3(-86, 0, 0), Vector3.LEFT, 3.0, 3.5, 1250, "upper_level", "Debris", Color(0.42, 0.33, 0.22))
-
-	# North side shops, south side food counters
-	_storefront(ne, nw, 4.0, 4.0, "urban_planet", inside)
-	_storefront(ne, nw, 12.5, 4.0, "indigo", inside)
-	_storefront(ne, nw, 18.0, 3.5, "lindt", inside)
-	_storefront(ne, nw, 27.5, 4.0, "body_shop", inside)
-	var stalls := ["tim_hortons", "jollibee", "sansotei", "chick_fil_a"]
-	for i in stalls.size():
-		var d: float = [3.0, 8.0, 19.0, 28.5][i]
-		_storefront(se, sw, d, 4.0, stalls[i], inside)
-		var m := _mount(se, sw, d, inside)
-		Geo.box(nav, m[0] + m[1] * 0.8 + Vector3(0, 0.55, 0), Vector3(3.5, 1.1, 0.8), Color(0.35, 0.3, 0.28), 1, 0.0, _facing_basis(m[1]))
-	# Tables
-	for x in [-80.0, -74.0, -68.0, -62.0]:
-		for z in [3.5, 7.5]:
-			Geo.box(nav, Vector3(x, 0.375, z), Vector3(1.4, 0.75, 1.4), Color(0.85, 0.82, 0.75))
-	# Frozen yogurt kiosk (the escalator well down to the lower level is built in _lower_level)
-	Geo.box(nav, Vector3(-77, 0.55, -7), Vector3(3.0, 1.1, 2.0), Color(0.9, 0.5, 0.7))
-	Geo.label(root, STORES["yogen_fruz"], Vector3(-77, 2.2, -7), 40, Color(1, 0.7, 0.85), true)
-	for x in [-80.0, -68.0, -58.0]:
-		for z in [-8.0, 6.0]:
-			Geo.light(root, Vector3(x, 6.4, z), Color(1, 0.97, 0.9), 0.9, 12.0)
-
-	var mp := _mount(sw, nw, 21.0, inside)
-	P.power_switch(nav, mp[0], mp[1])
-	var mf := _mount(ne, nw, 15.4, inside)
-	P.perk(nav, mf[0], mf[1], "fast_hands")
-	var mb := _mount(se, sw, 15.6, inside)
-	box_spots.append([mb[0] + mb[1] * 0.35, mb[1]])
-
-
-# ================================================================ stage 4: upper level loop
-func _upper_level() -> void:
-	var h := 7.0
-	# Connector from the food court
-	_seg(Vector2(-86, -4), Vector2(-96, -4), h, C_MALL_WALL, Vector2(-91, 0))
-	_seg(Vector2(-86, 4), Vector2(-96, 4), h, C_MALL_WALL, Vector2(-91, 0))
-	Geo.light(root, Vector3(-91, 6.4, 0), Color(1, 0.97, 0.9), 0.8, 8.0)
-
-	# Outer walls of the loop
-	var nw := Vector2(-136, -24)
-	var ne := Vector2(-96, -24)
-	var se := Vector2(-96, 24)
-	var sw := Vector2(-136, 24)
-	_seg(nw, ne, h, C_MALL_WALL, Vector2(-116, -19), "upper_level", [{"d": 10.0, "kind": "window"}, {"d": 30.0, "kind": "window"}])
-	_seg(ne, Vector2(-96, -4), h, C_MALL_WALL, Vector2(-101, -14))
-	_seg(Vector2(-96, 4), se, h, C_MALL_WALL, Vector2(-101, 14))
-	_seg(se, sw, h, C_MALL_WALL, Vector2(-116, 19), "upper_level", [{"d": 20.0, "kind": "window"}])
-	_seg(sw, nw, h, C_MALL_WALL, Vector2(-131, 0), "upper_level", [{"d": 24.0, "kind": "window"}])
-	# Central block of stores (its inside is "outside" — zombies come out of these shops)
-	var bnw := Vector2(-126, -14)
-	var bne := Vector2(-106, -14)
-	var bse := Vector2(-106, 14)
-	var bsw := Vector2(-126, 14)
-	_seg(bnw, bne, h, C_MALL_WALL, Vector2(-116, -19), "upper_level", [{"d": 10.0, "kind": "window"}])
-	_seg(bne, bse, h, C_MALL_WALL, Vector2(-101, 0), "upper_level", [{"d": 8.0, "kind": "window"}])
-	_seg(bse, bsw, h, C_MALL_WALL, Vector2(-116, 19), "upper_level", [{"d": 10.0, "kind": "window"}])
-	_seg(bsw, bnw, h, C_MALL_WALL, Vector2(-131, 0), "upper_level", [{"d": 20.0, "kind": "window"}])
-
-	# Storefronts: block faces
-	_storefront(bnw, bne, 4.0, 5.0, "uniqlo", Vector2(-116, -19))
-	_storefront(bnw, bne, 16.0, 5.0, "aritzia", Vector2(-116, -19))
-	_storefront(bne, bse, 18.0, 6.0, "samsung", Vector2(-101, 0))
-	_storefront(bse, bsw, 4.0, 5.0, "michael_kors", Vector2(-116, 19))
-	_storefront(bse, bsw, 16.0, 5.0, "coach", Vector2(-116, 19))
-	_storefront(bsw, bnw, 8.0, 6.0, "zara", Vector2(-131, 0))
-	# Storefronts: outer walls
-	_storefront(nw, ne, 4.0, 5.0, "foot_locker", Vector2(-116, -19))
-	_storefront(nw, ne, 24.0, 5.0, "lenscrafters", Vector2(-116, -19))
-	_storefront(se, sw, 8.0, 6.0, "lululemon", Vector2(-116, 19))
-	_storefront(sw, nw, 10.0, 6.0, "jd_sports", Vector2(-131, 0))
-	# Escalators in two corners
-	for c in [Vector3(-131, 0, -19), Vector3(-101, 0, 19)]:
-		Geo.box(nav, c + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 5.0), Color(0.55, 0.6, 0.65))
-		Geo.deco(root, c + Vector3(0, 1.15, 0), Vector3(1.8, 0.1, 5.0), Color(0.3, 0.7, 1.0), 1.0)
-	for x in [-131.0, -116.0, -101.0]:
-		for z in [-19.0, 0.0, 19.0]:
-			if x == -116.0 and z == 0.0:
-				continue
-			Geo.light(root, Vector3(x, 6.4, z), Color(1, 0.97, 0.9), 0.9, 12.0)
-
-	var mp := _mount(nw, ne, 20.0, Vector2(-116, -19))
-	P.pack_a_punch(nav, mp[0], mp[1])
-	var mr := _mount(sw, nw, 36.0, Vector2(-131, 0))
-	P.perk(nav, mr[0], mr[1], "rapid_fire")
-	var mw := _mount(bse, bsw, 12.0, Vector2(-116, 19))
-	P.wall_buy(nav, mw[0], mw[1], "m14", 500)
-	var mb := _mount(se, sw, 30.0, Vector2(-116, 19))
-	box_spots.append([mb[0] + mb[1] * 0.35, mb[1]])
-
-
-# ================================================================ stage 5: flooded lower level
-## Under the food court, same footprint. A ramp runs down the old escalator well; a locked gate at
-## its top keeps the level shut until Game.unlock_lower_level() (story 004's kill counter, or F5 in
-## debug builds). Implements: production/epics/stc-zombies/story-003-flooded-lower-level.md
-func _lower_level() -> void:
-	var y0 := LOWER_Y
-	var hx0 := RAMP_HOLE.position.x  # west (bottom) end of the ramp
-	var hx1 := RAMP_HOLE.end.x  # east (top) end
-	var hz0 := RAMP_HOLE.position.y
-	var hz1 := RAMP_HOLE.end.y
-	var hzc := (hz0 + hz1) * 0.5
-
-	# Floor
-	Geo.box(nav, Vector3(-70.35, y0 - 0.25, -1.0), Vector3(31.7, 0.5, 26.4), Color(0.5, 0.48, 0.42))  # mall tile, seen through the water
-
-	# Ramp from the food court floor (y 0) at hx1 down to the lower floor at hx0.
-	var run := hx1 - hx0
-	var angle := atan2(-y0, run)
-	var length := Vector2(run, y0).length()
-	var top_mid := Vector3((hx0 + hx1) * 0.5, y0 * 0.5, hzc)
-	var up := Vector3(-sin(angle), cos(angle), 0)
-	Geo.box(nav, top_mid - up * 0.15, Vector3(length, 0.3, hz1 - hz0), Color(0.55, 0.6, 0.65), 1, 0.0, Basis(Vector3.BACK, angle))
-	# Escalator handrails down both sides of the ramp (glowing strip on top, as on the upper level).
-	for z in [hz0 + 0.1, hz1 - 0.1]:
-		Geo.deco(root, top_mid + up * 1.0 + Vector3(0, 0, z - hzc), Vector3(length, 0.08, 0.08), Color(0.3, 0.7, 1.0), 1.0, Basis(Vector3.BACK, angle))
-
-	# Railings round the well on the food court floor, open at the top (east) end.
-	var rail := Color(0.55, 0.6, 0.65)
-	Geo.box(nav, Vector3((hx0 + hx1) * 0.5, 0.6, hz0 - 0.1), Vector3(run + 0.4, 1.2, 0.2), rail)
-	Geo.box(nav, Vector3((hx0 + hx1) * 0.5, 0.6, hz1 + 0.1), Vector3(run + 0.4, 1.2, 0.2), rail)
-	Geo.box(nav, Vector3(hx0 - 0.1, 0.6, hzc), Vector3(0.2, 1.2, hz1 - hz0), rail)
-
-	# Locked gate across the top of the ramp.
-	var gate = P.DoorScript.new()
-	gate.cost = 0
-	gate.opens_zone = "lower_level"
-	gate.title = "ESCALATOR DOWN"
-	gate.locked_text = "FLOODED — LOCKED"
-	gate.width = hz1 - hz0 + 0.4
-	gate.height = 2.6
-	gate.color = Color(0.25, 0.3, 0.35)
-	gate.transform = Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP), Vector3(hx1 + 0.2, 0, hzc))
-	nav.add_child(gate)
-
-	# Walls, floor to the underside of the food court, with boarded windows.
-	var nw := LOWER_RECT.position
-	var ne := Vector2(LOWER_RECT.end.x, LOWER_RECT.position.y)
-	var se := LOWER_RECT.end
-	var sw := Vector2(LOWER_RECT.position.x, LOWER_RECT.end.y)
-	var inside := LOWER_RECT.get_center()
-	var zone_name := "lower_level"
-	_seg(ne, nw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 8.0, "kind": "window"}, {"d": 23.0, "kind": "window"}], y0)
-	_seg(se, sw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 9.0, "kind": "window"}, {"d": 22.0, "kind": "window"}], y0)
-	_seg(sw, nw, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 13.0, "kind": "window", "label": "LOWER LEVEL"}], y0)
-	_seg(ne, se, LOWER_CEIL, C_LOWER_WALL, inside, zone_name, [{"d": 18.0, "kind": "window"}], y0)
-
-	# Flood water: visual only, see-through; the slowdown is Game.water_speed().
-	var water := MeshInstance3D.new()
-	var wm := BoxMesh.new()
-	wm.size = Vector3(LOWER_RECT.size.x, WATER_DEPTH, LOWER_RECT.size.y)
-	water.mesh = wm
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.18, 0.42, 0.42, 0.6)
-	mat.roughness = 0.08
-	mat.metallic = 0.5
-	mat.emission_enabled = true
-	mat.emission = Color(0.05, 0.16, 0.16)
-	water.material_override = mat
-	water.position = Vector3(inside.x, y0 + WATER_DEPTH * 0.5, inside.y)
-	root.add_child(water)
-
-	# Dim, cold light; flooded and half the power out.
-	for x in [-80.0, -68.0, -58.0]:
-		for lz in [-8.0, 6.0]:
-			Geo.light(root, Vector3(x, LOWER_CEIL - 0.8, lz), Color(0.55, 0.8, 0.85), 0.7, 12.0)

@@ -1,26 +1,39 @@
 extends "res://scripts/cineplex_walkway.gd"
-## Stage 2's ground floor, from Mikey's two ground floor maps and his photos (01-32): the lobby
-## under the walkway and the open atrium, 5.5 m down (GROUND_Y). A buyable zone, "cineplex_ground":
-## the debris at the two escalator tops opens it.
+## Stage 2's ground floor, from Mikey's ground floor markup and his photos (01-32): the lobby under
+## the open atrium, 5.5 m down (GROUND_Y). A buyable zone, "cineplex_ground": the debris at the two
+## escalator tops opens it.
 ##
-## level_builder.gd's _cineplex_ground() builds its walls: the outer wall's lower storey under the
-## walkway, and the atrium's far wall with auditoriums 1-6 on raised landings (2, 4 and 6 boarded
-## windows zombies break in through), the glass front with its two boarded doors (also windows),
-## and the Mall Entrance. This builds the lobby itself: the floor, the concession under its hanging
-## menu wall, the soda island, the arcade and vending row under the walkway, the box office by the
-## front doors, a movie standee, a giant hanging gorilla, a chrome pillar with ring lights, a water
-## station under the stairs, high-top tables and the lights. Names are generic, like the mall's.
+## level_builder.gd's _cineplex_ground() builds the atrium's far wall (NORTH) with auditoriums 1-6
+## off the two raised landings (zombies come out of 1, 3, 4 and 6 and down the steps), the glass
+## front with its two boarded doors (zombie windows), and the landings. This builds the lobby
+## itself: the floor, the back rooms' walls along the walkway side (LOBBY_SOUTH) and their dark
+## roof, the snack bar in its curve, the round concession island (soda fountains, Fast Hands and
+## Rapid Fire), the box office by the front doors, the closed Mall Entrance with the power switch
+## beside it, Pack-a-Punch, a movie standee, a giant hanging gorilla, a chrome pillar with ring
+## lights, a water station by the stairs, high-top tables and the lights. Names are generic.
 
 const C_STEEL := Color(0.7, 0.71, 0.74)
 const C_RED := Color(0.75, 0.08, 0.1)
+const C_WALL := Color(0.32, 0.12, 0.26)  ## level_builder.gd's C_CINEPLEX_WALL
+const WALL_T := 0.4
 ## Where things stand (world x, z).
-const CONCESSION := Vector2(5.5, 58.9)  ## the middle of its counter; it faces west
-const SODA_ISLAND := Vector2(6.5, 49.4)
-const STANDEE := Vector2(-12.0, 59.4)
-const WATER_STATION := Vector2(-11.2, 53.5)
+const ISLAND := Vector2(8.5, 53.0)  ## the round concession island's centre
+const ISLAND_R := 3.8
+## Its soda fountains run round the side facing the escalator and the snack bar (degrees, x to z),
+## with the two perk machines among them.
+const ISLAND_SODA := [31.0, 0.0, -24.0, -66.0, -86.0]
+const ISLAND_PERKS := {"fast_hands": 14.0, "rapid_fire": -45.0}
+const STANDEE := Vector2(-2.0, 59.5)
+const WATER_STATION := Vector2(-3.6, 54.0)
 const GORILLA := Vector3(-14.0, 1.2, 54.9)
 const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
-const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(-2.5, 58.9), Vector2(-0.5, 63.4), Vector2(13.0, 65.2), Vector2(15.5, 61.9)]
+const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.5, 60.5), Vector2(16.0, 59.8)]
+## Buyables on the far wall: [NORTH segment, distance along it].
+const POWER_AT := [1, 1.6]  ## beside the Mall Entrance
+const PAP_AT := [9, 2.4]
+const BOX_AT := [12, 4.0]
+## How high the back rooms' walls go: up to the walkway's underside.
+const BACK_TOP := -0.5
 
 var box_spots: Array = []  ## Mystery Box spots on the ground floor: [position, facing into the room]
 
@@ -31,31 +44,46 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	var floor_m := _carpet_mat().duplicate() as StandardMaterial3D
 	floor_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_flat_floor(ground_polygon(), GROUND_Y, floor_m, "GroundFloor")
-	_concession(CONCESSION, Vector2(-1, 0))
-	_soda_island(SODA_ISLAND)
-	_solid_cyl(SODA_ISLAND, 2.0, 2.2)
-	_arcade()
+	# The landings' floors: zombies only (level_builder.gd builds their steps and the players' wall).
+	_flat_floor(landing_polygon(LANDING_A, LANDING_A_FRONT), GROUND_Y + LANDING_H, floor_m, "LandingA", 8)
+	_flat_floor(landing_polygon(LANDING_B, LANDING_B_FRONT), GROUND_Y + LANDING_H, floor_m, "LandingB", 8)
+	_back_rooms()
+	_snack_bar()
+	_concession_island()
 	_box_office()
 	_glass_front()
 	_swirl_wall()
-	_standee(STANDEE, Vector2(0.8, -0.6).normalized())
+	_mall_entrance()
+	_standee(STANDEE, Vector2(-0.96, -0.29).normalized())  # towards the foot of the stairs
 	_water_station(WATER_STATION, Vector2(1, 0))
 	_gorilla(GORILLA)
 	_ring_lights(RING_PILLAR)
 	for p: Vector2 in HIGH_TOPS:
 		_high_top(p)
 	_ground_lights()
-	# The Mystery Box's ground floor spot: against the wall under the walkway, south of the arcade.
-	var m := _on_outer(3, 3.3, 0.55)
-	box_spots.append([_at(m[0], GROUND_Y), Vector3(m[1].x, 0, m[1].y)])
+	var sw := _on_north(POWER_AT[0], POWER_AT[1])
+	P.power_switch(nav, _at(sw[0], GROUND_Y), _at(sw[1], 0.0))
+	var pap := _on_north(PAP_AT[0], PAP_AT[1])
+	P.pack_a_punch(nav, _at(pap[0], GROUND_Y), _at(pap[1], 0.0))
+	var m := _on_north(BOX_AT[0], BOX_AT[1], 0.55)
+	box_spots.append([_at(m[0], GROUND_Y), _at(m[1], 0.0)])
+
+
+## The two escalators' footprints (the up one with its stairs), a little wider than they are: the
+## back rooms' walls and roof leave them clear.
+func escalator_footprints() -> Array:
+	return [_footprint(ESC_UP_TOP, ESC_UP_HEADING, -1.6, 2.15), _footprint(ESC_DOWN_TOP, ESC_DOWN_HEADING, 0.2, 1.8)]
+
+
+func _footprint(top: Vector2, heading: Vector2, lat0: float, lat1: float) -> PackedVector2Array:
+	var h := heading.normalized()
+	var lat := Vector2(-h.y, h.x)
+	var t0 := top - h * 0.5
+	var t1 := top + h * (_esc_run() + 1.0)
+	return PackedVector2Array([t0 + lat * lat0, t1 + lat * lat0, t1 + lat * lat1, t0 + lat * lat1])
 
 
 # ---------------------------------------------------------------- helpers
-## Point d along outer wall segment i, extra in front of its inside face, and the way into the room.
-func _on_outer(i: int, d: float, extra := 0.0) -> Array:
-	return _on_wall(outer[i], outer[i + 1], d, extra, ground_polygon())
-
-
 ## Point d along Walkway.NORTH segment i, extra in front of its inside face, and the way into the room.
 ## (NORTH runs the other way round the ground floor's outline, so its inside comes from the atrium's.)
 func _on_north(i: int, d: float, extra := 0.0) -> Array:
@@ -89,58 +117,134 @@ func _block(size: Vector3, mat: Material, pos: Vector3, basis := Basis.IDENTITY)
 	_solid(size, pos, basis)
 
 
-# ---------------------------------------------------------------- concession
-## The concession stand (photos 09, 10 and 20): a curved steel counter bulging towards face, with
-## tills and a popcorn case, the kitchen block behind it, menu screens over the counter and a big
-## menu wall hanging above, and snack racks in front.
-func _concession(p: Vector2, face: Vector2) -> void:
-	var lat := Vector2(-face.y, face.x)
+# ---------------------------------------------------------------- back rooms
+## The lobby's walkway side: purple walls from the floor up to the walkway's underside along
+## LOBBY_SOUTH (and under the railing past landing B), open where the escalators come down, and a
+## dark roof just under the walkway's level over what lies between them and the railing (the
+## kitchen and back rooms), so nobody sees in from above.
+func _back_rooms() -> void:
+	var feet := escalator_footprints()
+	var chain: Array = [NORTH[NORTH.size() - 1]] + LOBBY_SOUTH + [NORTH[0]]
+	var lobby := ground_polygon()
+	var wall := _m(C_WALL)
+	var base := _m(Color(0.08, 0.05, 0.08))
+	var h := BACK_TOP - GROUND_Y
+	for i in chain.size() - 1:
+		var a: Vector2 = chain[i]
+		var b: Vector2 = chain[i + 1]
+		var pts: Array = [a, b]
+		if i == 6:  # the snack bar's curve
+			pts = _snack_arc(SNACK_ARC_R, 12)
+		for k in pts.size() - 1:
+			var pieces: Array = [PackedVector2Array([pts[k], pts[k + 1]])]
+			for f: PackedVector2Array in feet:
+				var kept: Array = []
+				for pc: PackedVector2Array in pieces:
+					kept.append_array(Geometry2D.clip_polyline_with_polygon(pc, f))
+				pieces = kept
+			for pc: PackedVector2Array in pieces:
+				var p0: Vector2 = pc[0]
+				var p1: Vector2 = pc[pc.size() - 1]
+				var len_ := p0.distance_to(p1)
+				if len_ < 0.05:
+					continue
+				var bs := _facing((p1 - p0).normalized().orthogonal())
+				_block(Vector3(len_ + 0.05, h, WALL_T), wall, _at((p0 + p1) * 0.5, GROUND_Y + h * 0.5), bs)
+				if i > 0:  # not under the railing past landing B
+					var n := inward(p0, p1, lobby)
+					_box(Vector3(len_, 0.2, 0.04), base, _at((p0 + p1) * 0.5 + n * (WALL_T * 0.5 + 0.02), GROUND_Y + 0.1), bs)
+	# The roof: the atrium, less the lobby, the landings and the escalators.
+	var cut: Array = [lobby, landing_polygon(LANDING_A, LANDING_A_FRONT), landing_polygon(LANDING_B, LANDING_B_FRONT)] + feet
+	var pieces: Array = [atrium_polygon()]
+	for c_: PackedVector2Array in cut:
+		var kept: Array = []
+		for pc: PackedVector2Array in pieces:
+			kept.append_array(_outlines(Geometry2D.clip_polygons(pc, c_)))
+		pieces = kept
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pc: PackedVector2Array in pieces:
+		for i in Geometry2D.triangulate_polygon(pc):
+			st.set_normal(Vector3.UP)
+			st.add_vertex(_at(pc[i], -SLAB_T - 0.08))
+	var m := _m(C_UNDERSIDE, 0.0, 0.0, 0.9).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(st.commit(), m, Vector3.ZERO)
+
+
+## The outlines among clip results, without any holes (which wind the other way).
+func _outlines(polys: Array) -> Array:
+	var cw := 0
+	for r: PackedVector2Array in polys:
+		cw += 1 if Geometry2D.is_polygon_clockwise(r) else 0
+	var out: Array = []
+	for r: PackedVector2Array in polys:
+		if r.size() >= 3 and (cw == 0 or cw == polys.size() or not Geometry2D.is_polygon_clockwise(r)):
+			out.append(r)
+	return out
+
+
+## n + 1 points round the snack bar's curve at radius r, from LOBBY_SOUTH's (0.26, 44.9) end to its
+## (12.4, 44.1) end.
+func _snack_arc(r: float, n: int) -> Array:
+	var a0 := (LOBBY_SOUTH[5] - SNACK_ARC_C).angle()
+	var a1 := (LOBBY_SOUTH[6] - SNACK_ARC_C).angle()
+	var pts: Array = []
+	for k in n + 1:
+		pts.append(SNACK_ARC_C + Vector2.from_angle(lerpf(a0, a1, float(k) / n)) * r)
+	return pts
+
+
+# ---------------------------------------------------------------- snack bar
+## The snack bar in the curve of the back wall (photos 09, 10 and 20): a curved steel counter with
+## tills, a popcorn case behind it, menu screens and a lit menu board on the wall, end panels back
+## to the wall, and snack racks in front at either end.
+func _snack_bar() -> void:
 	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
 	var dark := _m(Color(0.1, 0.1, 0.12))
-	var red := _m(C_RED, 0.1)
 	var top_m := _m(Color(0.85, 0.85, 0.86), 0.05, 0.3, 0.25)
-	# Kitchen block behind the counter: red walls, a door, a steel hood.
-	var back := p - face * 3.6
-	_block(Vector3(8.4, 3.2, 2.6), red, _at(back, GROUND_Y + 1.6), _facing(face))
-	_box(Vector3(1.0, 2.1, 0.06), _m(Color(0.9, 0.9, 0.9)), _at(back + face * 1.31 + lat * 2.6, GROUND_Y + 1.05), _facing(face))
-	_box(Vector3(5.0, 0.6, 1.2), steel, _at(back + face * 1.6, GROUND_Y + 2.9), _facing(face))
-	# The curved counter: an arc of radius 5 round a point behind it.
-	var c0 := p - face * 5.0
-	for k in 7:
-		var ang := deg_to_rad(-36.0 + k * 12.0)
-		var dir := face.rotated(ang)
-		var q := c0 + dir * 5.0
+	var counter_r := SNACK_ARC_R + 1.6
+	var pts := _snack_arc(counter_r, 9)
+	for k in pts.size() - 1:
+		var q: Vector2 = (pts[k] + pts[k + 1]) * 0.5
+		var dir: Vector2 = (q - SNACK_ARC_C).normalized()
 		var b := _facing(dir)
-		_block(Vector3(1.1, 1.05, 0.7), steel, _at(q, GROUND_Y + 0.525), b)
-		_box(Vector3(1.12, 0.05, 0.8), top_m, _at(q, GROUND_Y + 1.07), b)
-		_box(Vector3(1.0, 0.3, 0.02), _m(Color(0.95, 0.35, 0.25), 0.8), _at(q + dir * 0.36, GROUND_Y + 0.5), b)
+		var w: float = (pts[k] as Vector2).distance_to(pts[k + 1]) + 0.05
+		_block(Vector3(w, 1.05, 0.7), steel, _at(q, GROUND_Y + 0.525), b)
+		_box(Vector3(w + 0.02, 0.05, 0.8), top_m, _at(q, GROUND_Y + 1.07), b)
+		_box(Vector3(w - 0.1, 0.3, 0.02), _m(Color(0.95, 0.35, 0.25), 0.8), _at(q + dir * 0.36, GROUND_Y + 0.5), b)
 		if k % 2 == 1:  # tills
 			_box(Vector3(0.35, 0.28, 0.05), dark, _at(q - dir * 0.1, GROUND_Y + 1.3), b * Basis(Vector3.RIGHT, -0.4))
 			_box(Vector3(0.3, 0.22, 0.02), _m(Color(0.3, 0.6, 1.0), 1.5), _at(q - dir * 0.07, GROUND_Y + 1.31), b * Basis(Vector3.RIGHT, -0.4))
-	# Popcorn case on the counter's back bench.
-	var pc := p - face * 1.6
-	_box(Vector3(1.4, 1.1, 0.9), _m(Color(0.95, 0.85, 0.5), 0.2, 0.0, 0.2, 0.55), _at(pc, GROUND_Y + 1.6), _facing(face))
-	_box(Vector3(1.3, 0.5, 0.8), _m(Color(1.0, 0.9, 0.4), 0.6), _at(pc, GROUND_Y + 1.3), _facing(face))
-	_block(Vector3(3.4, 1.0, 0.7), steel, _at(pc, GROUND_Y + 0.5), _facing(face))
-	# Menu screens over the counter, then the big menu wall hanging above (yellow, blue and white).
-	for k in 5:
-		var q := p - face * 2.0 + lat * ((k - 2) * 1.45)
-		var col: Color = [Color(1.0, 0.9, 0.2), Color(0.95, 0.95, 0.9), Color(1.0, 0.9, 0.2), Color(0.2, 0.45, 1.0), Color(0.2, 0.45, 1.0)][k]
-		_box(Vector3(1.35, 0.8, 0.08), dark, _at(q, GROUND_Y + 3.75), _facing(face))
-		_box(Vector3(1.25, 0.7, 0.02), _m(col, 1.2), _at(q + face * 0.05, GROUND_Y + 3.75), _facing(face))
-	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(p - face * 1.9 + face * 0.1, GROUND_Y + 4.35), 56, Color(1, 1, 1), _facing(face), 0)
-	var wall_c := p - face * 2.5
-	_box(Vector3(7.6, 3.8, 0.2), dark, _at(wall_c, GROUND_Y + 7.0), _facing(face))
-	for row in 3:
-		for k in 5:
-			var q := wall_c + face * 0.11 + lat * ((k - 2) * 1.45)
+	# End panels from the counter's ends back to the wall.
+	for e: Vector2 in [pts[0], pts[pts.size() - 1]]:
+		var dir := (e - SNACK_ARC_C).normalized()
+		var mid := SNACK_ARC_C + dir * (SNACK_ARC_R + 0.8)
+		_block(Vector3(0.3, 1.05, 1.6), steel, _at(mid, GROUND_Y + 0.525), _facing(dir))
+	# The popcorn case on the back bench, and the menus on the wall behind.
+	var apex := SNACK_ARC_C + (LOBBY_SOUTH[5] + LOBBY_SOUTH[6] - SNACK_ARC_C * 2.0).normalized() * SNACK_ARC_R
+	var face := (apex - SNACK_ARC_C).normalized()
+	var lat := Vector2(-face.y, face.x)
+	var pc := apex + face * 0.65
+	_block(Vector3(3.4, 1.0, 0.6), steel, _at(pc, GROUND_Y + 0.5), _facing(face))
+	_box(Vector3(1.4, 1.1, 0.5), _m(Color(0.95, 0.85, 0.5), 0.2, 0.0, 0.2, 0.55), _at(pc, GROUND_Y + 1.55), _facing(face))
+	_box(Vector3(1.3, 0.5, 0.45), _m(Color(1.0, 0.9, 0.4), 0.6), _at(pc, GROUND_Y + 1.3), _facing(face))
+	var screens := _snack_arc(SNACK_ARC_R + WALL_T * 0.5 + 0.06, 6)
+	for k in range(1, 6):
+		var q: Vector2 = screens[k]
+		var dir: Vector2 = (q - SNACK_ARC_C).normalized()
+		var col: Color = [Color(1.0, 0.9, 0.2), Color(0.95, 0.95, 0.9), Color(1.0, 0.9, 0.2), Color(0.2, 0.45, 1.0), Color(0.2, 0.45, 1.0)][k - 1]
+		_box(Vector3(1.35, 0.8, 0.08), dark, _at(q, GROUND_Y + 2.6), _facing(dir))
+		_box(Vector3(1.25, 0.7, 0.02), _m(col, 1.2), _at(q + dir * 0.05, GROUND_Y + 2.6), _facing(dir))
+		for row in 2:
 			var hue := fmod(0.12 + (row * 5 + k) * 0.17, 1.0)
-			_box(Vector3(1.35, 1.1, 0.02), _m(Color.from_hsv(hue, 0.35, 1.0), 1.0), _at(q, GROUND_Y + 5.85 + row * 1.2), _facing(face))
-	_hang_points([_at(wall_c + lat * 3.4, GROUND_Y + 8.9), _at(wall_c - lat * 3.4, GROUND_Y + 8.9)])
-	# Snack racks in front, at either end of the counter.
+			_box(Vector3(1.3, 0.55, 0.02), _m(Color.from_hsv(hue, 0.35, 1.0), 1.0), _at(q + dir * 0.03, GROUND_Y + 3.45 + row * 0.65), _facing(dir))
+	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(apex + face * 0.3, GROUND_Y + 4.6), 72, Color(1, 1, 1), _facing(face), 0)
 	for s: float in [-1.0, 1.0]:
-		var r := p + face * 1.6 + lat * (s * 4.2)
-		_snack_rack(r, face)
+		var ang := 0.62 * s
+		var dir := face.rotated(ang)
+		_snack_rack(SNACK_ARC_C + dir * (counter_r + 1.5), dir)
+	Geo.light(root, _at(apex + face * 3.0, GROUND_Y + 3.4), Color(1.0, 0.9, 0.7), 1.3, 9.0)
 
 
 ## A wire rack of brightly bagged snacks, about 1.6 m tall.
@@ -164,59 +268,64 @@ func _hang_points(points: Array) -> void:
 		_rod(w, Vector3(w.x, CEIL_Y, w.z), 0.012, cable, null, 4)
 
 
-# ---------------------------------------------------------------- arcade
-## The arcade under the walkway's east end (photos 07 and 08): rows of lit cabinets along the outer
-## wall, prize cranes, a glowing sign on the walkway's underside, and a row of vending machines
-## along the next wall.
-func _arcade() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i: int in [0, 1]:
-		var a: Vector2 = outer[i]
-		var b: Vector2 = outer[i + 1]
-		var len_ := a.distance_to(b)
-		var d := 1.3
-		while d < len_ - 1.0:
-			var m := _on_outer(i, d, 0.45)
-			if rng.randf() < 0.25:
-				_prize_crane(m[0], m[1], rng.randf())
-			else:
-				_cabinet(m[0], m[1], rng.randf())
-			d += 1.25
-	var s := _on_outer(0, 5.0, 0.05)
-	var face: Vector2 = s[1]
-	_box(Vector3(5.0, 0.9, 0.12), _m(Color(0.05, 0.05, 0.08)), _at(s[0], -1.3), _facing(-face))
-	_label("ARCADE", _at(s[0] + face * 0.08, -1.3), 120, Color(1.0, 0.85, 0.1), _facing(face), 0)
-	_box(Vector3(5.0, 0.06, 0.06), _m(Color(0.2, 0.9, 1.0), 3.0), _at(s[0] + face * 0.1, -1.82), _facing(-face))
-	Geo.light(root, _at(s[0] + face * 3.0, GROUND_Y + 3.5), Color(0.6, 0.4, 1.0), 1.3, 11.0)
-	Geo.light(root, _at(_on_outer(1, 3.5, 3.0)[0], GROUND_Y + 3.5), Color(0.3, 0.8, 1.0), 1.0, 9.0)
-	# Vending machines.
-	for k in 3:
-		var m := _on_outer(2, 2.0 + k * 1.1, 0.45)
-		var col: Color = [C_RED, Color(0.15, 0.35, 0.8), Color(0.2, 0.2, 0.22)][k]
-		var b := _facing(-m[1])
-		_block(Vector3(1.0, 1.95, 0.8), _m(col, 0.15), _at(m[0], GROUND_Y + 0.975), b)
-		_box(Vector3(0.6, 1.3, 0.02), _m(Color(0.85, 0.95, 1.0), 1.2), _at(m[0] + m[1] * 0.41 - Vector2(-m[1].y, m[1].x) * 0.15, GROUND_Y + 1.15), b)
+# ---------------------------------------------------------------- concession island
+## The round concession island in the middle of the lobby: a steel ring counter round a cream
+## core, red soda fountains round the side facing the escalator (ISLAND_SODA), the Fast Hands and
+## Rapid Fire machines among them (ISLAND_PERKS), and a lit menu ring hanging over it.
+func _concession_island() -> void:
+	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
+	var red := _m(C_RED, 0.3)
+	var cream := _m(C_CREAM, 0.15)
+	_cyl(ISLAND_R, ISLAND_R, 1.05, steel, _at(ISLAND, GROUND_Y + 0.525), Basis.IDENTITY, null, 48)
+	_cyl(ISLAND_R + 0.08, ISLAND_R + 0.08, 0.06, _m(Color(0.85, 0.85, 0.86), 0.05, 0.3, 0.25), _at(ISLAND, GROUND_Y + 1.08), Basis.IDENTITY, null, 48)
+	_cyl(ISLAND_R + 0.01, ISLAND_R + 0.01, 0.25, _m(Color(0.95, 0.35, 0.25), 0.8), _at(ISLAND, GROUND_Y + 0.55), Basis.IDENTITY, null, 48)
+	_cyl(1.6, 1.6, 2.4, cream, _at(ISLAND, GROUND_Y + 1.2), Basis.IDENTITY, null, 32)
+	_solid_cyl(ISLAND, ISLAND_R, 2.2)
+	for deg: float in ISLAND_SODA:
+		var d := _dir(deg)
+		var q := ISLAND + d * (ISLAND_R - 0.45)
+		var b := _facing(d)
+		_box(Vector3(0.62, 0.9, 0.55), red, _at(q, GROUND_Y + 1.5), b)
+		_box(Vector3(0.42, 0.4, 0.03), _m(Color(0.6, 0.85, 1.0), 1.5), _at(q + d * 0.29, GROUND_Y + 1.6), b)
+		_box(Vector3(0.48, 0.06, 0.2), _m(Color(0.2, 0.2, 0.2)), _at(q + d * 0.32, GROUND_Y + 1.15), b)
+	for id: String in ISLAND_PERKS:
+		var d := _dir(ISLAND_PERKS[id])
+		P.perk(nav, _at(ISLAND + d * (ISLAND_R + 0.05), GROUND_Y), _at(d, 0.0), id)
+	# The menu ring overhead, with SODA badges.
+	var white := _m(Color(0.95, 0.95, 0.95), 0.25)
+	_cyl(ISLAND_R - 0.4, ISLAND_R - 0.4, 0.9, white, _at(ISLAND, GROUND_Y + 4.4), Basis.IDENTITY, null, 40)
+	for k in 8:
+		var d := _dir(k * 45.0 + 22.5)
+		var q := ISLAND + d * (ISLAND_R - 0.38)
+		var b := _facing(d)
+		_box(Vector3(1.5, 0.6, 0.03), _m(Color.from_hsv(fmod(0.08 + k * 0.13, 1.0), 0.45, 1.0), 1.0), _at(q, GROUND_Y + 4.4), b)
+		_label("SODA" if k % 2 == 0 else "POPCORN", _at(q + d * 0.03, GROUND_Y + 4.4), 44, Color(0.78, 0.05, 0.08), b, 0)
+	var hang: Array = []
+	for k in 4:
+		hang.append(_at(ISLAND + _dir(k * 90.0) * (ISLAND_R - 0.4), GROUND_Y + 4.85))
+	_hang_points(hang)
+	Geo.light(root, _at(ISLAND, GROUND_Y + 3.6), Color(1.0, 0.9, 0.75), 1.2, 9.0)
 
 
-## An arcade cabinet at p facing face, coloured by hue: body, glowing screen and marquee.
-func _cabinet(p: Vector2, face: Vector2, hue: float) -> void:
-	var b := _facing(-face)
-	_block(Vector3(0.9, 1.9, 0.8), _m(Color.from_hsv(hue, 0.7, 0.45), 0.2), _at(p, GROUND_Y + 0.95), b)
-	_box(Vector3(0.7, 0.55, 0.02), _m(Color.from_hsv(fmod(hue + 0.5, 1.0), 0.6, 1.0), 2.0), _at(p + face * 0.41, GROUND_Y + 1.35), b)
-	_box(Vector3(0.88, 0.25, 0.02), _m(Color.from_hsv(hue, 0.5, 1.0), 2.5), _at(p + face * 0.41, GROUND_Y + 1.78), b)
-	_box(Vector3(0.88, 0.1, 0.35), _m(Color(0.1, 0.1, 0.1)), _at(p + face * 0.5, GROUND_Y + 1.0), b)
-
-
-## A prize crane: a glass box of soft toys on a lit base.
-func _prize_crane(p: Vector2, face: Vector2, hue: float) -> void:
-	var b := _facing(-face)
-	_block(Vector3(1.0, 0.9, 0.9), _m(Color.from_hsv(hue, 0.6, 0.8), 0.4), _at(p, GROUND_Y + 0.45), b)
-	_box(Vector3(0.98, 1.0, 0.88), _m(Color(0.8, 0.9, 1.0), 0.2, 0.0, 0.05, 0.25), _at(p, GROUND_Y + 1.4), b)
-	_box(Vector3(1.0, 0.2, 0.9), _m(Color.from_hsv(hue, 0.5, 1.0), 2.0), _at(p, GROUND_Y + 2.0), b)
-	for k in 6:
-		var off := Vector3((k % 3 - 1) * 0.25, 0, 0.15 if k >= 3 else -0.15)
-		_sphere(0.13, _m(Color.from_hsv(fmod(hue + k * 0.15, 1.0), 0.5, 1.0)), _at(p, GROUND_Y + 1.05) + b * off)
+# ---------------------------------------------------------------- mall entrance
+## The Mall Entrance in the far wall's east end, closed for now (the mall comes later): a steel
+## roller shutter under a lit sign.
+func _mall_entrance() -> void:
+	var m := _on_north(MALL_SEG, MALL_D, 0.02)
+	var p: Vector2 = m[0]
+	var n: Vector2 = m[1]
+	var b := _facing(-n)
+	var u := Vector2(-n.y, n.x)
+	var shutter := _m(Color(0.55, 0.56, 0.58), 0.0, 0.7, 0.45)
+	_box(Vector3(3.2, 3.5, 0.06), _m(Color(0.1, 0.1, 0.11)), _at(p, GROUND_Y + 1.75), b)
+	for k in 16:
+		_box(Vector3(3.0, 0.2, 0.05), shutter, _at(p + n * 0.05, GROUND_Y + 0.12 + k * 0.215), b)
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(0.12, 3.6, 0.15), _m(Color(0.3, 0.3, 0.32), 0.0, 0.8, 0.3), _at(p + u * (s * 1.56) + n * 0.06, GROUND_Y + 1.8), b)
+	_box(Vector3(3.4, 0.45, 0.35), _m(Color(0.3, 0.3, 0.32), 0.0, 0.8, 0.3), _at(p + n * 0.15, GROUND_Y + 3.75), b)
+	_box(Vector3(3.6, 0.7, 0.12), _m(Color(0.05, 0.04, 0.07)), _at(p + n * 0.1, GROUND_Y + 4.5), b)
+	_label("MALL", _at(p + n * 0.17, GROUND_Y + 4.5), 90, Color(0.75, 0.9, 1.0), _facing(n), 0)
+	_label("CLOSED", _at(p + n * 0.1, GROUND_Y + 1.8), 56, Color(0.95, 0.2, 0.15), _facing(n), 6)
 
 
 # ---------------------------------------------------------------- front of house
@@ -284,10 +393,10 @@ func _glass_front() -> void:
 	Geo.light(root, _at(a + u * len_ * 0.5 + n * 2.0, GROUND_Y + 4.0), Color(0.8, 0.9, 1.0), 1.4, 12.0)
 
 
-## A cream swirl on the purple far wall behind the concession (photo 10): a wave of short strips.
+## A cream swirl high on the purple far wall behind landing A (photo 10): a wave of short strips.
 func _swirl_wall() -> void:
 	var m := _m(C_CREAM, 0.15)
-	for seg: int in [7, 8]:
+	for seg: int in [5, 6]:
 		var a: Vector2 = NORTH[seg]
 		var b: Vector2 = NORTH[seg + 1]
 		var len_ := a.distance_to(b)
@@ -397,13 +506,11 @@ func _high_top(p: Vector2) -> void:
 
 
 func _ground_lights() -> void:
-	# Under the walkway (warm downlights in its underside).
-	for p: Vector2 in [Vector2(29.0, 47.9), Vector2(22.0, 39.6), Vector2(12.0, 35.5), Vector2(2.0, 34.4),
-			Vector2(-5.0, 38.9), Vector2(-8.5, 41.5), Vector2(-14.0, 47.6)]:
-		_box(Vector3(0.3, 0.02, 0.3), _m(Color(1.0, 0.95, 0.85), 3.0), _at(p, -SLAB_T - 0.01))
-		Geo.light(root, _at(p, GROUND_Y + 3.6), Color(1.0, 0.88, 0.75), 1.0, 9.0)
+	# Under the walkway's east end (a downlight in its underside).
+	var under := Vector2(27.5, 55.0)
+	_box(Vector3(0.3, 0.02, 0.3), _m(Color(1.0, 0.95, 0.85), 3.0), _at(under, -SLAB_T - 0.01))
+	Geo.light(root, _at(under, GROUND_Y + 3.6), Color(1.0, 0.88, 0.75), 1.0, 9.0)
 	# The open lobby.
-	for p: Vector2 in [Vector2(-6.0, 63.9), Vector2(5.0, 65.9), Vector2(20.0, 61.9), Vector2(-14.0, 58.9),
-			Vector2(14.0, 53.9), Vector2(-2.0, 50.9), Vector2(27.0, 59.9)]:
+	for p: Vector2 in [Vector2(-5.0, 62.5), Vector2(4.0, 61.0), Vector2(14.0, 58.0), Vector2(24.0, 56.5),
+			Vector2(-8.0, 55.0), Vector2(0.0, 52.0), Vector2(16.0, 49.0)]:
 		Geo.light(root, _at(p, GROUND_Y + 4.5), Color(0.95, 0.85, 1.0), 1.1, 12.0)
-	Geo.light(root, _at(CONCESSION + Vector2(-2.0, 0.0), GROUND_Y + 3.2), Color(1.0, 0.9, 0.7), 1.3, 8.0)

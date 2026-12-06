@@ -3,8 +3,6 @@ extends SceneTree
 var t := 0.0
 var game
 var stage := 0
-## Stages 3-5 are built in the mall frame: world position = M * the position there.
-const M := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-5.25, -5.5, 70.14))  ## level_builder.gd MALL_XFORM (a -s script cannot preload it: it needs the Game autoload)
 const SPOTS := {
 	"theatre cross aisle": Vector3(0, 0, 14.5),
 	"theatre top of the stair aisle (row L)": Vector3(-3.64, 4.95, 27.5),
@@ -22,24 +20,19 @@ const SPOTS := {
 	"auditorium 12's room": Vector3(31.56, 0, 53.0),
 	"auditorium 9's room": Vector3(13.94, 0, 33.91),
 	"auditorium 7's room": Vector3(-12.71, 0, 42.03),
-	"ground floor under the walkway": Vector3(5, -5.5, 38),
-	"ground floor by the concession": Vector3(0, -5.5, 57.9),
-	"ground floor arcade": Vector3(27.5, -5.5, 50),
-	"ground floor by the front doors": Vector3(-8, -5.5, 65.9),
-	"ground floor by the mall entrance": Vector3(26, -5.5, 62.9),
-	"corridor": M * Vector3(-46, 0, -2),
-	"food court": M * Vector3(-70, 0, 0),
-	"upper loop far side": M * Vector3(-131, 0, 10),
-	"lower level ramp bottom": M * Vector3(-75, -5, -4.5),
-	"lower level north-west corner": M * Vector3(-83, -5, -11),
-	"lower level south-east corner": M * Vector3(-57.5, -5, 9),
+	"lobby by the snack bar": Vector3(3.0, -5.5, 51.0),
+	"lobby by Pack-a-Punch": Vector3(0.5, -5.5, 62.5),
+	"lobby by the front doors": Vector3(-8, -5.5, 65.9),
+	"lobby by the mall entrance": Vector3(28.0, -5.5, 59.0),
+	"lobby's corner under the walkway": Vector3(27.5, -5.5, 55.0),
+	"lobby below landing A": Vector3(14.0, -5.5, 60.0),
+	"lobby below landing B, by the stairs": Vector3(-7.0, -5.5, 61.5),
 }
-## Player route checks (story 003): upper level to the bottom of the lower level and back.
+## Player route checks: the walkway down to the lobby and back.
 const ROUTES := [
-	[Vector3(0, 0, 38), M * Vector3(-46, 0, -2)],  # walkway, down an escalator, through the Mall Entrance
-	[M * Vector3(-46, 0, -2), Vector3(0, 0, 14.5)],  # and back to the theatre
-	[M * Vector3(-131, 0, 10), M * Vector3(-83, -5, -11)],
-	[M * Vector3(-83, -5, -11), M * Vector3(-131, 0, 10)],
+	[Vector3(0, 0, 38), Vector3(3.0, -5.5, 51.0)],
+	[Vector3(28.0, -5.5, 59.0), Vector3(0, 0, 14.5)],
+	[Vector3(-15.5, 0, 47.8), Vector3(14.0, -5.5, 60.0)],
 ]
 func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
@@ -55,13 +48,14 @@ func _process(delta: float) -> bool:
 		for n in game.nav_region.find_children("*", "", true, false):
 			if "opens_zone" in n:
 				n.interact(game.player)
-		game.unlock_lower_level()  # locked gate, not for sale (story 004 unlocks it)
 		stage = 1; t = 0.0
 		return false
 	if stage == 1 and t > 20.0:
 		var map: RID = game.nav_region.get_navigation_map()
 		var bad := 0
 		for b in game.barriers:
+			if b.landing != Vector3.ZERO:
+				continue  # the booth window: its zombies walk the row to a stair aisle first (booth_walk_test)
 			var from: Vector3 = b.inside_point()
 			for name in SPOTS:
 				var to: Vector3 = SPOTS[name]
@@ -98,11 +92,6 @@ func _process(delta: float) -> bool:
 			if not ok:
 				bad += 1
 				printerr("NO ROUTE from %s to %s" % [r[0], r[1]])
-		var lower := 0
-		for b in game.barriers:
-			if b.zone == "lower_level":
-				lower += 1
-		printerr("lower_level barriers=%d open=%s" % [lower, game.open_zones.has("lower_level")])
 		printerr("barriers=%d spots=%d failures=%d polys=%d" % [game.barriers.size(), SPOTS.size(), bad, game.nav_region.navigation_mesh.get_polygon_count()])
 		return true
 	return false
