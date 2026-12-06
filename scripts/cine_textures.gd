@@ -112,6 +112,52 @@ static func diamond_mesh() -> ImageTexture:
 	return _store("mesh", img)
 
 
+## Brushed steel: fine vertical grain (texture v runs up walls and pillars), greyscale to multiply
+## a metal colour by.
+static func brushed() -> ImageTexture:
+	if _cache.has("brushed"):
+		return _cache["brushed"]
+	var s := 256
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var cols := PackedFloat32Array()
+	var v := 0.0
+	for x in s:
+		v = clampf(v * 0.7 + rng.randf_range(-0.05, 0.05), -0.08, 0.08)
+		cols.append(v)
+	for y in s:
+		for x in s:
+			var g := 0.9 + cols[x] + rng.randf_range(-0.015, 0.015)
+			img.set_pixel(x, y, Color(g, g, g))
+	return _store("brushed", img)
+
+
+## Gives metal material m the brushed grain, world-mapped.
+static func brushed_on(m: StandardMaterial3D) -> void:
+	m.albedo_texture = brushed()
+	m.texture_filter = FILTER
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 0.8
+
+
+## A dim, warm lobby for shiny things to reflect: dark ceiling above, a band of warm light at eye
+## height (the lit walls and signs), dark carpet below.
+static func lobby_sky() -> Sky:
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.05, 0.05, 0.1)
+	sm.sky_horizon_color = Color(0.55, 0.38, 0.3)
+	sm.ground_horizon_color = Color(0.4, 0.28, 0.25)
+	sm.ground_bottom_color = Color(0.04, 0.03, 0.05)
+	sm.sky_curve = 0.25
+	sm.ground_curve = 0.15
+	sm.sun_angle_max = 0.0
+	var sky := Sky.new()
+	sky.sky_material = sm
+	return sky
+
+
 # ---------------------------------------------------------------- carpet drawing
 static func _carpet_tex() -> ImageTexture:
 	if _cache.has("carpet"):

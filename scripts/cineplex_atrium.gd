@@ -76,6 +76,8 @@ func _m(color: Color, glow := 0.0, metal := 0.0, rough := 0.7, alpha := 1.0) -> 
 	m.roughness = rough
 	if glow == 0.0 and alpha == 1.0 and metal == 0.0 and Geo.plastered.has(color.to_html()):
 		CineTex.plaster_on(m)
+	elif metal >= 0.5 and alpha == 1.0 and glow < 0.5:
+		CineTex.brushed_on(m)
 	if alpha < 1.0:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED

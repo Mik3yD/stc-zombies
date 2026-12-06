@@ -62,6 +62,9 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.44, 0.36, 0.33)  # warm, like the lobby photos
 	env.ambient_light_energy = 0.5
+	# Shiny metal reflects a dim, warm lobby instead of black (the background stays a plain colour).
+	env.sky = preload("res://scripts/cine_textures.gd").lobby_sky()
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6

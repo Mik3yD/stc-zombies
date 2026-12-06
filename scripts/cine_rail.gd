@@ -105,6 +105,7 @@ static func _mat(kind: String) -> StandardMaterial3D:
 			m.emission = C_STEEL
 			m.emission_energy_multiplier = 0.1
 		"kick":
+			preload("res://scripts/cine_textures.gd").brushed_on(m)
 			m.albedo_color = C_STEEL
 			m.metallic = 0.5
 			m.roughness = 0.3
