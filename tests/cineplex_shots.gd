@@ -44,6 +44,9 @@ const SHOTS := [
 	["38_down_escalator_side", Vector3(10.5, -4.0, 51.5), Vector3(16.0, -3.0, 46.0)],
 	["39_down_landing_rail", Vector3(14.6, 0.1, 42.0), Vector3(10.5, -1.5, 44.5)],
 	["40_down_landing_from_lobby", Vector3(8.0, -5.4, 47.5), Vector3(12.5, 0.3, 42.0)],
+	["41_down_escalator_from_bottom", Vector3(20.0, -4.2, 52.8), Vector3(15.0, -2.0, 45.5)],
+	["42_drinks_station", Vector3(14.2, -4.0, 46.0), Vector3(10.6, -3.6, 50.0)],
+	["43_drinks_station_close", Vector3(12.0, -4.0, 47.6), Vector3(10.9, -3.9, 49.6)],
 ]
 var t := 0.0
 var out_dir := ""

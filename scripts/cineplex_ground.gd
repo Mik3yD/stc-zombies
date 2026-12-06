@@ -7,8 +7,8 @@ extends "res://scripts/cineplex_walkway.gd"
 ## off the two raised landings (zombies come out of 1, 3, 4 and 6 and down the steps), the glass
 ## front with its two boarded doors (zombie windows), and the landings. This builds the lobby
 ## itself: the floor, the back rooms' walls along the walkway side (LOBBY_SOUTH) and their dark
-## roof, the snack bar under the railing, the round concession island (soda fountains, Fast Hands and
-## Rapid Fire), the box office by the front doors, the closed Mall Entrance with the power switch
+## roof, the snack bar under the railing, the round concession island (its drinks station's dispensers are all
+## four perk machines), the box office by the front doors, the closed Mall Entrance with the power switch
 ## beside it, Pack-a-Punch, a movie standee, a giant hanging gorilla, a chrome pillar with ring
 ## lights, a water station by the stairs, high-top tables and the lights. Names are generic.
 
@@ -16,13 +16,16 @@ const C_STEEL := Color(0.7, 0.71, 0.74)
 const C_RED := Color(0.75, 0.08, 0.1)
 const C_WALL := Color(0.32, 0.12, 0.26)  ## level_builder.gd's C_CINEPLEX_WALL
 const WALL_T := 0.4
+const PerkMachine := preload("res://scripts/perk_machine.gd")
 ## Where things stand (world x, z).
 const ISLAND := Vector2(8.5, 53.0)  ## the round concession island's centre
 const ISLAND_R := 3.8
-## Its soda fountains run round the side facing the escalator and the snack bar (degrees, x to z),
-## with the two perk machines among them.
-const ISLAND_SODA := [31.0, 0.0, -24.0, -66.0, -86.0]
-const ISLAND_PERKS := {"fast_hands": 14.0, "rapid_fire": -45.0}
+## The drinks station on its side facing the escalator and the snack bar (photo: a curved booth
+## of soda dispensers under a lit header): BOOTH_MID its middle (degrees, x to z), one dispenser
+## every BOOTH_STEP. Every perk machine is one of its dispensers; "" is a plain soda dispenser.
+const BOOTH_MID := -34.0
+const BOOTH_STEP := 22.0
+const BOOTH := ["tough_nut", "rapid_fire", "", "fast_hands", "second_chance"]
 const STANDEE := Vector2(-2.0, 59.5)
 const WATER_STATION := Vector2(-3.6, 54.0)
 const GORILLA := Vector3(-14.0, 1.2, 54.9)
@@ -320,41 +323,179 @@ func _hang_points(points: Array) -> void:
 
 # ---------------------------------------------------------------- concession island
 ## The round concession island in the middle of the lobby: a steel ring counter round a cream
-## core, red soda fountains round the side facing the escalator (ISLAND_SODA), the Fast Hands and
-## Rapid Fire machines among them (ISLAND_PERKS), and a lit menu ring hanging over it.
+## core, the drinks station on its side facing the escalator (_drinks_station), and a lit menu
+## ring hanging over it.
 func _concession_island() -> void:
 	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
-	var red := _m(C_RED, 0.3)
 	var cream := _m(C_CREAM, 0.15)
 	_cyl(ISLAND_R, ISLAND_R, 1.05, steel, _at(ISLAND, GROUND_Y + 0.525), Basis.IDENTITY, null, 48)
 	_cyl(ISLAND_R + 0.08, ISLAND_R + 0.08, 0.06, _m(Color(0.85, 0.85, 0.86), 0.05, 0.3, 0.25), _at(ISLAND, GROUND_Y + 1.08), Basis.IDENTITY, null, 48)
 	_cyl(ISLAND_R + 0.01, ISLAND_R + 0.01, 0.25, _m(Color(0.95, 0.35, 0.25), 0.8), _at(ISLAND, GROUND_Y + 0.55), Basis.IDENTITY, null, 48)
 	_cyl(1.6, 1.6, 2.4, cream, _at(ISLAND, GROUND_Y + 1.2), Basis.IDENTITY, null, 32)
 	_solid_cyl(ISLAND, ISLAND_R, 2.2)
-	for deg: float in ISLAND_SODA:
-		var d := _dir(deg)
-		var q := ISLAND + d * (ISLAND_R - 0.45)
-		var b := _facing(d)
-		_box(Vector3(0.62, 0.9, 0.55), red, _at(q, GROUND_Y + 1.5), b)
-		_box(Vector3(0.42, 0.4, 0.03), _m(Color(0.6, 0.85, 1.0), 1.5), _at(q + d * 0.29, GROUND_Y + 1.6), b)
-		_box(Vector3(0.48, 0.06, 0.2), _m(Color(0.2, 0.2, 0.2)), _at(q + d * 0.32, GROUND_Y + 1.15), b)
-	for id: String in ISLAND_PERKS:
-		var d := _dir(ISLAND_PERKS[id])
-		P.perk(nav, _at(ISLAND + d * (ISLAND_R + 0.05), GROUND_Y), _at(d, 0.0), id)
+	_drinks_station()
 	# The menu ring overhead, with SODA badges.
 	var white := _m(Color(0.95, 0.95, 0.95), 0.25)
-	_cyl(ISLAND_R - 0.4, ISLAND_R - 0.4, 0.9, white, _at(ISLAND, GROUND_Y + 4.4), Basis.IDENTITY, null, 40)
+	_cyl(ISLAND_R - 0.4, ISLAND_R - 0.4, 0.9, white, _at(ISLAND, GROUND_Y + 5.0), Basis.IDENTITY, null, 40)
 	for k in 8:
 		var d := _dir(k * 45.0 + 22.5)
 		var q := ISLAND + d * (ISLAND_R - 0.38)
 		var b := _facing(d)
-		_box(Vector3(1.5, 0.6, 0.03), _m(Color.from_hsv(fmod(0.08 + k * 0.13, 1.0), 0.45, 1.0), 1.0), _at(q, GROUND_Y + 4.4), b)
-		_label("SODA" if k % 2 == 0 else "POPCORN", _at(q + d * 0.03, GROUND_Y + 4.4), 44, Color(0.78, 0.05, 0.08), b, 0)
+		_box(Vector3(1.5, 0.6, 0.03), _m(Color.from_hsv(fmod(0.08 + k * 0.13, 1.0), 0.45, 1.0), 1.0), _at(q, GROUND_Y + 5.0), b)
+		_label("SODA" if k % 2 == 0 else "POPCORN", _at(q + d * 0.03, GROUND_Y + 5.0), 44, Color(0.78, 0.05, 0.08), b, 0)
 	var hang: Array = []
 	for k in 4:
-		hang.append(_at(ISLAND + _dir(k * 90.0) * (ISLAND_R - 0.4), GROUND_Y + 4.85))
+		hang.append(_at(ISLAND + _dir(k * 90.0) * (ISLAND_R - 0.4), GROUND_Y + 5.45))
 	_hang_points(hang)
 	Geo.light(root, _at(ISLAND, GROUND_Y + 3.6), Color(1.0, 0.9, 0.75), 1.2, 9.0)
+
+
+## The drinks station, as in the photo: a curved booth on the island's edge. A light back wall, a
+## row of tall dispensers (BOOTH: the perk machines, in their colours, and one plain red one) with
+## steel ice bins on top, little counters between them with cups and a round fizz logo, a white
+## header overhead with coloured swirls and two lit red round signs, red end posts, a grey tile
+## apron in front, downlights, and wet floor signs.
+func _drinks_station() -> void:
+	var half := BOOTH_STEP * BOOTH.size() * 0.5
+	var a0 := BOOTH_MID - half
+	var a1 := BOOTH_MID + half
+	var r_back := ISLAND_R + 0.02
+	var r_front := ISLAND_R + 1.2
+	var hdr_lo := GROUND_Y + 3.55
+	var hdr_hi := GROUND_Y + 4.3
+	var wall := _two_sided(_m(Color(0.86, 0.86, 0.88), 0.08, 0.1, 0.6))
+	var white := _two_sided(_m(Color(0.96, 0.96, 0.97), 0.2, 0.0, 0.5))
+	var soffit := _two_sided(_m(Color(0.8, 0.8, 0.82), 0.05, 0.0, 0.7))
+	var red := _m(Color(0.8, 0.06, 0.08), 0.3, 0.2, 0.4)
+	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
+	# Back wall, header (front face, underside, top) and the tile apron.
+	_arc_wall(r_back, a0, a1, GROUND_Y, hdr_lo, wall)
+	_arc_wall(r_front, a0, a1, hdr_lo, hdr_hi, white)
+	_arc_floor(r_back, r_front, a0, a1, hdr_lo, soffit)
+	_arc_floor(r_back, r_front, a0, a1, hdr_hi, white)
+	_arc_floor(ISLAND_R, ISLAND_R + 2.1, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.012, _two_sided(_m(Color(0.33, 0.33, 0.35), 0.0, 0.1, 0.5)))
+	var grout := _m(Color(0.2, 0.2, 0.21))
+	for r: float in [ISLAND_R + 0.7, ISLAND_R + 1.4]:
+		_arc_floor(r - 0.015, r + 0.015, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.016, grout)
+	_arc_floor(ISLAND_R + 2.06, ISLAND_R + 2.14, a0 - 4.0, a1 + 4.0, GROUND_Y + 0.016, _m(Color(0.6, 0.6, 0.62), 0.0, 0.7, 0.3))
+	# Swirls along the header: wavy ribbons in fruit colours.
+	var ribbons := [[Color(0.85, 0.12, 0.12), 0.0, 0.16], [Color(0.95, 0.6, 0.1), 1.9, 0.12], [Color(0.25, 0.7, 0.25), 3.6, 0.1], [Color(0.25, 0.45, 0.9), 5.0, 0.09]]
+	var seg := 2.0
+	var n_seg := int((a1 - a0) / seg)
+	for rb: Array in ribbons:
+		var m := _m(rb[0], 0.35)
+		for k in n_seg:
+			var ang := a0 + (k + 0.5) * seg
+			var y := (hdr_lo + hdr_hi) * 0.5 + 0.2 * sin(deg_to_rad(ang) * 7.0 + float(rb[1]))
+			var d := _dir(ang)
+			var tilt := 0.2 * 7.0 * cos(deg_to_rad(ang) * 7.0 + float(rb[1])) * 180.0 / PI / r_front
+			_box(Vector3(deg_to_rad(seg) * r_front + 0.01, float(rb[2]) * 0.5, 0.02), m, _at(ISLAND + d * (r_front + 0.02), y), _facing(d) * Basis(Vector3.BACK, deg_to_rad(tilt)))
+	# Two lit red round signs on the header.
+	for f: float in [0.3, 0.7]:
+		var d := _dir(lerpf(a0, a1, f))
+		var b := _facing(d)
+		_cyl(0.42, 0.42, 0.08, _m(Color(0.9, 0.05, 0.08), 1.4), _at(ISLAND + d * (r_front + 0.06), (hdr_lo + hdr_hi) * 0.5), b * Basis(Vector3.RIGHT, PI * 0.5), null, 32)
+		_cyl(0.45, 0.45, 0.06, _m(Color(0.95, 0.95, 0.95), 0.5), _at(ISLAND + d * (r_front + 0.03), (hdr_lo + hdr_hi) * 0.5), b * Basis(Vector3.RIGHT, PI * 0.5), null, 32)
+		_label("Fizz\nfountain", _at(ISLAND + d * (r_front + 0.11), (hdr_lo + hdr_hi) * 0.5), 26, Color.WHITE, b, 0)
+	# Red end posts, floor to header, closing the booth's sides.
+	for ang: float in [a0, a1]:
+		var d := _dir(ang)
+		var t := Vector2(-d.y, d.x)
+		var mid := ISLAND + d * (r_back + r_front) * 0.5
+		var b := _facing(t)
+		_box(Vector3(r_front - r_back, hdr_hi - GROUND_Y, 0.1), red, _at(mid, (GROUND_Y + hdr_hi) * 0.5), b)
+		_solid(Vector3(r_front - r_back, 2.4, 0.1), _at(mid, GROUND_Y + 1.2), b)
+	# The dispensers: perk machines, or a plain one, backed onto the wall.
+	for i in BOOTH.size():
+		var ang := a0 + (i + 0.5) * BOOTH_STEP
+		var d := _dir(ang)
+		var at := _at(ISLAND + d * (r_back + 0.03), GROUND_Y)
+		var id: String = BOOTH[i]
+		if id != "":
+			P.perk(nav, at, _at(d, 0.0), id)
+		else:
+			var plain := Node3D.new()
+			plain.transform = Transform3D(Basis.looking_at(_at(d, 0.0), Vector3.UP), at)
+			nav.add_child(plain)
+			PerkMachine.build_dispenser(plain, Color(0.82, 0.07, 0.09), _m(Color(0.45, 0.75, 1.0), 1.6))
+		# A downlight over each one, set in the header's underside.
+		_cyl(0.09, 0.09, 0.02, _m(Color(1.0, 0.95, 0.85), 3.0), _at(ISLAND + d * (r_back + 0.75), hdr_lo - 0.01), Basis.IDENTITY, null, 12)
+	# Little counters between the dispensers: steel top, white front with a round fizz logo, cups on
+	# a shelf and a menu poster above.
+	var cup := _m(Color(0.97, 0.97, 0.97), 0.1)
+	for i in BOOTH.size() - 1:
+		var ang := a0 + (i + 1) * BOOTH_STEP
+		var d := _dir(ang)
+		var b := _facing(d)
+		var q := ISLAND + d * (r_back + 0.3)
+		_block(Vector3(0.62, 0.9, 0.5), _m(Color(0.93, 0.93, 0.94), 0.05), _at(q, GROUND_Y + 0.45), b)
+		_box(Vector3(0.66, 0.04, 0.54), steel, _at(q, GROUND_Y + 0.92), b)
+		for k in 3:
+			_cyl(0.17 - k * 0.04, 0.17 - k * 0.04, 0.012, _m(Color.from_hsv(0.0 + k * 0.28, 0.75, 0.95), 0.4), _at(q + d * (0.255 + k * 0.004), GROUND_Y + 0.5), b * Basis(Vector3.RIGHT, PI * 0.5), null, 20)
+		_box(Vector3(0.6, 0.03, 0.22), steel, _at(ISLAND + d * (r_back + 0.13), GROUND_Y + 1.45), b)
+		for k in 4:
+			var cp := ISLAND + d * (r_back + 0.13) + Vector2(-d.y, d.x) * (-0.21 + k * 0.14)
+			_cyl(0.045, 0.035, 0.24, cup, _at(cp, GROUND_Y + 1.59), Basis.IDENTITY, null, 10)
+		_box(Vector3(0.5, 0.62, 0.02), _m(Color(0.98, 0.92, 0.9), 0.3), _at(ISLAND + d * (r_back + 0.02), GROUND_Y + 2.25), b)
+		for k in 6:
+			var c := Color.from_hsv(fmod(0.95 + k * 0.07, 1.0), 0.7, 0.9)
+			_box(Vector3(0.1, 0.1, 0.01), _m(c, 0.4), _at(ISLAND + d * (r_back + 0.035) + Vector2(-d.y, d.x) * (-0.13 + (k % 3) * 0.13), GROUND_Y + 2.35 - floorf(k / 3.0) * 0.17), b)
+	# Light down on the station, and the wet floor signs out front.
+	Geo.light(root, _at(ISLAND + _dir(BOOTH_MID) * (r_back + 1.0), hdr_lo - 0.3), Color(1.0, 0.95, 0.88), 1.4, 5.5)
+	for f: float in [-0.08, 0.5, 1.08]:
+		var d := _dir(lerpf(a0, a1, f))
+		_wet_floor_sign(ISLAND + d * (ISLAND_R + 1.85), d)
+
+
+## A yellow wet floor sign: a tall four-sided cone with WET FLOOR on the side facing face.
+func _wet_floor_sign(p: Vector2, face: Vector2) -> void:
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.025
+	cm.bottom_radius = 0.2
+	cm.height = 0.66
+	cm.radial_segments = 4
+	cm.rings = 1
+	var b := _facing(face) * Basis(Vector3.UP, PI * 0.25)
+	_mesh(cm, _m(Color(0.98, 0.8, 0.05), 0.15), _at(p, GROUND_Y + 0.33), b)
+	_label("WET\nFLOOR", _at(p + face * 0.115, GROUND_Y + 0.38), 14, Color(0.05, 0.05, 0.05), _facing(face) * Basis(Vector3.RIGHT, deg_to_rad(-14.0)), 0)
+
+
+## A material that shows from both sides.
+func _two_sided(m: StandardMaterial3D) -> StandardMaterial3D:
+	var d := m.duplicate() as StandardMaterial3D
+	d.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return d
+
+
+## A curved wall round ISLAND at radius r, from angle a0 to a1 (degrees, x to z), y0 up to y1.
+func _arc_wall(r: float, a0: float, a1: float, y0: float, y1: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(2, int((a1 - a0) / 3.0))
+	for k in n:
+		var da := _dir(lerpf(a0, a1, float(k) / n))
+		var db := _dir(lerpf(a0, a1, float(k + 1) / n))
+		var pa := ISLAND + da * r
+		var pb := ISLAND + db * r
+		var nrm := _at((da + db).normalized(), 0.0)
+		for v: Vector3 in [_at(pa, y0), _at(pa, y1), _at(pb, y1), _at(pa, y0), _at(pb, y1), _at(pb, y0)]:
+			st.set_normal(nrm)
+			st.add_vertex(v)
+	_mesh(st.commit(), mat, Vector3.ZERO)
+
+
+## A flat curved band round ISLAND from radius r0 to r1, from angle a0 to a1 (degrees), at height y.
+func _arc_floor(r0: float, r1: float, a0: float, a1: float, y: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(2, int((a1 - a0) / 3.0))
+	for k in n:
+		var da := _dir(lerpf(a0, a1, float(k) / n))
+		var db := _dir(lerpf(a0, a1, float(k + 1) / n))
+		for v: Vector2 in [ISLAND + da * r0, ISLAND + da * r1, ISLAND + db * r1, ISLAND + da * r0, ISLAND + db * r1, ISLAND + db * r0]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(_at(v, y))
+	_mesh(st.commit(), mat, Vector3.ZERO)
 
 
 # ---------------------------------------------------------------- mall entrance

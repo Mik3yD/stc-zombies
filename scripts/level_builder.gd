@@ -423,8 +423,6 @@ func _exit_hallways() -> void:
 			# just north of it, outside the walkway's wall.
 			_seg(Vector2(xo, 28.5), Vector2(xo, zf), HALL_H + 0.2, C_THEATRE_WALL, inside, "theatre",
 				[{"d": EXIT_WINDOW_D, "kind": "window", "label": "EXIT", "gw": 3.0}])
-			# The soda machine stands on the far wall, over the floor the seat pile leaves.
-			P.perk(nav, Vector3((RUBBLE_X + absf(xo) - 0.2) * 0.5, 0, LOBBY_Z), Vector3.FORWARD, "second_chance")
 			_seat_blockade(xi)
 		# Floor (through the doorway in the back wall) and ceiling.
 		var fc := Vector3(inside.x, -0.25, 28.3 + lobby_d * 0.5)
@@ -700,10 +698,8 @@ func _cineplex() -> void:
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(p[0] * 0.13 + 0.2, 0.6, 0.8), 0.6, face)
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0) - mp[1] * 0.01, Vector3(1.6, 2.2, 0.03), Color(0.95, 0.75, 0.3), 0.3, face)
 
-	# Buyables: Tough Nut on the east wall past auditorium 12, the Mystery Box past 11, the MP5
-	# beside the alcove.
-	var mt := _walk_mount(outer, poly, 0, 7.4)
-	P.perk(nav, mt[0], mt[1], "tough_nut")
+	# Buyables: the Mystery Box past auditorium 11, the MP5 beside the alcove. (Every perk machine
+	# is at the lobby's drinks station: cineplex_ground.gd.)
 	var mb := _walk_mount(outer, poly, 1, 8.3, 0.35)
 	box_spots.append([mb[0], mb[1]])
 	var mw := _walk_mount(outer, poly, SOUTH_SEG, 14.6)

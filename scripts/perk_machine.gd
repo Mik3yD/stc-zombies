@@ -24,15 +24,13 @@ var jingle_timer := 0.0
 func _ready() -> void:
 	var info: Dictionary = PERKS[perk_id]
 	var c: Color = info["color"]
-	Geo.box(self, Vector3(0, 1.1, -0.45), Vector3(1.1, 2.2, 0.9), c.darkened(0.55))
 	sign_mat = StandardMaterial3D.new()
 	sign_mat.albedo_color = c
 	sign_mat.emission_enabled = true
 	sign_mat.emission = c
 	sign_mat.emission_energy_multiplier = 0.2
-	var front := Geo.deco(self, Vector3(0, 1.4, -0.91), Vector3(0.9, 1.1, 0.02), c)
-	front.material_override = sign_mat
-	var l := Geo.label(self, "%s\n%s\n%d" % [info["name"], info["desc"], info["cost"]], Vector3(0, 2.45, -0.92), 30, Color.WHITE)
+	build_dispenser(self, c, sign_mat)
+	var l := Geo.label(self, "%s\n%s\n%d" % [info["name"], info["desc"], info["cost"]], Vector3(0, 3.12, -0.75), 30, Color.WHITE)
 	l.rotation.y = PI
 	light = Geo.light(self, Vector3(0, 1.8, -1.6), c, 1.5, 4.0)
 	light.visible = not info["power"]
@@ -96,3 +94,39 @@ func interact(player: Node) -> void:
 		jingle_timer = _next_jingle_wait()
 		var drink_delay := float(Game.audio.perk_jingle_config().get("drink_delay", 0.5))
 		get_tree().create_timer(drink_delay).timeout.connect(Game.audio.play.bind("perk_drink"))
+
+
+## A soda-fountain dispenser, as at the lobby's drinks station: a tall rounded body in color with a
+## lit touch screen (screen), a push button, a white dispensing nook with nozzle and drip tray, and a
+## steel ice bin on top. Built on n with its back at n's origin and its front towards -Z; the body
+## is solid (layer 1).
+static func build_dispenser(n: Node3D, color: Color, screen: Material) -> void:
+	var white := Color(0.94, 0.94, 0.95)
+	var steel := Color(0.72, 0.73, 0.76)
+	Geo.box(n, Vector3(0, 0.95, -0.33), Vector3(0.72, 1.9, 0.62), color)
+	# Rounded top: a flattened cylinder across the body.
+	var top := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.36
+	cm.bottom_radius = 0.36
+	cm.height = 0.62
+	cm.radial_segments = 20
+	top.mesh = cm
+	top.material_override = Geo.mat(color)
+	top.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3(1.0, 0.45, 1.0)), Vector3(0, 1.9, -0.33))
+	n.add_child(top)
+	Geo.deco(n, Vector3(0, 0.04, -0.34), Vector3(0.76, 0.08, 0.66), Color(0.1, 0.1, 0.11))
+	# Touch screen in a white bezel, and the push button under it.
+	Geo.deco(n, Vector3(0, 1.48, -0.645), Vector3(0.56, 0.42, 0.02), white)
+	var scr := Geo.deco(n, Vector3(0, 1.48, -0.66), Vector3(0.48, 0.34, 0.02), color)
+	scr.material_override = screen
+	Geo.deco(n, Vector3(0, 1.2, -0.66), Vector3(0.1, 0.1, 0.03), Color(0.85, 0.1, 0.12), 1.0)
+	# Dispensing nook: white surround, dark recess, nozzle, drip tray.
+	Geo.deco(n, Vector3(0, 0.86, -0.645), Vector3(0.5, 0.5, 0.02), white)
+	Geo.deco(n, Vector3(0, 0.86, -0.66), Vector3(0.36, 0.38, 0.02), Color(0.12, 0.12, 0.13))
+	Geo.deco(n, Vector3(0, 0.99, -0.69), Vector3(0.1, 0.08, 0.08), steel)
+	Geo.deco(n, Vector3(0, 0.66, -0.72), Vector3(0.42, 0.04, 0.16), steel)
+	# Steel ice bin on top, with its dark grille and a stripe of the body's colour.
+	Geo.deco(n, Vector3(0, 2.4, -0.27), Vector3(0.62, 0.72, 0.5), steel, 0.05)
+	Geo.deco(n, Vector3(0.08, 2.44, -0.53), Vector3(0.3, 0.5, 0.02), Color(0.08, 0.08, 0.09))
+	Geo.deco(n, Vector3(-0.22, 2.4, -0.53), Vector3(0.06, 0.6, 0.02), color, 0.4)
