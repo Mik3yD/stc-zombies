@@ -73,6 +73,80 @@ static func label(parent: Node, text: String, pos: Vector3, size := 48, color :=
 	return l
 
 
+## An auditorium number as in Mikey's photos: big silver figures with a dark edge and a shadow
+## behind, and a warm salmon wash of light on the wall round them, fanning up from below. lb: the
+## figures' basis (they read from its +Z side); pos: their centre, just off the wall.
+static func cine_number(parent: Node, text: String, pos: Vector3, lb: Basis, size := 230) -> Label3D:
+	var fwd := lb.z.normalized()
+	var up := lb.y.normalized()
+	var h := size * 0.008 * 0.75  # about the figures' height
+	var glow := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(h * 2.2, h * 2.4)
+	glow.mesh = q
+	glow.material_override = _wash_mat()
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.transform = Transform3D(lb, pos - up * h * 0.25 - fwd * 0.04)
+	parent.add_child(glow)
+	var shadow := _number_label(text, size, Color(0.08, 0.05, 0.07), 0)
+	shadow.transform = Transform3D(lb, pos - fwd * 0.02 + lb.x.normalized() * 0.035 - up * 0.045)
+	parent.add_child(shadow)
+	var l := _number_label(text, size, Color(0.86, 0.87, 0.91), 7)
+	l.outline_modulate = Color(0.42, 0.42, 0.47)
+	l.transform = Transform3D(lb, pos)
+	parent.add_child(l)
+	return l
+
+
+static func _number_label(text: String, size: int, color: Color, outline: int) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = _number_font()
+	l.font_size = size
+	l.modulate = color
+	l.outline_size = outline
+	l.pixel_size = 0.008
+	l.double_sided = false
+	return l
+
+
+## A tall, slightly condensed sans like the photos' figures (falls back to the default font).
+static func _number_font() -> Font:
+	if _mats.has("number_font"):
+		return _mats["number_font"]
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "DejaVu Sans Condensed"])
+	f.font_weight = 600
+	_mats["number_font"] = f
+	return f
+
+
+## The warm wash behind a number: additive, brightest low in the middle, fading out.
+static func _wash_mat() -> StandardMaterial3D:
+	if _mats.has("wash"):
+		return _mats["wash"]
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.62, 0.5))
+	g.set_color(1, Color(0, 0, 0))
+	g.add_point(0.4, Color(0.4, 0.2, 0.16))
+	g.add_point(0.85, Color(0, 0, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.62)
+	t.fill_to = Vector2(0.5, 0.1)  # fades out before the quad's edges
+	t.width = 128
+	t.height = 128
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = t
+	m.albedo_color = Color(0.6, 0.6, 0.6)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mats["wash"] = m
+	return m
+
+
 static func light(parent: Node, pos: Vector3, color: Color, energy := 1.0, light_range := 12.0, shadows := false) -> OmniLight3D:
 	var o := OmniLight3D.new()
 	o.position = pos

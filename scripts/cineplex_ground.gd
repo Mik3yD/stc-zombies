@@ -914,7 +914,7 @@ func landing_dressing(span: Array, front: Array, pillars: Array, rooms: Array) -
 			out = -out
 		var f: Vector2 = at[0] + out * (OVERHANG_OUT + 0.06)
 		var y := GROUND_Y + OVERHANG_Y0 + 1.5 + (rooms.size() - 1 - k) * 0.6
-		_label(str(rooms[k][4]), _at(f, y), 260, Color(0.86, 0.87, 0.9), _facing(out), 10)
+		Geo.cine_number(root, str(rooms[k][4]), _at(f, y), _facing(out) * Basis(Vector3.UP, PI), 260)
 	if span == LANDING_A:
 		var fa: Vector2 = LANDING_A_FRONT[1]
 		var fb: Vector2 = LANDING_A_FRONT[0]

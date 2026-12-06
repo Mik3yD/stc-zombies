@@ -973,16 +973,16 @@ func _walk_mount(outer: Array, poly: PackedVector2Array, i: int, d: float, extra
 	return [_v3(p), _v3(n)]
 
 
-## A big glowing auditorium number in a dark marquee box on the wall at pos (facing inward), with
-## a light strip under it. door: also build a closed double door (the auditorium isn't open).
+## An auditorium's sign on the wall at pos (facing inward), as in Mikey's photos: the number in
+## big silver figures on the wall in a warm wash of light, over a dark marquee box with a dim red
+## display slot along its front. door: also build a closed double door (the auditorium isn't open).
 func _auditorium_sign(pos: Vector3, inward: Vector3, number: int, door: bool) -> void:
 	pos += inward * 0.05
 	var face := _facing_basis(-inward)
-	Geo.deco(root, pos + Vector3(0, 5.2, 0), Vector3(2.0, 1.9, 0.25), Color(0.05, 0.04, 0.07), 0.0, face)
-	Geo.deco(root, pos + Vector3(0, 4.15, 0) + inward * 0.1, Vector3(2.0, 0.08, 0.08), Color(1.0, 0.9, 0.7), 2.5, face)
-	var l := Geo.label(root, str(number), pos + Vector3(0, 5.25, 0) + inward * 0.14, 230, Color(1, 1, 1), false)
-	l.transform.basis = face
-	l.outline_size = 0
+	Geo.deco(root, pos + Vector3(0, 4.35, 0) + inward * 0.3, Vector3(2.2, 0.5, 0.7), Color(0.05, 0.04, 0.07), 0.0, face)
+	Geo.deco(root, pos + Vector3(0, 4.35, 0) + inward * 0.66, Vector3(1.7, 0.14, 0.02), Color(0.75, 0.12, 0.1), 1.4, face)
+	Geo.deco(root, pos + Vector3(0, 4.07, 0) + inward * 0.3, Vector3(2.2, 0.06, 0.66), Color(1.0, 0.85, 0.65), 1.5, face)
+	Geo.cine_number(root, str(number), pos + Vector3(0, 5.7, 0) + inward * 0.06, face, 230)
 	if door:
 		var dark := Color(0.12, 0.1, 0.13)
 		for s: float in [-1.0, 1.0]:
