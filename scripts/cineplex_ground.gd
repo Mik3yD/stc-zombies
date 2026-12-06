@@ -257,7 +257,7 @@ func _lobby_side(q: Vector2, u: Vector2) -> Vector2:
 func _snack_bar() -> void:
 	var steel := _m(C_STEEL, 0.05, 0.85, 0.3)
 	var dark := _m(Color(0.1, 0.1, 0.12))
-	var top_m := _m(Color(0.85, 0.85, 0.86), 0.05, 0.3, 0.25)
+	var top_m := CineTex.quartz()
 	var back := _snack_back()
 	var line := _off_line(back, 1.6)
 	var s0 := 0.9
@@ -271,7 +271,9 @@ func _snack_bar() -> void:
 		var b := _facing(dir)
 		_block(Vector3(step + 0.05, 1.05, 0.7), steel, _at(q, GROUND_Y + 0.525), b)
 		_box(Vector3(step + 0.07, 0.05, 0.8), top_m, _at(q, GROUND_Y + 1.07), b)
-		_box(Vector3(step - 0.1, 0.3, 0.02), _m(Color(0.95, 0.35, 0.25), 0.8), _at(q + dir * 0.36, GROUND_Y + 0.5), b)
+		# A dark band under the top and a black kick at the foot of the stainless front (photo).
+		_box(Vector3(step + 0.06, 0.16, 0.02), dark, _at(q + dir * 0.36, GROUND_Y + 0.94), b)
+		_box(Vector3(step + 0.06, 0.12, 0.02), dark, _at(q + dir * 0.36, GROUND_Y + 0.06), b)
 		if k % 2 == 1:  # tills
 			_box(Vector3(0.35, 0.28, 0.05), dark, _at(q - dir * 0.1, GROUND_Y + 1.3), b * Basis(Vector3.RIGHT, -0.4))
 			_box(Vector3(0.3, 0.22, 0.02), _m(Color(0.3, 0.6, 1.0), 1.5), _at(q - dir * 0.07, GROUND_Y + 1.31), b * Basis(Vector3.RIGHT, -0.4))
@@ -292,19 +294,65 @@ func _snack_bar() -> void:
 	_box(Vector3(1.3, 0.5, 0.45), _m(Color(1.0, 0.9, 0.4), 0.6), _at(mid[0], GROUND_Y + 1.3), _facing(face))
 	var wall := _off_line(back, WALL_T * 0.5 + 0.06)
 	var wl := _line_len(wall)
+	# The menu screens (photo): three yellow combo boards and two blue menu boards, portrait, in a
+	# row on a black bulkhead over the counter.
 	for k in 5:
 		var at: Array = _along(wall, wl * (k + 1) / 6.0)
 		var q: Vector2 = at[0]
 		var dir := _lobby_side(q, at[1])
-		var col: Color = [Color(1.0, 0.9, 0.2), Color(0.95, 0.95, 0.9), Color(1.0, 0.9, 0.2), Color(0.2, 0.45, 1.0), Color(0.2, 0.45, 1.0)][k]
-		_box(Vector3(1.35, 0.8, 0.08), dark, _at(q, GROUND_Y + 2.6), _facing(dir))
-		_box(Vector3(1.25, 0.7, 0.02), _m(col, 1.2), _at(q + dir * 0.05, GROUND_Y + 2.6), _facing(dir))
-		for row in 2:
-			var hue := fmod(0.12 + (row * 5 + k) * 0.17, 1.0)
-			_box(Vector3(1.3, 0.55, 0.02), _m(Color.from_hsv(hue, 0.35, 1.0), 1.0), _at(q + dir * 0.03, GROUND_Y + 3.45 + row * 0.65), _facing(dir))
+		_box(Vector3(wl / 6.0 + 0.05, 2.3, 0.12), dark, _at(q, GROUND_Y + 3.25), _facing(dir))
+		_menu_board(q + dir * 0.07, dir, k)
 	var sign_at: Vector2 = _along(wall, wl * 0.5)[0]
-	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(sign_at + face * 0.3, GROUND_Y + 4.5), 72, Color(1, 1, 1), _facing(face), 0)
+	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(sign_at + face * 0.3, GROUND_Y + 4.75), 72, Color(1, 1, 1), _facing(face), 0)
 	Geo.light(root, _at(mid[0] + face * 3.0, GROUND_Y + 3.4), Color(1.0, 0.9, 0.7), 1.3, 9.0)
+
+
+## Menu screen k (0-2: yellow combo boards, 3-4: blue menu boards) centred at q, facing dir: a
+## glowing panel with a numbered badge, a picture of the combo and a price, or headed lists of
+## items and prices with little pictures. Generic prices and names.
+func _menu_board(q: Vector2, dir: Vector2, k: int) -> void:
+	var b := _facing(dir)
+	var lat := Vector2(-dir.y, dir.x)  # to the right as seen from the lobby
+	var y := GROUND_Y + 3.25
+	var navy := Color(0.05, 0.1, 0.35)
+	var w := 1.2
+	var h := 2.0
+	if k < 3:
+		_box(Vector3(w, h, 0.02), _m(Color(1.0, 0.86, 0.12), 0.9), _at(q, y), b)
+		_box(Vector3(w, 0.55, 0.021), _m(Color(1.0, 0.97, 0.88), 0.9), _at(q + dir * 0.002, y - h * 0.5 + 0.3), b)
+		var badge := q - lat * (w * 0.5 - 0.2) + dir * 0.012
+		_cyl(0.13, 0.13, 0.01, _m(Color(1, 1, 1), 0.8), _at(badge, y + h * 0.5 - 0.2), b * Basis(Vector3.RIGHT, PI * 0.5), null, 20)
+		_label(str(k + 1), _at(badge + dir * 0.01, y + h * 0.5 - 0.2), 36, navy, b, 0)
+		_label(["LARGE COMBO", "FAMILY COMBO", "DUO COMBO"][k], _at(q + lat * 0.14 + dir * 0.012, y + h * 0.5 - 0.17), 13, navy, b, 0)
+		_label(["$27.99", "$44.99", "$29.99"][k], _at(q + lat * 0.14 + dir * 0.012, y + h * 0.5 - 0.32), 22, navy, b, 0)
+		# The picture: blue popcorn buckets heaped with popcorn, and a drink or two.
+		var n_b: int = [1, 2, 1][k]
+		for i in n_b:
+			var bp: Vector2 = q + lat * ((i - (n_b - 1) * 0.5) * 0.32 - 0.12) + dir * 0.015
+			_box(Vector3(0.26, 0.38, 0.01), _m(Color(0.1, 0.25, 0.75), 0.6), _at(bp, y - 0.05), b)
+			_box(Vector3(0.22, 0.04, 0.012), _m(Color(1, 1, 1), 0.6), _at(bp, y - 0.02), b)
+			for j in 3:
+				_cyl(0.07, 0.07, 0.01, _m(Color(1.0, 0.93, 0.7), 0.7), _at(bp + lat * ((j - 1) * 0.08), y + 0.18), b * Basis(Vector3.RIGHT, PI * 0.5), null, 10)
+		var cups: int = [1, 2, 2][k]
+		for i in cups:
+			var cp: Vector2 = q + lat * (0.32 + i * 0.13) + dir * 0.015
+			_box(Vector3(0.11, 0.3, 0.01), _m([Color(0.85, 0.1, 0.12), Color(0.2, 0.55, 0.9)][i], 0.6), _at(cp, y - 0.1), b)
+		_label("Upgrade to large +$1.99", _at(q + dir * 0.025, y - h * 0.5 + 0.3), 9, navy, b, 0)
+	else:
+		_box(Vector3(w, h, 0.02), _m(Color(0.08, 0.22, 0.75), 0.9), _at(q, y), b)
+		var heads: Array = [["DRINKS", "POPCORN", "CANDY"], ["HOT FOOD", "COFFEE", "SHAKES"]][k - 3]
+		for i in 3:
+			var hy := y + h * 0.5 - 0.15 - i * 0.62
+			_label(heads[i], _at(q - lat * 0.25 + dir * 0.012, hy), 20, Color(1.0, 0.86, 0.2), b, 0)
+			for r in 3:
+				var row: String = ["SMALL", "REGULAR", "LARGE"][r]
+				_label("%s   %d.%02d" % [row, 5 + r * 2 + i, 49], _at(q - lat * 0.25 + dir * 0.012, hy - 0.14 - r * 0.11), 12, Color(1, 1, 1), b, 0)
+			# Little pictures on the right: three sizes of cup, bucket or box.
+			var col: Color = [Color(0.9, 0.9, 0.95), Color(0.2, 0.5, 1.0), Color(0.95, 0.3, 0.4)][i]
+			for r in 3:
+				var sz := 0.1 + r * 0.04
+				_box(Vector3(sz * 0.7, sz, 0.01), _m(col, 0.6), _at(q + lat * (0.18 + r * 0.12) + dir * 0.015, hy - 0.25 + sz * 0.5), b)
+	Geo.light(root, _at(q + dir * 0.6, y), Color(0.8, 0.85, 1.0) if k >= 3 else Color(1.0, 0.9, 0.5), 0.25, 2.5)
 
 
 ## A wire rack of brightly bagged snacks, about 1.6 m tall.

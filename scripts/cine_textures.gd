@@ -158,6 +158,29 @@ static func lobby_sky() -> Sky:
 	return sky
 
 
+## White quartz counter tops (photos): off-white with fine grey and dark flecks, glossy.
+static func quartz() -> StandardMaterial3D:
+	if _cache.has("quartz"):
+		return _cache["quartz"]
+	var s := 128
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.88, 0.88, 0.87))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 1400:
+		var g := rng.randf_range(0.45, 0.75) if rng.randf() < 0.85 else 0.15
+		img.set_pixel(rng.randi() % s, rng.randi() % s, Color(g, g, g * 1.02))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _store("quartz_tex", img)
+	m.texture_filter = FILTER
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 0.6
+	m.roughness = 0.2
+	_cache["quartz"] = m
+	return m
+
+
 # ---------------------------------------------------------------- carpet drawing
 static func _carpet_tex() -> ImageTexture:
 	if _cache.has("carpet"):

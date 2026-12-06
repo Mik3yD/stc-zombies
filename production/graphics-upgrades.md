@@ -11,8 +11,8 @@ Brand names and logos stay generic (lookalike shapes, colours and lighting; no r
 | 4 | Number tone: greyer, more metallic silver | Done |
 | 5 | Ceilings: recessed downlights under the walkway and overhangs | Done |
 | 6 | Drink island floor: curved grey tile ring with grout | Done |
-| 7 | Snack bar menu boards: glowing yellow combo and blue menu screens (generic) | |
-| 8 | Snack bar counter: stainless front, white stone top, till screens | |
+| 7 | Snack bar menu boards: glowing yellow combo and blue menu screens (generic) | Done |
+| 8 | Snack bar counter: stainless front, white stone top, till screens | Done |
 | 9 | Poster screens: illustrated generic "Now Playing" posters instead of flat colour | |
 | 10 | Escalators: steel treads with yellow edge lines, glossy black handrails, glass sides | |
 | 11 | Lower walls: cream walls, dark baseboards, navy staff doors with frames | |
