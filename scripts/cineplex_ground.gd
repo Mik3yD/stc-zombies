@@ -1156,9 +1156,16 @@ func _staff_door(p: Vector2, n: Vector2, col: Color) -> void:
 	var u := Vector2(-n.y, n.x)
 	_box(Vector3(1.1, 2.2, 0.04), _m(Color(0.55, 0.56, 0.58), 0.0, 0.6, 0.4), _at(p, GROUND_Y + 1.1), b)  # frame
 	_box(Vector3(0.96, 2.12, 0.04), _m(col, 0.0, 0.2, 0.5), _at(p + n * 0.02, GROUND_Y + 1.06), b)
-	_box(Vector3(0.7, 0.05, 0.05), _m(C_STEEL, 0.05, 0.9, 0.25), _at(p + n * 0.06, GROUND_Y + 1.0), b)
-	_box(Vector3(0.34, 0.12, 0.01), _m(Color(0.95, 0.95, 0.95), 0.2), _at(p + n * 0.045 + u * 0.0, GROUND_Y + 1.6), b)
-	_label("STAFF ONLY", _at(p + n * 0.055, GROUND_Y + 1.6), 9, Color(0.1, 0.1, 0.1), b, 0)
+	# Photos: a lever handle, a steel kick plate, a small black STAFF sign and a card reader beside
+	# the frame.
+	var steel := _m(C_STEEL, 0.05, 0.9, 0.25)
+	_box(Vector3(0.05, 0.08, 0.06), steel, _at(p + n * 0.06 + u * 0.38, GROUND_Y + 1.02), b)
+	_box(Vector3(0.16, 0.025, 0.025), steel, _at(p + n * 0.1 + u * 0.32, GROUND_Y + 1.02), b)
+	_box(Vector3(0.94, 0.25, 0.01), steel, _at(p + n * 0.045, GROUND_Y + 0.14), b)
+	_box(Vector3(0.24, 0.1, 0.01), _m(Color(0.05, 0.05, 0.06)), _at(p + n * 0.045, GROUND_Y + 1.6), b)
+	_label("STAFF", _at(p + n * 0.052, GROUND_Y + 1.6), 9, Color(0.95, 0.95, 0.95), b, 0)
+	_box(Vector3(0.08, 0.12, 0.03), _m(Color(0.12, 0.12, 0.14), 0.0, 0.3, 0.4), _at(p + n * 0.03 + u * 0.72, GROUND_Y + 1.15), b)
+	_box(Vector3(0.012, 0.012, 0.005), _m(Color(0.2, 1.0, 0.3), 2.0), _at(p + n * 0.047 + u * 0.72, GROUND_Y + 1.19), b)
 
 
 ## A steel drinking fountain on a wall at p (n: off the wall).
