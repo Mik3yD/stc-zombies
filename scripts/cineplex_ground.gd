@@ -732,6 +732,22 @@ func _glass_front() -> void:
 	_box(Vector3(len_, CEIL_Y - GROUND_Y - y1, 0.06), dark, _at(_hp(11, mid, face + 0.02), (GROUND_Y + y1 + CEIL_Y) * 0.5), basis)
 	Geo.light(root, _at(_hp(11, mid, 3.0), GROUND_Y + 8.0), Color(0.85, 0.92, 1.0), 2.0, 16.0)
 	Geo.light(root, _at(_hp(11, mid, 1.6), GROUND_Y + 3.2), Color(1.0, 0.9, 0.75), 0.8, 6.0)
+	# Daylight from the glass spilling across the hall floor: an additive cool wash fading out
+	# from the doors.
+	var day_g := Gradient.new()
+	day_g.set_color(0, Color(0.32, 0.36, 0.42))
+	day_g.set_color(1, Color(0, 0, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = day_g
+	gt.fill_from = Vector2(0.5, 0.0)
+	gt.fill_to = Vector2(0.5, 1.0)
+	var wash := StandardMaterial3D.new()
+	wash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wash.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wash.albedo_texture = gt
+	var wq := PlaneMesh.new()
+	wq.size = Vector2(len_ + 1.0, 7.0)
+	_mesh(wq, wash, _at(_hp(11, mid, 3.5), GROUND_Y + 0.02), _facing(-n))
 	# Dark tile floor inside the doors.
 	var tile := _m(Color(0.17, 0.17, 0.19), 0.0, 0.2, 0.35)
 	var pts := [_hp(11, 0.0, 0.0), _hp(11, len_, 0.0), _hp(11, len_, 3.4), _hp(11, 0.0, 3.4)]
