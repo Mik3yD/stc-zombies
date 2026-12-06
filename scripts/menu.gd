@@ -150,7 +150,9 @@ func _refresh() -> void:
 	for s: int in slots:
 		names.append("P%d%s" % [s + 1, " (you)" if s == Game.net.my_slot else ""])
 	if Game.net.is_host():
-		status.text = "Hosting on this Wi-Fi. Players: %s\nOthers pick \"Join a Wi-Fi Game\"" % ", ".join(names)
+		var addr: String = Game.net.lan_address()
+		status.text = "Hosting on this Wi-Fi. Players: %s\nOthers pick \"Join a Wi-Fi Game\"%s" % [", ".join(names),
+			(" (address: %s)" % addr) if addr != "" else ""]
 		_button("Start (%d player%s)" % [names.size(), "" if names.size() == 1 else "s"], Game.net.start_session)
 	else:
 		status.text = "Joined! Players: %s\nWaiting for the host to start..." % ", ".join(names)

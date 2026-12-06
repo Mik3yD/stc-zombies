@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://di02tch30v66o"
 path.s3tc="res://.godot/imported/g_stg_texture_0.png-b4b6da7010ac2d1048080fdb8b7cdfab.s3tc.ctex"
+path.etc2="res://.godot/imported/g_stg_texture_0.png-b4b6da7010ac2d1048080fdb8b7cdfab.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/nzp/g_stg_texture_0.png"
-dest_files=["res://.godot/imported/g_stg_texture_0.png-b4b6da7010ac2d1048080fdb8b7cdfab.s3tc.ctex"]
+dest_files=["res://.godot/imported/g_stg_texture_0.png-b4b6da7010ac2d1048080fdb8b7cdfab.s3tc.ctex", "res://.godot/imported/g_stg_texture_0.png-b4b6da7010ac2d1048080fdb8b7cdfab.etc2.ctex"]
 
 [params]
 

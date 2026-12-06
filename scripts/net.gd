@@ -127,6 +127,19 @@ func host_game(player_name := "P1") -> Error:
 	return OK
 
 
+## This device's address on the local network (e.g. 192.168.1.20), for joiners to type in when
+## the Wi-Fi blocks the game announcement; "" if none is found.
+static func lan_address() -> String:
+	for a: String in IP.get_local_addresses():
+		if a.begins_with("192.168.") or a.begins_with("10."):
+			return a
+		if a.begins_with("172."):
+			var second := int(a.split(".")[1])
+			if second >= 16 and second <= 31:
+				return a
+	return ""
+
+
 ## Joins the game hosted at ip. Joined once lobby_changed fires with this device in the roster.
 func join_game(ip: String, port := PORT) -> Error:
 	leave()
