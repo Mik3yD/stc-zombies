@@ -1,6 +1,7 @@
 extends SceneTree
 ## Screenshots of the Cineplex's upper walkway, atrium and ground floor, to compare with Mikey's photos.
-## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/cineplex_shots.gd -- <output dir>
+## Run windowed: godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tests/cineplex_shots.gd -- <output dir> [only]
+## only: shot name prefixes, comma-separated (e.g. 47,48), to take just those.
 ## World positions (stage 2 is built in world coordinates, south of the theatre; its ground floor is
 ## at y -5.5).
 const SHOTS := [
@@ -48,15 +49,30 @@ const SHOTS := [
 	["42_drinks_station", Vector3(14.2, -4.0, 46.0), Vector3(10.6, -3.6, 50.0)],
 	["43_drinks_station_close", Vector3(12.0, -4.0, 47.6), Vector3(10.9, -3.9, 49.6)],
 	["44_lobby_by_the_box_office", Vector3(5.5, -4.0, 57.0), Vector3(-4.0, -4.2, 62.0)],
+	["45_front_hall", Vector3(-4.0, -4.0, 62.0), Vector3(-13.0, -3.6, 73.0)],
+	["46_front_hall_from_doors", Vector3(-13.5, -4.0, 71.5), Vector3(-5.0, -4.2, 62.0)],
+	["47_photo_corner", Vector3(3.0, -4.0, 56.0), Vector3(-4.0, -3.0, 48.0)],
+	["48_alcove_close", Vector3(1.5, -4.0, 50.5), Vector3(-3.5, -3.6, 43.5)],
+	["49_alcove_from_stairs", Vector3(-4.0, -4.0, 52.5), Vector3(0.0, -3.8, 42.0)],
+	["50_railing_on_walkway", Vector3(-1.0, 0.1, 43.0), Vector3(-6.0, -0.4, 49.0)],
+	["51_premium_sign", Vector3(1.0, -4.0, 55.0), Vector3(-8.2, 5.6, 36.1)],
+	["52_premium_sign_close", Vector3(-2.0, 0.1, 42.0), Vector3(-8.1, 5.0, 36.1)],
 ]
 var t := 0.0
 var out_dir := ""
 var step := 0
+var shots: Array = SHOTS
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	out_dir = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	if args.size() > 1:
+		shots = SHOTS.filter(func(s: Array) -> bool:
+			for pre: String in args[1].split(","):
+				if (s[0] as String).begins_with(pre + "_"):
+					return true
+			return false)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	change_scene_to_file("res://scenes/main.tscn")
 
@@ -80,9 +96,9 @@ func _process(delta: float) -> bool:
 	game.to_spawn = 0
 	for z in get_nodes_in_group("zombies"):
 		z.queue_free()
-	if step >= SHOTS.size():
+	if step >= shots.size():
 		return true
-	var s: Array = SHOTS[step]
+	var s: Array = shots[step]
 	_look(p, s[1], s[2])
 	if t > 3.6 + step * 0.8:
 		root.get_viewport().get_texture().get_image().save_png(out_dir.path_join("cineplex_%s.png" % s[0]))

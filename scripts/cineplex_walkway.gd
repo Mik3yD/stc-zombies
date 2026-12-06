@@ -36,12 +36,13 @@ const RAIL := [
 ## The atrium's outer wall on the far (north) side, from the railing's east end round to its west
 ## end, the stub's wall along the atrium last, from Mikey's ground floor markup. It runs from the
 ## ground floor up to the ceiling. Segments 2-7 back raised landing A (auditoriums 1-3) and 13-19
-## landing B (auditoriums 4-6); 11 is the glass front.
+## landing B (auditoriums 4-6); 11 is the glass front, at the end of the front hall (10 and 12 its
+## sides: set 6 m further out than in the markup, for a longer front lobby).
 const NORTH := [
 	Vector2(30.44, 56.7), Vector2(30.4, 61.9), Vector2(22.8, 59.5), Vector2(20.7, 64.2),
 	Vector2(18.6, 65.7), Vector2(14.5, 68.0), Vector2(12.4, 68.6), Vector2(6.1, 68.9),
-	Vector2(5.92, 65.58), Vector2(2.82, 64.96), Vector2(-1.95, 64.96), Vector2(-7.64, 71.44),
-	Vector2(-15.14, 66.86), Vector2(-10.0, 61.55), Vector2(-11.3, 62.8), Vector2(-13.67, 60.27),
+	Vector2(5.92, 65.58), Vector2(2.82, 64.96), Vector2(-1.95, 64.96), Vector2(-11.71, 75.84),
+	Vector2(-19.21, 71.26), Vector2(-10.0, 61.55), Vector2(-11.3, 62.8), Vector2(-13.67, 60.27),
 	Vector2(-15.5, 57.3), Vector2(-16.05, 54.8), Vector2(-16.4, 51.3), Vector2(-18.15, 49.0),
 	Vector2(-13.1, 49.7),
 ]
@@ -58,16 +59,24 @@ const LANDING_B := [13, 20]
 const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-11.1, 51.1), Vector2(-11.48, 54.96), Vector2(-11.48, 57.5)]
 ## The lobby's edge on the walkway side, from landing B round to the outer wall's east end: walls
 ## under the railing (the kitchen and back rooms behind them), the snack bar's back wall right
-## under the railing (from SNACK_BACK[0] to SNACK_BACK[1]), and the corner under the walkway's
-## east end (the last point, on the outer wall).
+## under the railing (from SNACK_BACK[0] to SNACK_BACK[1]), the alcove under the walkway beside the
+## stairs (ALCOVE), and the corner under the walkway's east end (the last point, on the outer wall).
 const LOBBY_SOUTH := [
 	Vector2(-10.56, 50.38), Vector2(-9.6, 50.3), Vector2(-6.7, 49.6), Vector2(-5.24, 49.0),
-	Vector2(-2.3, 48.55), Vector2(1.1, 42.1), Vector2(5.6, 40.5), Vector2(11.5, 41.0),
-	Vector2(15.27, 43.5), Vector2(23.44, 52.95), Vector2(30.44, 55.77),
+	Vector2(-4.7, 48.9), Vector2(-4.7, 44.22), Vector2(-1.75, 40.07), Vector2(1.1, 42.1),
+	Vector2(5.6, 40.5), Vector2(11.5, 41.0), Vector2(15.27, 43.5), Vector2(23.44, 52.95),
+	Vector2(30.44, 55.77),
 ]
+## The alcove under the walkway between the stairs and the snack bar, from Mikey's photo of that
+## corner: LOBBY_SOUTH from this index to that one, its back wall 3.5 m in under the walkway (parallel
+## to the railing), cream, with a staff door and a drinking fountain; its east side (the last
+## segment) a grey wall with another staff door. Silver pillars (ALCOVE_PILLARS) hold up the
+## walkway's edge across its mouth.
+const ALCOVE := [3, 7]
+const ALCOVE_PILLARS := [Vector2(-2.6, 47.3), Vector2(-0.75, 44.7)]
 ## The snack bar's back wall: LOBBY_SOUTH from this index to that one (the railing's line, from
 ## Mikey's markup: moved back to it to open up the lobby in front of the concession island).
-const SNACK_BACK := [5, 7]
+const SNACK_BACK := [7, 9]
 ## Where each landing's small flight of stairs comes down (on its front edge, from Mikey's markup),
 ## and how wide the flights are. The rest of each front has the walkway's gold railing.
 const LANDING_A_STAIRS := Vector2(14.5, 63.0)
@@ -87,6 +96,8 @@ const C_UNDERSIDE := Color(0.16, 0.12, 0.17)  ## the walkway's underside, seen f
 const ESC_DEBRIS_COST := 1250
 
 const P := preload("res://scripts/purchasables.gd")
+const EscalatorScript := preload("res://scripts/escalator.gd")
+const CineRail := preload("res://scripts/cine_rail.gd")
 
 var outer: Array  ## the whole outer wall, OUTER_EAST + OUTER_WEST
 ## The railing's invisible wall where each escalator leaves it: [size, position, basis] per piece,
@@ -201,15 +212,13 @@ func _flat_floor(poly: PackedVector2Array, y: float, m: Material, name: String, 
 	(nav if layer == 1 else root).add_child(body)
 
 
-## Along the railing: the balcony's edge (purple, a cream stripe, a gold lip), the gold railing with
-## dark mesh panels, and an invisible 2.2 m wall so nobody falls or jumps in. The rail is left open
+## Along the railing: the balcony's edge (purple, a cream stripe, a stainless band along the top), the
+## railing (cine_rail.gd: yellow posts, maroon mesh, silver top rail), and an invisible 2.2 m wall so nobody falls or jumps in. The rail is left open
 ## over the escalator tops; the invisible wall there goes to the debris door (_rail_gaps).
 func _atrium_edge() -> void:
-	var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
-	var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
 	var purple := _m(C_PURPLE)
 	var cream := _m(C_CREAM, 0.15)
-	var lip := _m(C_GOLD, 0.3, 0.8, 0.3)
+	var lip := _m(CineRail.C_STEEL, 0.12, 0.5, 0.3)
 	var poly := atrium_polygon()
 	for i in RAIL.size() - 1:
 		var a: Vector2 = RAIL[i]
@@ -223,7 +232,7 @@ func _atrium_edge() -> void:
 		var f := mid + into_atrium * 0.03
 		_box(Vector3(len_ + 0.04, SLAB_T + 0.12, 0.06), purple, _at(f, -(SLAB_T + 0.1) * 0.5), basis)
 		_box(Vector3(len_ + 0.04, 0.3, 0.07), cream, _at(f, -0.8), basis)
-		_box(Vector3(len_ + 0.04, 0.07, 0.08), lip, _at(f, 0.0), basis)
+		_box(Vector3(len_ + 0.04, 0.2, 0.08), lip, _at(f, -0.05), basis)
 		# Railing in pieces about 2 m long, each with a post at its start.
 		var n := maxi(1, int(round(len_ / 2.0)))
 		for k in n:
@@ -241,11 +250,7 @@ func _atrium_edge() -> void:
 				_rail_gaps[gap] = _rail_gaps.get(gap, []) + [wall]
 				continue
 			_solid(wall[0], wall[1], wall[2])
-			_rod(_at(p0, 0.0), _at(p0, 1.08), 0.03, gold)
-			_rod(_at(p1, 0.0), _at(p1, 1.08), 0.03, gold)
-			_rod(_at(p0, 1.06), _at(p1, 1.06), 0.04, gold)
-			_rod(_at(p0, 0.55), _at(p1, 0.55), 0.018, gold)
-			_box(Vector3(p0.distance_to(p1), 0.88, 0.02), panel, _at(pm, 0.54), basis)
+			CineRail.build(root, _at(p0, 0.0), _at(p1, 0.0), Vector3(into_atrium.x, 0, into_atrium.y))
 
 
 ## Big silver pillars at the atrium edge, from the ground floor to the ceiling.
@@ -326,11 +331,36 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var b := _at(top + lo + h * run, GROUND_Y)
 	var mid := (a + b) * 0.5
 	_box(Vector3(1.35, 0.7, length), steel, mid - up * 0.45, basis)  # truss
+	# The running part (escalator.gd): its steps travel once the power is on, the up one (beside
+	# the stairs) from the bottom to the top and the down one from the top to the bottom, and its
+	# belt carries whoever stands on the treads.
+	var esc := EscalatorScript.new()
+	esc.name = "EscalatorUp" if stairs else "EscalatorDown"
+	esc.top = a
+	esc.bottom = b
+	esc.goes_up = stairs
+	root.add_child(esc)
 	var n := int(length / 0.42)
+	esc.edge = 0.5 / n
 	for i in n:
-		var sp := a.lerp(b, (i + 0.5) / n)
-		_box(Vector3(1.0, 0.2, 0.4), step_m, sp + up * 0.02 + Vector3(0, 0.08, 0), _facing(h))
-		_box(Vector3(1.0, 0.03, 0.03), comb, sp + Vector3(0, 0.19, 0) + fwd * 0.19, _facing(h))
+		var tread := Node3D.new()
+		tread.position = a.lerp(b, (i + 0.5) / n)
+		esc.add_child(tread)
+		_box(Vector3(1.0, 0.2, 0.4), step_m, up * 0.02 + Vector3(0, 0.08, 0), _facing(h), tread)
+		_box(Vector3(1.0, 0.03, 0.03), comb, Vector3(0, 0.19, 0) + fwd * 0.19, _facing(h), tread)
+		esc.steps.append([tread, (i + 0.5) / n, Vector3.ZERO])
+	var belt := Area3D.new()
+	belt.collision_layer = 0
+	belt.collision_mask = 2 | 16  # zombies and the player
+	belt.monitorable = false
+	var belt_shape := BoxShape3D.new()
+	belt_shape.size = Vector3(1.3, 2.0, length)
+	var belt_col := CollisionShape3D.new()
+	belt_col.shape = belt_shape
+	belt.add_child(belt_col)
+	belt.transform = Transform3D(basis, (a + b) * 0.5 + up * 1.0)
+	esc.add_child(belt)
+	esc.belt = belt
 	for s: float in [-0.6, 0.6]:
 		var off := Vector3(lat.x, 0, lat.y) * s
 		_box(Vector3(0.03, 0.9, length), glass, mid + off + up * 0.5, basis)
@@ -338,9 +368,13 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
 	_ramp(a, b, 2.0, up, basis)
 	var lat3 := Vector3(lat.x, 0, lat.y)
-	_solid(Vector3(0.1, 2.4, length), mid + lat3 * 0.72 + up * 1.0, basis)
+	# The down escalator has walls on both sides: they stand just outside its ramp's edges (1.05).
+	# Any further in and the strip between them is too narrow on the slope for the navmesh, and
+	# zombies never use it.
+	var wall_off := 0.72 if stairs else 1.05
+	_solid(Vector3(0.1, 2.4, length), mid + lat3 * wall_off + up * 1.0, basis)
 	if not stairs:
-		_solid(Vector3(0.1, 2.4, length), mid - lat3 * 0.72 + up * 1.0, basis)
+		_solid(Vector3(0.1, 2.4, length), mid - lat3 * wall_off + up * 1.0, basis)
 	if not stairs:
 		# Clad its sides in steel panels from the floor up to a straight edge just above the steps, and
 		# fill underneath, so it reads as one solid flight with nothing open below it.
@@ -350,7 +384,7 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 			return _at(top + lo + lat * s + h * t, -t * rise / run + dy)
 		for s: float in [-0.8, 0.8]:
 			_quad([_at(top + lo + lat * s, GROUND_Y), on.call(0.0, s, 0.22), on.call(run, s, 0.22), _at(top + lo + lat * s + h * run, GROUND_Y)], clad)
-			_rod(on.call(0.0, s, 0.22), on.call(run, s, 0.22), 0.025, _m(C_GOLD, 0.25, 0.85, 0.3))
+			_rod(on.call(0.0, s, 0.22), on.call(run, s, 0.22), 0.025, _m(CineRail.C_STEEL, 0.12, 0.5, 0.3))
 		_quad([_at(top + lo - lat * 0.8, GROUND_Y), _at(top + lo - lat * 0.8, 0.0), _at(top + lo + lat * 0.8, 0.0), _at(top + lo + lat * 0.8, GROUND_Y)], clad)
 		var t_end := (rise - 0.3) * run / rise
 		var pts := PackedVector3Array()
@@ -370,11 +404,11 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		_gold_rail(c + lat * 0.8 - h * 2.4, c + lat * 0.8)
 		_gold_rail(c - lat * 0.2 - h * 2.4, c + lat * 0.8 - h * 2.4)
 		# Close the slot between the escalator's side and the walkway railing at the escalator's top.
-		_solid(Vector3(0.6, 2.2, 0.15), _at(c - lat * 0.95, 1.1), _facing(h))
+		_solid(Vector3(0.45, 2.2, 0.15), _at(c - lat * 1.13, 1.1), _facing(h))
 	if stairs:
-		# Carpeted stairs beside it, as in the photos at A and B: solid steps down to the floor, purple
-		# side panels with a straight top edge along the nosings, and the walkway's gold railing on
-		# both sides. Nothing is open underneath.
+		# Carpeted stairs beside it, as in the photos at A and B: solid steps down to the floor, cream
+		# side panels with a stainless band along their straight top edge (above the nosings), and the
+		# walkway's railing (cine_rail.gd) on both sides. Nothing is open underneath.
 		var so := lat * -0.6
 		var steps := int(rise / 0.18)
 		var tread := run / steps
@@ -384,27 +418,21 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 			var p := top + so + h * (tread * (i + 0.5))
 			var hgt := y_top - GROUND_Y
 			_box(Vector3(1.6, hgt, tread + 0.02), carpet, _at(p, GROUND_Y + hgt * 0.5), _facing(h))
-		var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
-		var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
-		var side := _m(C_PURPLE, 0.0, 0.1, 0.7).duplicate() as StandardMaterial3D
+		var side := _m(C_CREAM, 0.08, 0.0, 0.7).duplicate() as StandardMaterial3D
 		side.cull_mode = BaseMaterial3D.CULL_DISABLED
-		panel = panel.duplicate() as StandardMaterial3D
-		panel.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var band := _m(CineRail.C_STEEL, 0.12, 0.5, 0.3).duplicate() as StandardMaterial3D
+		band.cull_mode = BaseMaterial3D.CULL_DISABLED
 		# A point on the flight: t metres along it, lateral s from its centre, dy above the nosing line.
 		var at := func(t: float, s: float, dy: float) -> Vector3:
 			return _at(top + so + lat * s + h * t, -t * rise / run + dy)
-		var posts := maxi(2, ceili(length / 1.5) + 1)
 		for s: float in [-0.83, 0.83]:
-			# Side panel (stringer): floor up to a straight edge 0.2 above the nosings.
-			_quad([_at(top + so + lat * s, GROUND_Y), at.call(0.0, s, 0.2), at.call(run, s, 0.2), _at(top + so + lat * s + h * run, GROUND_Y)], side)
-			_rod(at.call(0.0, s, 0.2), at.call(run, s, 0.2), 0.03, gold)
-			# Railing, as on the walkway: posts, top and mid rails, dark mesh panel.
-			for k in posts:
-				var t := run * k / (posts - 1)
-				_rod(at.call(t, s, 0.2), at.call(t, s, 1.08), 0.03, gold)
-			_rod(at.call(0.0, s, 1.06), at.call(run, s, 1.06), 0.04, gold)
-			_rod(at.call(0.0, s, 0.55), at.call(run, s, 0.55), 0.018, gold)
-			_quad([at.call(0.0, s, 0.2), at.call(0.0, s, 1.04), at.call(run, s, 1.04), at.call(run, s, 0.2)], panel)
+			# Side panel (stringer): cream from the floor up to a straight edge 0.2 above the
+			# nosings, its top 0.4 m a stainless band (a hair proud of it).
+			_quad([_at(top + so + lat * s, GROUND_Y), at.call(0.0, s, -0.2), at.call(run, s, -0.2), _at(top + so + lat * s + h * run, GROUND_Y)], side)
+			var sb := s * 1.006
+			_quad([at.call(0.0, sb, -0.2), at.call(0.0, sb, 0.2), at.call(run, sb, 0.2), at.call(run, sb, -0.2)], band)
+			# Railing, as on the walkway.
+			CineRail.build(root, at.call(0.0, s, 0.2), at.call(run, s, 0.2), Vector3(lat.x, 0, lat.y) * signf(s), 0.9)
 		_ramp(_at(top + so, 0.0), _at(top + so + h * run, GROUND_Y), 2.2, up, basis)
 		# The flight's open side: an invisible wall so nobody steps off it.
 		var sa := _at(top + so - lat * 0.85, 0.0)
@@ -422,21 +450,15 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	_debris(top, top + lat * (0.375 if stairs else esc_off * 0.5), h, 3.6 if stairs else 2.0)
 
 
-## A straight run of the walkway's gold railing from a to b on the walkway's level: posts at each
-## end, top and mid rails, the dark mesh panel and an invisible 2.2 m wall, as along the atrium edge.
+## A straight run of the walkway's railing (cine_rail.gd) from a to b on the walkway's level, with an
+## invisible 2.2 m wall, as along the atrium edge. Its posts bow out to the left of a→b.
 func _gold_rail(a: Vector2, b: Vector2) -> void:
-	var gold := _m(C_GOLD, 0.25, 0.85, 0.3)
-	var panel := _m(Color(0.12, 0.12, 0.14), 0.0, 0.6, 0.5, 0.55)
 	var u := (b - a).normalized()
 	var basis := _facing(Vector2(-u.y, u.x))
 	var pm := (a + b) * 0.5
 	var len_ := a.distance_to(b)
 	_solid(Vector3(len_ + 0.05, 2.2, 0.15), _at(pm, 1.1), basis)
-	_rod(_at(a, 0.0), _at(a, 1.08), 0.03, gold)
-	_rod(_at(b, 0.0), _at(b, 1.08), 0.03, gold)
-	_rod(_at(a, 1.06), _at(b, 1.06), 0.04, gold)
-	_rod(_at(a, 0.55), _at(b, 0.55), 0.018, gold)
-	_box(Vector3(len_, 0.88, 0.02), panel, _at(pm, 0.54), basis)
+	CineRail.build(root, _at(a, 0.0), _at(b, 0.0), Vector3(-u.y, 0, u.x))
 
 ## A flat four-sided panel through the corners pts (in order), seen from both sides.
 func _quad(pts: Array, mat: StandardMaterial3D) -> void:

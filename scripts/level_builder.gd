@@ -35,6 +35,7 @@ const BarrierScript := preload("res://scripts/barrier.gd")
 const P := preload("res://scripts/purchasables.gd")
 const Walkway := preload("res://scripts/cineplex_walkway.gd")
 const Ground := preload("res://scripts/cineplex_ground.gd")
+const CineRail := preload("res://scripts/cine_rail.gd")
 
 const WALL_T := 0.4
 const WIN_W := 1.6
@@ -69,6 +70,9 @@ const AUDITORIUM_ROOMS := [
 	[3, 2.3, 7.8, 2.5, 3.93, 6.13, "door", "door", 9, []],
 	[6, 0.74, 7.24, 2.5, 2.74, 5.24, "door", "door", 7, []],
 ]
+## The big lit sign for the premium-format screens, high on the walkway's outer wall over the
+## stairs (Mikey's photo of the lobby by the stairs): [outer wall segment, distance along it].
+const PREMIUM_SIGN := [5, 3.4]
 const AUD_ALCOVE_H := 3.2  ## the auditorium rooms' and alcoves' ceiling height
 ## The ground floor's auditoriums, each in an alcove in the atrium's far wall off a raised landing
 ## (cineplex_walkway.gd's LANDING_A and LANDING_B), from Mikey's ground floor markup: [Walkway.NORTH
@@ -690,6 +694,7 @@ func _cineplex() -> void:
 		var b: Vector2 = outer[r[0] + 1]
 		_auditorium_room(a, b, Walkway.inward(a, b, poly), r, carpet)
 	walk.build_walkway(root, nav, outer)
+	_premium_sign(_walk_mount(outer, poly, PREMIUM_SIGN[0], PREMIUM_SIGN[1], 0.12))
 
 	# Posters on the walls between the openings.
 	for p in [[SOUTH_SEG, 3.8], [5, 3.4], [8, 1.35], [2, 1.4], [3, 2.0]]:
@@ -861,7 +866,7 @@ func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) ->
 				Geo.deco(root, _v3(sc + out * 0.16, gy + sh - 0.02), Vector3(sw, 0.04, 0.04), gold, 0.4, basis)
 		for r: Array in rail:
 			if r[1] - r[0] > 0.1:
-				_landing_rail(a + u * float(r[0]), a + u * float(r[1]), gy + lh)
+				_landing_rail(a + u * float(r[0]), a + u * float(r[1]), gy + lh, out)
 		# Players only: an invisible wall up the landing's edge (zombies walk through it).
 		var body := StaticBody3D.new()
 		body.collision_layer = 4
@@ -903,20 +908,28 @@ func _landing_front(edge: Array, stairs: Vector2, carpet: StandardMaterial3D) ->
 		Game.barriers.append(w)
 
 
-## The walkway's gold railing (cineplex_walkway.gd's _atrium_edge) from a to b, standing on floor y:
-## posts about every 2 m, a top rail and a middle rail, and dark mesh panels. Looks only.
-func _landing_rail(a: Vector2, b: Vector2, y: float) -> void:
-	var gold := Color(0.95, 0.72, 0.22)
-	var len_ := a.distance_to(b)
-	var u := (b - a) / len_
-	var basis := _yaw_basis(u)
-	var n := maxi(1, int(round(len_ / 2.0)))
-	for k in n + 1:
-		Geo.deco(root, _v3(a + u * (len_ * k / n), y + 0.54), Vector3(0.06, 1.08, 0.06), gold, 0.3)
-	var mid := (a + b) * 0.5
-	Geo.deco(root, _v3(mid, y + 1.06), Vector3(len_, 0.07, 0.07), gold, 0.3, basis)
-	Geo.deco(root, _v3(mid, y + 0.55), Vector3(len_, 0.035, 0.035), gold, 0.3, basis)
-	Geo.deco(root, _v3(mid, y + 0.54), Vector3(len_, 0.88, 0.02), Color(0.12, 0.12, 0.14), 0.0, basis)
+## The premium-format sign at mount ([wall point, way off the wall]): a dark panel with a lit gold
+## border, a big "MAXVISION" logo with a red wedge, and the screens it is on. A generic name.
+func _premium_sign(mount: Array) -> void:
+	var pos: Vector3 = mount[0] + Vector3(0, 5.6, 0)
+	var n: Vector3 = mount[1]
+	var face := _facing_basis(-n)  # x: along the wall, to the right as seen from the walkway
+	Geo.deco(root, pos, Vector3(5.2, 2.7, 0.12), Color(0.04, 0.03, 0.06), 0.0, face)
+	Geo.deco(root, pos - n * 0.02, Vector3(5.4, 2.9, 0.08), Color(1.0, 0.8, 0.35), 1.6, face)
+	Geo.deco(root, pos + face.x * -2.05 + Vector3(0, 0.45, 0) + n * 0.08, Vector3(0.45, 0.8, 0.04), Color(0.9, 0.1, 0.12), 1.8, face)
+	var logo := Geo.label(root, "MAXVISION", pos + face.x * 0.35 + Vector3(0, 0.45, 0) + n * 0.1, 80, Color(1.0, 1.0, 1.0))
+	logo.transform.basis = face
+	logo.outline_size = 0
+	var screens := Geo.label(root, "CINEMAS 7, 9, 10 & 12", pos + Vector3(0, -0.65, 0) + n * 0.1, 44, Color(1.0, 0.85, 0.45))
+	screens.transform.basis = face
+	screens.outline_size = 0
+	Geo.light(root, pos + n * 2.0, Color(1.0, 0.85, 0.6), 0.6, 5.0)
+
+
+## The cineplex railing (cine_rail.gd) along a landing's front from a to b, at height y, its posts
+## bowing out towards out (into the lobby).
+func _landing_rail(a: Vector2, b: Vector2, y: float, out: Vector2) -> void:
+	CineRail.build(root, _v3(a, y), _v3(b, y), Vector3(out.x, 0, out.y))
 
 
 ## Point on the inside face of outer wall segment i, d along it (extra further in), and the

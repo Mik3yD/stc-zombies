@@ -10,11 +10,13 @@ extends "res://scripts/cineplex_walkway.gd"
 ## roof, the snack bar under the railing, the round concession island (its drinks station's dispensers are all
 ## four perk machines), the box office by the front doors, the closed Mall Entrance with the power switch
 ## beside it, Pack-a-Punch, a giant hanging gorilla, a chrome pillar with ring
-## lights, a water station by the stairs, high-top tables and the lights. Names are generic.
+## lights, a popcorn topping counter by the stairs, the staff alcove under the walkway beside them, high-top tables and the lights. Names are generic.
 
 const C_STEEL := Color(0.7, 0.71, 0.74)
 const C_RED := Color(0.75, 0.08, 0.1)
 const C_WALL := Color(0.32, 0.12, 0.26)  ## level_builder.gd's C_CINEPLEX_WALL
+const C_ALCOVE_WALL := Color(0.93, 0.85, 0.62)  ## the staff alcove's cream walls (Mikey's photo)
+const C_STAFF_WALL := Color(0.72, 0.73, 0.74)  ## its grey east wall
 const WALL_T := 0.4
 const PerkMachine := preload("res://scripts/perk_machine.gd")
 ## Where things stand (world x, z).
@@ -26,7 +28,7 @@ const ISLAND_R := 3.8
 const BOOTH_MID := -34.0
 const BOOTH_STEP := 22.0
 const BOOTH := ["tough_nut", "rapid_fire", "", "fast_hands", "second_chance"]
-const WATER_STATION := Vector2(-3.6, 54.0)
+const TOPPING_COUNTER := Vector2(-3.6, 54.0)
 const GORILLA := Vector3(-14.0, 1.2, 54.9)
 const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
 const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.5, 60.5), Vector2(16.0, 59.8)]
@@ -56,7 +58,8 @@ func build_ground(root_node: Node3D, nav_region: Node3D) -> void:
 	_glass_front()
 	_swirl_wall()
 	_mall_entrance()
-	_water_station(WATER_STATION, Vector2(1, 0))
+	_topping_counter(TOPPING_COUNTER, Vector2(1, 0))
+	_alcove()
 	_gorilla(GORILLA)
 	_ring_lights(RING_PILLAR)
 	for p: Vector2 in HIGH_TOPS:
@@ -128,11 +131,17 @@ func _back_rooms() -> void:
 	var chain: Array = [NORTH[NORTH.size() - 1]] + LOBBY_SOUTH + [NORTH[0]]
 	var lobby := ground_polygon()
 	var wall := _m(C_WALL)
+	var cream := _m(C_ALCOVE_WALL)
+	var grey := _m(C_STAFF_WALL)
 	var base := _m(Color(0.08, 0.05, 0.08))
 	for i in chain.size() - 1:
 		var a: Vector2 = chain[i]
 		var b: Vector2 = chain[i + 1]
 		var pts: Array = [a, b]
+		var k_south := i - 1  # chain[i] is LOBBY_SOUTH[i - 1]
+		var wm := wall
+		if k_south >= ALCOVE[0] and k_south < ALCOVE[1]:
+			wm = grey if k_south == ALCOVE[1] - 1 else cream
 		for k in pts.size() - 1:
 			var pieces: Array = [PackedVector2Array([pts[k], pts[k + 1]])]
 			for f: PackedVector2Array in feet:
@@ -160,7 +169,7 @@ func _back_rooms() -> void:
 				if len_ < 0.05 or wh < 0.3:
 					continue
 				var bs := _facing((p1 - p0).normalized().orthogonal())
-				_block(Vector3(len_ + 0.05, wh, WALL_T), wall, _at((p0 + p1) * 0.5, GROUND_Y + wh * 0.5), bs)
+				_block(Vector3(len_ + 0.05, wh, WALL_T), wm, _at((p0 + p1) * 0.5, GROUND_Y + wh * 0.5), bs)
 				if i > 0:  # not under the railing past landing B
 					var n := inward(p0, p1, lobby)
 					_box(Vector3(len_, 0.2, 0.04), base, _at((p0 + p1) * 0.5 + n * (WALL_T * 0.5 + 0.02), GROUND_Y + 0.1), bs)
@@ -523,14 +532,15 @@ func _mall_entrance() -> void:
 
 
 # ---------------------------------------------------------------- front of house
-## The box office along the wall beside the front doors (photos 01-04): a counter with glass
-## windows above it, a lit "TICKETS" sign, and queue posts with red ropes in front.
+## The box office on the front hall's side wall opposite segment 10 (NORTH segment 12), towards the lobby end (photos
+## 01-04): a counter with glass windows above it, a lit "TICKETS" sign, and queue posts with red
+## ropes in front.
 func _box_office() -> void:
-	var seg := 10
+	var seg := 12
 	var a: Vector2 = NORTH[seg]
 	var b: Vector2 = NORTH[seg + 1]
 	var u := (b - a).normalized()
-	var m := _on_north(seg, 5.0, 0.55)
+	var m := _on_north(seg, 8.5, 0.55)  # 8.5 m back from the glass front
 	var p: Vector2 = m[0]
 	var n: Vector2 = m[1]
 	var basis := _facing(-n)
@@ -609,17 +619,82 @@ func _swirl_wall() -> void:
 
 
 # ---------------------------------------------------------------- decor
-## A water station: a dark counter with two steel taps (photo 15, under the stairs).
-func _water_station(p: Vector2, face: Vector2) -> void:
+## A popcorn topping counter (Mikey's photo by the stairs): a grey cabinet with a steel butter pump
+## tower on top, black salt and napkin boxes either side, and a small lit sign.
+func _topping_counter(p: Vector2, face: Vector2) -> void:
 	var b := _facing(face)
 	var lat := Vector2(-face.y, face.x)
-	_block(Vector3(1.8, 0.95, 0.7), _m(Color(0.12, 0.12, 0.14)), _at(p, GROUND_Y + 0.475), b)
+	var grey := _m(Color(0.42, 0.43, 0.45), 0.0, 0.3, 0.55)
 	var steel := _m(C_STEEL, 0.1, 0.9, 0.25)
-	for s: float in [-0.45, 0.45]:
-		_cyl(0.06, 0.06, 0.55, steel, _at(p + lat * s, GROUND_Y + 1.22))
-		_rod(_at(p + lat * s, GROUND_Y + 1.47), _at(p + lat * s + face * 0.22, GROUND_Y + 1.4), 0.035, steel)
-	_box(Vector3(1.0, 0.45, 0.04), _m(Color(0.3, 0.6, 1.0), 1.0), _at(p - face * 0.3, GROUND_Y + 1.8), b)
-	_label("WATER", _at(p - face * 0.27, GROUND_Y + 1.8), 40, Color(1, 1, 1), b, 0)
+	var black := _m(Color(0.05, 0.05, 0.06), 0.0, 0.2, 0.5)
+	_block(Vector3(1.8, 0.95, 0.7), grey, _at(p, GROUND_Y + 0.475), b)
+	_box(Vector3(1.86, 0.04, 0.76), steel, _at(p, GROUND_Y + 0.97), b)
+	_box(Vector3(1.7, 0.12, 0.02), black, _at(p + face * 0.36, GROUND_Y + 0.1), b)  # toe kick
+	# The pump tower: a steel column with a dark top, a spout and a push plate.
+	_box(Vector3(0.4, 0.75, 0.38), steel, _at(p - face * 0.08, GROUND_Y + 1.36), b)
+	_box(Vector3(0.42, 0.1, 0.4), black, _at(p - face * 0.08, GROUND_Y + 1.78), b)
+	_rod(_at(p + face * 0.1, GROUND_Y + 1.5), _at(p + face * 0.24, GROUND_Y + 1.4), 0.03, steel)
+	_box(Vector3(0.18, 0.12, 0.02), black, _at(p + face * 0.12, GROUND_Y + 1.2), b)
+	for s: float in [-0.6, 0.6]:
+		_box(Vector3(0.32, 0.3, 0.3), black, _at(p + lat * s, GROUND_Y + 1.14), b)
+		_box(Vector3(0.2, 0.06, 0.01), _m(Color(0.95, 0.95, 0.95), 0.3), _at(p + lat * s + face * 0.155, GROUND_Y + 1.2), b)
+	_box(Vector3(0.9, 0.28, 0.04), _m(Color(1.0, 0.82, 0.2), 1.0), _at(p - face * 0.3, GROUND_Y + 2.05), b)
+	_label("TOPPINGS", _at(p - face * 0.27, GROUND_Y + 2.05), 26, Color(0.2, 0.05, 0.05), b, 0)
+
+
+## The staff alcove under the walkway (Walkway.ALCOVE): silver pillars under the walkway's edge
+## across its mouth, a blue staff door and a steel drinking fountain on its cream back wall, a grey
+## staff door and a poster on its grey east wall, and downlights in the walkway's underside.
+func _alcove() -> void:
+	var lobby := ground_polygon()
+	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
+	for p: Vector2 in ALCOVE_PILLARS:
+		var h := -SLAB_T - GROUND_Y
+		_cyl(0.2, 0.2, h, silver, _at(p, GROUND_Y + h * 0.5), Basis.IDENTITY, null, 20)
+		_cyl(0.3, 0.3, 0.12, silver, _at(p, GROUND_Y + 0.06), Basis.IDENTITY, null, 20)
+		_solid_cyl(p, 0.3, 3.0)
+	var k := ALCOVE[1] - 2  # the back wall
+	var back := [LOBBY_SOUTH[k], LOBBY_SOUTH[k + 1]]
+	var east := [LOBBY_SOUTH[k + 1], LOBBY_SOUTH[k + 2]]
+	var d0 := _on_wall(back[0], back[1], 1.3, 0.0, lobby)
+	_staff_door(d0[0], d0[1], Color(0.12, 0.28, 0.62))
+	var f := _on_wall(back[0], back[1], 3.4, 0.0, lobby)
+	_fountain(f[0], f[1])
+	var d1 := _on_wall(east[0], east[1], 1.1, 0.0, lobby)
+	_staff_door(d1[0], d1[1], Color(0.84, 0.85, 0.86))
+	var ps := _on_wall(east[0], east[1], 2.55, 0.0, lobby)
+	var pb := _facing(ps[1])
+	_box(Vector3(0.95, 1.35, 0.03), _m(Color(0.1, 0.1, 0.12), 0.0, 0.6, 0.4), _at(ps[0] + ps[1] * 0.0, GROUND_Y + 1.75), pb)
+	_box(Vector3(0.85, 1.25, 0.02), _m(Color(0.2, 0.45, 0.75), 0.5), _at(ps[0] + ps[1] * 0.02, GROUND_Y + 1.75), pb)
+	_label("NOW\nSHOWING", _at(ps[0] + ps[1] * 0.04, GROUND_Y + 2.05), 30, Color(1, 0.9, 0.5), pb, 0)
+	# Downlights in the walkway's underside over the alcove.
+	var lamp := _m(Color(1.0, 0.95, 0.85), 3.0)
+	for p: Vector2 in [Vector2(-3.4, 46.2), Vector2(-1.4, 43.4), Vector2(-3.7, 48.0), Vector2(-1.0, 45.6)]:
+		_cyl(0.12, 0.12, 0.02, lamp, _at(p, -SLAB_T - 0.01), Basis.IDENTITY, null, 12)
+	Geo.light(root, _at(Vector2(-2.4, 45.2), GROUND_Y + 3.6), Color(1.0, 0.9, 0.75), 1.2, 7.0)
+
+
+## A staff-only door flat on a wall at p (n: off the wall, into the lobby), in colour col, with a
+## steel push bar and a "STAFF ONLY" plate.
+func _staff_door(p: Vector2, n: Vector2, col: Color) -> void:
+	var b := _facing(n)
+	var u := Vector2(-n.y, n.x)
+	_box(Vector3(1.1, 2.2, 0.04), _m(Color(0.55, 0.56, 0.58), 0.0, 0.6, 0.4), _at(p, GROUND_Y + 1.1), b)  # frame
+	_box(Vector3(0.96, 2.12, 0.04), _m(col, 0.0, 0.2, 0.5), _at(p + n * 0.02, GROUND_Y + 1.06), b)
+	_box(Vector3(0.7, 0.05, 0.05), _m(C_STEEL, 0.05, 0.9, 0.25), _at(p + n * 0.06, GROUND_Y + 1.0), b)
+	_box(Vector3(0.34, 0.12, 0.01), _m(Color(0.95, 0.95, 0.95), 0.2), _at(p + n * 0.045 + u * 0.0, GROUND_Y + 1.6), b)
+	_label("STAFF ONLY", _at(p + n * 0.055, GROUND_Y + 1.6), 9, Color(0.1, 0.1, 0.1), b, 0)
+
+
+## A steel drinking fountain on a wall at p (n: off the wall).
+func _fountain(p: Vector2, n: Vector2) -> void:
+	var b := _facing(n)
+	var steel := _m(C_STEEL, 0.08, 0.9, 0.25)
+	_box(Vector3(0.5, 0.6, 0.02), steel, _at(p + n * 0.01, GROUND_Y + 1.15), b)  # back plate
+	_box(Vector3(0.46, 0.22, 0.38), steel, _at(p + n * 0.2, GROUND_Y + 0.85), b)  # bowl
+	_box(Vector3(0.38, 0.02, 0.3), _m(Color(0.25, 0.26, 0.28), 0.0, 0.9, 0.2), _at(p + n * 0.21, GROUND_Y + 0.965), b)
+	_rod(_at(p + n * 0.12, GROUND_Y + 0.97), _at(p + n * 0.16, GROUND_Y + 1.03), 0.015, steel)
+	_solid(Vector3(0.5, 0.95, 0.42), _at(p + n * 0.21, GROUND_Y + 0.475), b)
 
 
 ## A giant gorilla hanging from the ceiling (photo 19), gripping a cable and swinging a fist.
