@@ -983,8 +983,7 @@ func landing_dressing(span: Array, front: Array, pillars: Array, rooms: Array) -
 		var side := 1.0 if float(au[1]) + w * 0.5 + 1.2 < a.distance_to(b) else -1.0
 		var sp := mouth + u * (side * (w * 0.5 + 0.65)) + n * 0.24
 		_box(Vector3(0.9, 1.55, 0.06), _m(Color(0.04, 0.04, 0.05), 0.0, 0.5, 0.4), _at(sp, fy + 1.75), _facing(n))
-		_box(Vector3(0.8, 1.42, 0.02), _m(Color.from_hsv(0.08 + au[4] * 0.21, 0.55, 0.85), 1.1), _at(sp + n * 0.035, fy + 1.75), _facing(n))
-		_label("NOW\nPLAYING", _at(sp + n * 0.05, fy + 2.15), 28, Color(1, 1, 1), _facing(n), 4)
+		Geo.poster(root, _at(sp + n * 0.035, fy + 1.75), _facing(n) * Basis(Vector3.UP, PI), 0.8, 1.32, int(au[4]))
 	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
 	for p: Vector2 in pillars:
 		_pillar(p, silver)
@@ -1142,8 +1141,7 @@ func _alcove() -> void:
 	var ps := _on_wall(east[0], east[1], 2.55, 0.0, lobby)
 	var pb := _facing(ps[1])
 	_box(Vector3(0.95, 1.35, 0.03), _m(Color(0.1, 0.1, 0.12), 0.0, 0.6, 0.4), _at(ps[0] + ps[1] * 0.0, GROUND_Y + 1.75), pb)
-	_box(Vector3(0.85, 1.25, 0.02), _m(Color(0.2, 0.45, 0.75), 0.5), _at(ps[0] + ps[1] * 0.02, GROUND_Y + 1.75), pb)
-	_label("NOW\nSHOWING", _at(ps[0] + ps[1] * 0.04, GROUND_Y + 2.05), 30, Color(1, 0.9, 0.5), pb, 0)
+	Geo.poster(root, _at(ps[0] + ps[1] * 0.02, GROUND_Y + 1.75), pb * Basis(Vector3.UP, PI), 0.78, 1.25, 7)
 	# Downlights in the walkway's underside over the alcove.
 	var lamp := _m(Color(1.0, 0.95, 0.85), 3.0)
 	for p: Vector2 in [Vector2(-3.4, 46.2), Vector2(-1.4, 43.4), Vector2(-3.7, 48.0), Vector2(-1.0, 45.6)]:

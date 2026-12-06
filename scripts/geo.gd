@@ -147,6 +147,19 @@ static func _wash_mat() -> StandardMaterial3D:
 	return m
 
 
+## A lit made-up movie poster (CineTex.poster(seed)) w by h, centred at pos, its picture facing
+## along face's +Z.
+static func poster(parent: Node, pos: Vector3, face: Basis, w: float, h: float, seed: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	mi.mesh = q
+	mi.material_override = CineTex.poster(seed)
+	mi.transform = Transform3D(face, pos)
+	parent.add_child(mi)
+	return mi
+
+
 static func light(parent: Node, pos: Vector3, color: Color, energy := 1.0, light_range := 12.0, shadows := false) -> OmniLight3D:
 	var o := OmniLight3D.new()
 	o.position = pos

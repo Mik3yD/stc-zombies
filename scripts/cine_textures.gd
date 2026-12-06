@@ -181,6 +181,114 @@ static func quartz() -> StandardMaterial3D:
 	return m
 
 
+## A made-up movie poster (no real films): kind = seed % 4 picks the look (0 space adventure,
+## 1 horror, 2 cartoon, 3 action), the seed the details. Art in the upper part, a title block of
+## bold bars, a tagline and a credits block of tiny dashes at the foot. Glows as a lit screen.
+static func poster(seed: int) -> StandardMaterial3D:
+	var key := "poster_%d" % seed
+	if _cache.has(key):
+		return _cache[key]
+	var w := 160
+	var h := 256
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed * 977 + 13
+	var kind := seed % 4
+	var tops := [Color(0.02, 0.03, 0.12), Color(0.05, 0.0, 0.0), Color(0.35, 0.7, 1.0), Color(0.1, 0.05, 0.02)]
+	var bots := [Color(0.25, 0.1, 0.35), Color(0.35, 0.02, 0.03), Color(0.95, 0.9, 0.6), Color(0.95, 0.45, 0.08)]
+	for y in h:
+		var c: Color = (tops[kind] as Color).lerp(bots[kind], clampf(float(y) / (h * 0.72), 0.0, 1.0))
+		for x in w:
+			img.set_pixel(x, y, c)
+	var title := Color(1, 1, 1)
+	match kind:
+		0:  # stars, a ringed planet and a little ship
+			for i in 160:
+				img.set_pixel(rng.randi() % w, rng.randi() % int(h * 0.7), Color(1, 1, 1).darkened(rng.randf() * 0.6))
+			var pc := Vector2(rng.randf_range(50, 110), rng.randf_range(60, 100))
+			_oval(img, pc, 70, 10, -0.25, Color(0.85, 0.7, 0.5))
+			_oval(img, pc, 38, 38, 0.0, Color(0.3, 0.55, 0.9))
+			_oval(img, pc + Vector2(-10, -12), 18, 12, 0.4, Color(0.45, 0.7, 1.0))
+			_tri(img, Vector2(30, 160), Vector2(52, 150), Vector2(36, 140), Color(0.9, 0.9, 0.95))
+			title = Color(0.55, 0.85, 1.0)
+		1:  # a big pale moon, bare trees and a figure in the doorway of a house
+			_oval(img, Vector2(rng.randf_range(60, 110), 60), 34, 34, 0.0, Color(0.92, 0.88, 0.8))
+			var ground := Color(0.02, 0.0, 0.0)
+			for x in w:
+				for y in range(150 + int(sin(x * 0.05) * 6), h):
+					img.set_pixel(x, y, ground)
+			_tri(img, Vector2(60, 150), Vector2(110, 150), Vector2(85, 105), ground)
+			for y in range(125, 151):
+				for x in range(64, 107):
+					img.set_pixel(x, y, ground)
+			for y in range(132, 150):
+				for x in range(81, 90):
+					img.set_pixel(x, y, Color(0.95, 0.75, 0.3))
+			_oval(img, Vector2(85.5, 138), 2.5, 3, 0.0, ground)
+			_tri(img, Vector2(82, 150), Vector2(89, 150), Vector2(85.5, 139), ground)
+			for t in 3:
+				var tx := 15 + t * 60 + rng.randi() % 10
+				for y in range(70, 152):
+					_dot(img, Vector2(tx + sin(y * 0.1) * 2, y), 1.5 + (150 - y) * 0.0, ground)
+			title = Color(0.85, 0.05, 0.05)
+		2:  # a round, smiling character on a hill under a sun
+			_oval(img, Vector2(130, 35), 18, 18, 0.0, Color(1.0, 0.9, 0.3))
+			_oval(img, Vector2(80, 210), 120, 60, 0.0, Color(0.35, 0.75, 0.3))
+			var body := Color.from_hsv(rng.randf(), 0.6, 0.95)
+			_oval(img, Vector2(80, 120), 42, 40, 0.0, body)
+			for s in [-1, 1]:
+				_oval(img, Vector2(80 + s * 15, 108), 10, 12, 0.0, Color(1, 1, 1))
+				_oval(img, Vector2(80 + s * 15 + 2, 110), 5, 6, 0.0, Color(0.05, 0.05, 0.1))
+			_oval(img, Vector2(80, 134), 14, 6, 0.0, Color(0.4, 0.05, 0.1))
+			title = Color(1.0, 0.85, 0.1)
+		3:  # two figures against a fireball and a skyline
+			_oval(img, Vector2(80, 120), 60, 50, 0.0, Color(1.0, 0.75, 0.25))
+			_oval(img, Vector2(80, 125), 35, 30, 0.0, Color(1.0, 0.95, 0.7))
+			var dark := Color(0.06, 0.03, 0.02)
+			var x0 := 0
+			while x0 < w:
+				var bw := rng.randi_range(10, 24)
+				var bh := rng.randi_range(25, 70)
+				for y in range(170 - bh, 175):
+					for x in range(x0, mini(w, x0 + bw)):
+						img.set_pixel(x, y, dark)
+				x0 += bw + 2
+			for fx: int in [60, 98]:
+				_oval(img, Vector2(fx, 118), 6, 7, 0.0, dark)
+				_tri(img, Vector2(fx - 12, 175), Vector2(fx + 12, 175), Vector2(fx, 122), dark)
+			title = Color(1, 1, 1)
+	# The title: two bold bars of "letters" (blocks with gaps), a thin tagline and the credits.
+	for row in 2:
+		var y0 := 182 + row * 16
+		var x := 16 + rng.randi() % 10
+		while x < w - 22:
+			var lw := rng.randi_range(6, 11)
+			for y in range(y0, y0 + 12):
+				for xx in range(x, mini(w - 16, x + lw)):
+					img.set_pixel(xx, y, title)
+			x += lw + (3 if rng.randf() < 0.75 else 9)
+	for y in range(218, 220):
+		for x in range(40, 120):
+			img.set_pixel(x, y, Color(0.85, 0.85, 0.85))
+	for r in 4:
+		var x := 18
+		while x < w - 18:
+			var lw := rng.randi_range(2, 7)
+			for xx in range(x, mini(w - 18, x + lw)):
+				img.set_pixel(xx, 230 + r * 5, Color(0.6, 0.6, 0.62))
+			x += lw + 2
+	var m := StandardMaterial3D.new()
+	var t := _store(key + "_tex", img)
+	m.albedo_texture = t
+	m.emission_enabled = true
+	m.emission_texture = t
+	m.emission_energy_multiplier = 0.9
+	m.texture_filter = FILTER
+	m.roughness = 0.2
+	_cache[key] = m
+	return m
+
+
 # ---------------------------------------------------------------- carpet drawing
 static func _carpet_tex() -> ImageTexture:
 	if _cache.has("carpet"):

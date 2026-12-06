@@ -704,7 +704,7 @@ func _cineplex() -> void:
 	for p in [[SOUTH_SEG, 3.8], [5, 3.4], [8, 1.35], [2, 1.4], [3, 2.0]]:
 		var mp := _walk_mount(outer, poly, p[0], p[1], -0.15)
 		var face := _facing_basis(-mp[1])
-		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0), Vector3(1.4, 2.0, 0.04), Color.from_hsv(p[0] * 0.13 + 0.2, 0.6, 0.8), 0.6, face)
+		Geo.poster(root, mp[0] + Vector3(0, 2.2, 0) + mp[1] * 0.02, face, 1.3, 2.0, p[0] + 10)
 		Geo.deco(root, mp[0] + Vector3(0, 2.2, 0) - mp[1] * 0.01, Vector3(1.6, 2.2, 0.03), Color(0.95, 0.75, 0.3), 0.3, face)
 
 	# Buyables: the Mystery Box past auditorium 11, the MP5 beside the alcove. (Every perk machine
