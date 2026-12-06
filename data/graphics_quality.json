@@ -1,0 +1,10 @@
+{
+	"_doc": "Graphics quality presets (Game.set_quality; picked in the menu, saved in user://settings.cfg). Phones, and PCs that fall back to the Compatibility renderer, start on default_mobile; other PCs on default_desktop. render_scale: fraction of the screen's resolution the 3D view is drawn at (1 = full; the HUD always stays sharp). Kept at 1: in the phone renderer (Compatibility) drawing smaller and scaling up cost ~20 ms a frame on the test PC (Intel HD 5500), far more than it saved; try lower only after measuring on a phone (tests/perf_probe.gd). msaa: 3D anti-aliasing samples (0 = off, 2, 4). ssao: soft corner shadowing. glow: bloom on bright lights. view_distance: metres the camera draws to. light_fade_distance: lights further than this from the camera fade out and stop costing anything (0 = never). shadows: lights that cast shadows keep them. max_fps: frame cap (0 = none; 60 saves phone battery). batch_geometry: merge the level's still meshes into a few big ones (far fewer draw calls). batch_cell: size in metres of the square cells meshes are merged by. lod_threshold: how soon far-away imported models (the theatre seats) switch to simpler versions, in screen pixels of error allowed (1 = Godot default; higher = sooner, cheaper).",
+	"default_desktop": "high",
+	"default_mobile": "medium",
+	"presets": {
+		"high": {"render_scale": 1.0, "msaa": 2, "ssao": true, "glow": true, "view_distance": 4000, "light_fade_distance": 0, "shadows": true, "max_fps": 0, "batch_geometry": true, "batch_cell": 16, "lod_threshold": 1.0},
+		"medium": {"render_scale": 1.0, "msaa": 0, "ssao": false, "glow": true, "view_distance": 160, "light_fade_distance": 40, "shadows": false, "max_fps": 60, "batch_geometry": true, "batch_cell": 16, "lod_threshold": 4.0},
+		"low": {"render_scale": 1.0, "msaa": 0, "ssao": false, "glow": false, "view_distance": 100, "light_fade_distance": 26, "shadows": false, "max_fps": 60, "batch_geometry": true, "batch_cell": 16, "lod_threshold": 8.0}
+	}
+}

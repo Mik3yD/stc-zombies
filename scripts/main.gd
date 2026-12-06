@@ -5,8 +5,11 @@ const Builder := preload("res://scripts/level_builder.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const P := preload("res://scripts/purchasables.gd")
+const Batcher := preload("res://scripts/mesh_batcher.gd")
 
 const PLAYER_START := Vector3(0, 0.1, 14.5)
+
+var _env: Environment
 
 
 func _ready() -> void:
@@ -37,6 +40,20 @@ func _ready() -> void:
 	var builder = Builder.new()
 	builder.build(self, nav)
 	P.mystery_box(self, builder.box_locations(), 0)
+	if Game.graphics.get("batch_geometry", true) and not "--no-batch" in OS.get_cmdline_user_args():
+		var cell := float(Game.graphics.get("batch_cell", 16.0))
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--batch-cell="):
+				cell = float(a.trim_prefix("--batch-cell="))
+		Batcher.debug_reasons = "--batch-stats" in OS.get_cmdline_user_args()
+		var stats := Batcher.batch(self, cell)
+		if Batcher.debug_reasons:
+			print("MeshBatcher: %s" % stats)
+			var ks: Array = Batcher.reasons.keys()
+			ks.sort_custom(func(a, b): return Batcher.reasons[a] > Batcher.reasons[b])
+			for k in ks.slice(0, 14):
+				print("  kept %4d  %s" % [Batcher.reasons[k], k])
+	Game.apply_world_graphics(self, _env)
 
 	var hud = HudScript.new()
 	add_child(hud)
@@ -90,6 +107,7 @@ func _setup_environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.ssao_enabled = true
+	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

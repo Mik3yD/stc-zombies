@@ -20,6 +20,9 @@ var crosshair: Label
 var hitmarker_label: Label
 var damage_rect: ColorRect
 var help_label: Label
+## Frames per second and the graphics preset, top centre (menu: "FPS counter").
+var fps_label: Label
+var _fps_timer := 0.0
 var game_over_panel: Control
 var game_over_label: Label
 var popup_anchor: Control
@@ -167,6 +170,9 @@ func _ready() -> void:
 
 	help_label = _label(root, "WASD move · Shift sprint · Space jump · Mouse aim/fire · R reload\nE use/buy (hold to rebuild) · V knife · Q or 1/2 switch gun · Esc free mouse", 18, Color(1, 1, 1, 0.75))
 	help_label.position = Vector2(20, 16)
+	fps_label = _label(root, "", 18, Color(0.7, 1, 0.7, 0.9))
+	_place(fps_label, Vector2(0.5, 0), Vector2(-150, 8), Vector2(300, 26))
+	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if Game.touch_mode:
 		help_label.text = "Left thumb: move (push all the way to sprint) · Drag right side: look\nUSE lights up when there's something to buy · Hold USE to rebuild"
 	var ht := create_tween()
@@ -247,8 +253,13 @@ func _label(parent: Node, text: String, size: int, color: Color) -> Label:
 	return l
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_team()
+	fps_label.visible = Game.show_fps
+	_fps_timer -= delta
+	if Game.show_fps and _fps_timer <= 0.0:
+		_fps_timer = 0.5
+		fps_label.text = "%d FPS · %s" % [Engine.get_frames_per_second(), Game.quality.to_upper()]
 	var parts: Array = []
 	if Game.instakill_time > 0.0:
 		parts.append("INSTA-KILL %d" % ceili(Game.instakill_time))

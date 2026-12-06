@@ -84,7 +84,33 @@ func _show_main() -> void:
 		Game.restart())
 	_button("Host a Wi-Fi Game", _host)
 	_button("Join a Wi-Fi Game", _show_join)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	buttons.add_child(row)
+	var gfx := _button("", func(): pass, row)
+	gfx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gfx.add_theme_font_size_override("font_size", 22)
+	gfx.pressed.connect(func():
+		var names: Array = Game.QUALITY_NAMES
+		Game.set_quality(names[(names.find(Game.quality) + 1) % names.size()])
+		gfx.text = _quality_text())
+	gfx.text = _quality_text()
+	var fps := _button("", func(): pass, row)
+	fps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fps.add_theme_font_size_override("font_size", 22)
+	fps.pressed.connect(func():
+		Game.set_show_fps(not Game.show_fps)
+		fps.text = _fps_text())
+	fps.text = _fps_text()
 	_button("Quit", func(): get_tree().quit())
+
+
+func _quality_text() -> String:
+	return "Graphics: %s" % Game.quality.capitalize()
+
+
+func _fps_text() -> String:
+	return "FPS counter: %s" % ("On" if Game.show_fps else "Off")
 
 
 func _host() -> void:

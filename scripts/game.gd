@@ -109,14 +109,22 @@ var cheats_used := false
 var zombies_frozen := false
 ## Phone or tablet (or a PC started with `-- --touch`): on-screen controls instead of keyboard and mouse.
 var touch_mode := false
+## Graphics quality preset in use ("high", "medium", "low"; data/graphics_quality.json) and its settings.
+var quality := "high"
+var graphics: Dictionary = {}
+## Show the frames-per-second readout on the HUD (menu toggle, saved).
+var show_fps := false
+var _graphics_config: Dictionary = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
-	touch_mode = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") 		or "--touch" in OS.get_cmdline_user_args()
+	touch_mode = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") \
+		or "--touch" in OS.get_cmdline_user_args()
 	if touch_mode and not OS.has_feature("mobile"):
 		Input.emulate_touch_from_mouse = true  # try the touch controls on a PC with the mouse
+	_load_graphics()
 	boss_config = BossScript.load_config()
 	lower_config = _load_lower_config()
 	coop = _load_json_over(COOP_CONFIG, COOP_DEFAULTS)
@@ -769,6 +777,88 @@ func trigger_game_over() -> void:
 	game_over.emit(current_round)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
+
+
+# ---------------------------------------------------------------- graphics quality
+const GRAPHICS_CONFIG := "res://data/graphics_quality.json"
+const SETTINGS_FILE := "user://settings.cfg"
+const QUALITY_NAMES := ["low", "medium", "high"]
+
+
+## Loads the presets, then this device's saved choice (or the default: default_mobile on phones and
+## on any device running the Compatibility renderer, such as PCs whose graphics can't do Vulkan;
+## default_desktop otherwise). A command-line `-- --quality=low` wins, for testing.
+func _load_graphics() -> void:
+	_graphics_config = _load_json_over(GRAPHICS_CONFIG, {"default_desktop": "high", "default_mobile": "medium",
+		"presets": {"high": {}}})
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)
+	var light_renderer := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var fallback: String = _graphics_config["default_mobile"] if touch_mode or light_renderer \
+		else _graphics_config["default_desktop"]
+	var q: String = cfg.get_value("graphics", "quality", fallback)
+	show_fps = cfg.get_value("graphics", "show_fps", false)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--quality="):
+			q = a.trim_prefix("--quality=")
+	set_quality(q, false)
+
+
+## Picks a preset (and saves it). The screen-wide parts apply now; the level's lights, effects and
+## view distance apply when the next game is built (apply_world_graphics).
+func set_quality(q: String, save := true) -> void:
+	var presets: Dictionary = _graphics_config["presets"]
+	if not presets.has(q):
+		q = "high" if presets.has("high") else String(presets.keys()[0])
+	quality = q
+	graphics = presets[q]
+	var vp := get_tree().root
+	vp.scaling_3d_scale = float(graphics.get("render_scale", 1.0))
+	vp.msaa_3d = _msaa(int(graphics.get("msaa", 2)))
+	vp.mesh_lod_threshold = float(graphics.get("lod_threshold", 1.0))
+	Engine.max_fps = int(graphics.get("max_fps", 0))
+	if save:
+		_save_settings()
+
+
+func set_show_fps(on: bool) -> void:
+	show_fps = on
+	_save_settings()
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)
+	cfg.set_value("graphics", "quality", quality)
+	cfg.set_value("graphics", "show_fps", show_fps)
+	cfg.save(SETTINGS_FILE)
+
+
+static func _msaa(samples: int) -> Viewport.MSAA:
+	match samples:
+		2: return Viewport.MSAA_2X
+		4: return Viewport.MSAA_4X
+		8: return Viewport.MSAA_8X
+	return Viewport.MSAA_DISABLED
+
+
+## The level's part of the preset: effects on env, and every light under root fading out with
+## distance (and dropping its shadow) as the preset says. Called once the level is built.
+func apply_world_graphics(root: Node, env: Environment) -> void:
+	env.ssao_enabled = env.ssao_enabled and bool(graphics.get("ssao", true))
+	env.glow_enabled = env.glow_enabled and bool(graphics.get("glow", true))
+	var fade := float(graphics.get("light_fade_distance", 0.0))
+	var shadows := bool(graphics.get("shadows", true))
+	for l: Light3D in root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D:
+			continue
+		if not shadows:
+			l.shadow_enabled = false
+		if fade > 0.0:
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = fade
+			l.distance_fade_length = fade * 0.25
+			l.distance_fade_shadow = fade * 0.5
 
 
 ## After a game over: the host restarts everyone, solo restarts; a joiner waits for the host.

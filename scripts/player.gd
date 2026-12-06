@@ -132,6 +132,7 @@ func _ready() -> void:
 	add_child(head)
 	camera = Camera3D.new()
 	camera.fov = BASE_FOV
+	camera.far = float(Game.graphics.get("view_distance", 4000.0))
 	camera.near = 0.05
 	camera.current = is_local
 	head.add_child(camera)

@@ -16,11 +16,62 @@ var belt: Area3D        ## the volume over the treads; bodies in it on the floor
 var running := false
 var travel := 0.0       ## how far the steps have moved, as a fraction of the length
 var edge := 0.0         ## a step this close to either end is hidden (it would poke out of the floor)
+## All the steps drawn as one instanced batch (each step is ~10 boxes; one draw call per step part
+## instead of one per box per step). The step nodes still move as before; their meshes are gone.
+var _batch: MultiMeshInstance3D
 
 
 func _ready() -> void:
 	running = Game.power_on
 	Game.power_turned_on.connect(func() -> void: running = true)
+	_compact.call_deferred()  # the builder adds the steps after this node enters the tree
+
+
+## Turns the first step's boxes into one step mesh (a surface per material), draws every step with
+## it, and drops the steps' own meshes.
+func _compact() -> void:
+	if steps.is_empty():
+		return
+	var first := steps[0][0] as Node3D
+	var by_mat := {}  # material -> SurfaceTool
+	var inv := first.global_transform.affine_inverse()
+	for mi: MeshInstance3D in first.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m: Material = mi.get_active_material(s)
+			if not by_mat.has(m):
+				by_mat[m] = SurfaceTool.new()
+			(by_mat[m] as SurfaceTool).append_from(mi.mesh, s, inv * mi.global_transform)
+	var tread_mesh := ArrayMesh.new()
+	for m: Material in by_mat:
+		(by_mat[m] as SurfaceTool).commit(tread_mesh)
+		tread_mesh.surface_set_material(tread_mesh.get_surface_count() - 1, m)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = tread_mesh
+	mm.instance_count = steps.size()
+	_batch = MultiMeshInstance3D.new()
+	_batch.name = "StepsBatch"
+	_batch.multimesh = mm
+	add_child(_batch)
+	for s: Array in steps:
+		for mi: MeshInstance3D in (s[0] as Node3D).find_children("*", "MeshInstance3D", true, false):
+			mi.get_parent().remove_child(mi)
+			mi.queue_free()
+	_sync_batch()
+
+
+## Copies each step node's place (or hides it, at the ends) into the batch.
+func _sync_batch() -> void:
+	if _batch == null:
+		return
+	var inv := _batch.global_transform.affine_inverse()
+	var mm := _batch.multimesh
+	for i in steps.size():
+		var tread := steps[i][0] as Node3D
+		var xf := inv * tread.global_transform
+		if not tread.visible:
+			xf.basis = Basis.from_scale(Vector3.ZERO)
+		mm.set_instance_transform(i, xf)
 
 
 ## The way it carries things: up the slope or down it.
@@ -39,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		var tread := s[0] as Node3D
 		tread.global_position = top.lerp(bottom, f) + (s[2] as Vector3)
 		tread.visible = f >= edge and f <= 1.0 - edge
+	_sync_batch()
 	# Riders: anyone standing on it moves with it.
 	if belt == null:
 		return
