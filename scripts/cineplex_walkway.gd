@@ -156,24 +156,20 @@ static func landing_polygon(span: Array, front: Array) -> PackedVector2Array:
 	return poly
 
 
-## The dark overhang over landing A (Mikey's photo of auditoriums 1-3): the landing's outline grown
-## OVERHANG_OUT out over the lobby, from OVERHANG_Y0 to OVERHANG_Y1 above the lobby floor.
+## The dark overhang over each raised landing (Mikey's photo of auditoriums 1-3): the landing's
+## outline grown OVERHANG_OUT out over the lobby, from OVERHANG_Y0 to OVERHANG_Y1 above the lobby
+## floor, held up by silver pillars on the lobby floor just off the landing's front (from Mikey's
+## markup of that photo: one each side of landing A's stairs and one at its west end; landing B's
+## third is the ring-light pillar, PILLARS' (-10.7, 50.3)).
 const OVERHANG_OUT := 0.5
 const OVERHANG_Y0 := 5.0
 const OVERHANG_Y1 := 9.5
+const LANDING_A_PILLARS := [Vector2(16.55, 61.63), Vector2(9.17, 64.88), Vector2(5.75, 65.05)]
+const LANDING_B_PILLARS := [Vector2(-11.03, 57.3), Vector2(-10.84, 53.0)]
 
 
-static func overhang_polygon() -> PackedVector2Array:
-	return Geometry2D.offset_polygon(landing_polygon(LANDING_A, LANDING_A_FRONT), OVERHANG_OUT, Geometry2D.JOIN_MITER)[0]
-
-
-## Where a ray from p (on landing A) out along dir leaves the overhang: its front face there.
-static func overhang_front(p: Vector2, dir: Vector2) -> Vector2:
-	var poly := overhang_polygon()
-	var s := 0.0
-	while s < 20.0 and Geometry2D.is_point_in_polygon(p + dir * s, poly):
-		s += 0.05
-	return p + dir * s
+static func overhang_polygon(span: Array, front: Array) -> PackedVector2Array:
+	return Geometry2D.offset_polygon(landing_polygon(span, front), OVERHANG_OUT, Geometry2D.JOIN_MITER)[0]
 
 
 ## The atrium polygon (far wall, then back along the railing).

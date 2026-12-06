@@ -64,6 +64,8 @@ const SHOTS := [
 	["57_landing_a_photo", Vector3(20.0, -4.0, 52.0), Vector3(11.0, -2.0, 66.0)],
 	["58_landing_a_east", Vector3(20.5, -4.0, 55.0), Vector3(15.0, -3.0, 64.0)],
 	["59_landing_a_west", Vector3(9.0, -4.0, 58.5), Vector3(6.0, -3.5, 66.0)],
+	["60_landing_b_north", Vector3(-4.0, -4.0, 62.0), Vector3(-11.5, -2.5, 52.0)],
+	["61_landing_b_front", Vector3(-3.0, -4.0, 55.5), Vector3(-12.0, -2.5, 55.0)],
 ]
 var t := 0.0
 var out_dir := ""

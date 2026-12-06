@@ -29,7 +29,7 @@ const BOOTH_MID := -34.0
 const BOOTH_STEP := 22.0
 const BOOTH := ["tough_nut", "rapid_fire", "", "fast_hands", "second_chance"]
 const TOPPING_COUNTER := Vector2(-3.6, 54.0)
-const GORILLA := Vector3(-14.0, 1.2, 54.9)
+const GORILLA := Vector3(-14.0, 6.2, 54.9)  ## above landing B's overhang
 const RING_PILLAR := Vector2(-10.7, 50.3)  ## one of PILLARS
 const HIGH_TOPS := [Vector2(-1.0, 54.4), Vector2(2.5, 58.5), Vector2(-0.5, 62.9), Vector2(12.0, 60.0)]
 ## Buyables on the far wall: [NORTH segment, distance along it].
@@ -860,17 +860,19 @@ func _hall_ceiling() -> void:
 	_rod(_at(d0, CEIL_Y - 1.6), _at(d1, CEIL_Y - 1.6), 0.5, duct, null, 16)
 
 
-# ---------------------------------------------------------------- landing A
-## Landing A from Mikey's photo of auditoriums 1-3: a huge near-black overhang over the landing
-## (Walkway.overhang_polygon) with the auditoriums' numbers in big silver cut-out figures on its
-## front, a slanted maroon canopy with downlights over each doorway, silver pillars under its
-## front edge, a portrait poster screen beside each doorway, a long bar table with stools and a
-## small table with chairs at its east end, and a popcorn display and dark cabinet at its west end.
-## rooms: level_builder.gd's GROUND_AUDITORIUMS entries off landing A.
-func landing_a_dressing(rooms: Array) -> void:
+# ---------------------------------------------------------------- landings
+## A raised landing (span and front: LANDING_A or LANDING_B and its front) dressed as in Mikey's
+## photo of auditoriums 1-3: a huge near-black overhang over it (Walkway.overhang_polygon) with
+## the auditoriums' numbers in big silver cut-out figures along its front, stepping down, a slanted
+## maroon canopy with downlights over each doorway, a portrait poster screen beside each doorway,
+## and silver pillars (pillars) under its front edge. Landing A also gets a long bar table with
+## stools and a small table with chairs at its east end, and a popcorn display at its west end.
+## rooms: level_builder.gd's GROUND_AUDITORIUMS entries off this landing, in number order.
+func landing_dressing(span: Array, front: Array, pillars: Array, rooms: Array) -> void:
 	var black := _m(Color(0.05, 0.04, 0.07), 0.0, 0.0, 0.85)
-	_prism(overhang_polygon(), GROUND_Y + OVERHANG_Y0, GROUND_Y + OVERHANG_Y1, black)
+	_prism(overhang_polygon(span, front), GROUND_Y + OVERHANG_Y0, GROUND_Y + OVERHANG_Y1, black)
 	var apoly := atrium_polygon()
+	var lobby := ground_polygon()
 	var maroon := _m(Color(0.42, 0.12, 0.2), 0.05, 0.0, 0.7)
 	var lamp := _m(Color(1.0, 0.9, 0.7), 3.0)
 	var fy := GROUND_Y + LANDING_H
@@ -896,22 +898,30 @@ func landing_a_dressing(rooms: Array) -> void:
 		_box(Vector3(0.9, 1.55, 0.06), _m(Color(0.04, 0.04, 0.05), 0.0, 0.5, 0.4), _at(sp, fy + 1.75), _facing(n))
 		_box(Vector3(0.8, 1.42, 0.02), _m(Color.from_hsv(0.08 + au[4] * 0.21, 0.55, 0.85), 1.1), _at(sp + n * 0.035, fy + 1.75), _facing(n))
 		_label("NOW\nPLAYING", _at(sp + n * 0.05, fy + 2.15), 28, Color(1, 1, 1), _facing(n), 4)
-	# Silver pillars under the overhang's front edge, just off the landing.
 	var silver := _m(C_SILVER, 0.08, 0.7, 0.25)
-	var fa: Vector2 = LANDING_A_FRONT[1]
-	var fb: Vector2 = LANDING_A_FRONT[0]
-	var out := (fb - fa).normalized().orthogonal()  # off the landing, into the lobby
-	if not Geometry2D.is_point_in_polygon((fa + fb) * 0.5 + out * 0.5, ground_polygon()):
-		out = -out
-	for t: float in [0.45, 0.85]:
-		_pillar(fa.lerp(fb, t) + out * 0.45, silver)
-	_pillar(fb + out * 0.45 + (fb - fa).normalized() * 0.1, silver)
-	# The numbers, evenly along the overhang's front face towards the lobby, 1 at the east end.
+	for p: Vector2 in pillars:
+		_pillar(p, silver)
+	# The numbers, spread evenly along the front from its far end (the first number) back to its
+	# start, each on the overhang's face towards the lobby there, stepping down as they go.
+	var path: Array = front.duplicate()
+	path.reverse()
+	var total := _line_len(path)
 	for k in rooms.size():
-		var f := fa.lerp(fb, (k + 0.5) / rooms.size()) + out * (OVERHANG_OUT + 0.06)
-		_label(str(rooms[k][4]), _at(f, GROUND_Y + OVERHANG_Y0 + 1.7 + (1.0 if k == 0 else 0.0)), 260, Color(0.86, 0.87, 0.9), _facing(out), 10)
-	_landing_a_seating(fa, out)
-	_popcorn_display(Vector2(5.4, 64.25), Vector2(0, -1))
+		var at: Array = _along(path, total * (k + 0.5) / rooms.size())
+		var out: Vector2 = (at[1] as Vector2).orthogonal()
+		if not Geometry2D.is_point_in_polygon(at[0] + out * 0.6, lobby):
+			out = -out
+		var f: Vector2 = at[0] + out * (OVERHANG_OUT + 0.06)
+		var y := GROUND_Y + OVERHANG_Y0 + 1.5 + (rooms.size() - 1 - k) * 0.6
+		_label(str(rooms[k][4]), _at(f, y), 260, Color(0.86, 0.87, 0.9), _facing(out), 10)
+	if span == LANDING_A:
+		var fa: Vector2 = LANDING_A_FRONT[1]
+		var fb: Vector2 = LANDING_A_FRONT[0]
+		var out := (fb - fa).normalized().orthogonal()  # off the landing, into the lobby
+		if not Geometry2D.is_point_in_polygon((fa + fb) * 0.5 + out * 0.5, lobby):
+			out = -out
+		_landing_a_seating(fa, out)
+		_popcorn_display(Vector2(7.95, 64.7), Vector2(0, -1))
 
 
 ## A silver pillar from the lobby floor up to the overhang's underside, solid.
@@ -958,12 +968,13 @@ func _landing_a_seating(fa: Vector2, out: Vector2) -> void:
 			_rod(_at(q + lv, GROUND_Y + 0.45), _at(q + lv, GROUND_Y), 0.012, black, null, 4)
 
 
-## A popcorn display (a big printed popcorn box with popcorn spilling out of its top) beside a
-## dark cabinet and a steel bin, at p, facing face (Mikey's photo of landing A's west end).
+## A dark cabinet at p facing face, with a popcorn display (a big printed popcorn box with
+## popcorn spilling out of its top) on its west side and a steel bin past that (Mikey's photo of
+## landing A's west end).
 func _popcorn_display(p: Vector2, face: Vector2) -> void:
 	var b := _facing(face)
 	var lat := Vector2(-face.y, face.x)
-	var box := p + lat * 1.6
+	var box := p - lat * 1.2
 	_block(Vector3(0.75, 1.7, 0.45), _m(Color(0.2, 0.32, 0.75), 0.15), _at(box, GROUND_Y + 0.85), b)
 	_box(Vector3(0.6, 0.5, 0.02), _m(Color(1.0, 0.85, 0.2), 0.6), _at(box + face * 0.235, GROUND_Y + 1.2), b)
 	_label("POPCORN\nSWEETER", _at(box + face * 0.25, GROUND_Y + 1.2), 22, Color(0.15, 0.2, 0.55), b, 0)
@@ -971,8 +982,8 @@ func _popcorn_display(p: Vector2, face: Vector2) -> void:
 	for k in 14:
 		var q := box + lat * (fmod(k * 0.37, 0.6) - 0.3) + face * (fmod(k * 0.23, 0.3) - 0.15)
 		_sphere(0.09, corn, _at(q, GROUND_Y + 1.75 + fmod(k * 0.13, 0.25)))
-	_block(Vector3(1.6, 0.9, 0.6), _m(Color(0.08, 0.08, 0.1), 0.0, 0.3, 0.5), _at(p, GROUND_Y + 0.45), b)
-	_cyl(0.24, 0.24, 0.9, _m(C_STEEL, 0.08, 0.9, 0.25), _at(p - lat * 1.3, GROUND_Y + 0.45), Basis.IDENTITY, null, 14)
+	_block(Vector3(1.4, 0.9, 0.6), _m(Color(0.08, 0.08, 0.1), 0.0, 0.3, 0.5), _at(p, GROUND_Y + 0.45), b)
+	_cyl(0.24, 0.24, 0.9, _m(C_STEEL, 0.08, 0.9, 0.25), _at(p - lat * 1.9 + face * 0.6, GROUND_Y + 0.45), Basis.IDENTITY, null, 14)
 
 
 ## A cream swirl high on the purple far wall behind landing A (photo 10): a wave of short strips.

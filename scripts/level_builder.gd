@@ -811,14 +811,12 @@ func _cineplex_ground(walk: Ground) -> void:
 	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], Walkway.LANDING_A_STAIRS, carpet)
 	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], Walkway.LANDING_B_STAIRS, carpet)
 	walk.build_ground(root, nav)
-	walk.landing_a_dressing(GROUND_AUDITORIUMS.filter(func(au: Array) -> bool: return _on_landing_a(au[0])))
+	for l: Array in [[Walkway.LANDING_A, Walkway.LANDING_A_FRONT, Walkway.LANDING_A_PILLARS], [Walkway.LANDING_B, Walkway.LANDING_B_FRONT, Walkway.LANDING_B_PILLARS]]:
+		var span: Array = l[0]
+		var rooms := GROUND_AUDITORIUMS.filter(func(au: Array) -> bool: return au[0] >= span[0] and au[0] < span[1])
+		walk.landing_dressing(span, l[1], l[2], rooms)
 	for spot in walk.box_spots:
 		box_spots.append(spot)
-
-
-## True when Walkway.NORTH segment i backs raised landing A.
-func _on_landing_a(i: int) -> bool:
-	return i >= Walkway.LANDING_A[0] and i < Walkway.LANDING_A[1]
 
 
 ## A steel handrail or post from a to b (looks only).
@@ -1019,7 +1017,7 @@ func _auditorium_alcove(a: Vector2, b: Vector2, inward: Vector2, floor_y: float,
 	var lamp := a + u * d + n * (depth * 0.5)
 	Geo.deco(root, _v3(lamp, floor_y + hh - 0.01), Vector3(0.22, 0.02, 0.22), Color(1, 0.97, 0.9), 3.0)
 	Geo.light(root, _v3(lamp, floor_y + hh - 0.3), Color(1, 0.95, 0.85), 0.8, 6.0)
-	if not _on_landing_a(spec[0]):  # landing A's numbers are on its overhang (cineplex_ground.gd)
+	if not _on_landing(spec[0]):  # the landings' numbers are on their overhangs (cineplex_ground.gd)
 		_auditorium_sign(_v3(a + u * d + inward * 0.2, floor_y), _v3(inward), spec[4], false)
 	# The far end, facing back out to the lobby.
 	var end := _v3(a + u * d + n * (depth - WALL_T * 0.5 - 0.01), floor_y)
