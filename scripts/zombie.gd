@@ -65,6 +65,7 @@ var head_bone := -1
 var head_popped := false
 ## True while close enough to hit the player (plays the attack animation).
 var attacking := false
+var _was_attacking := false  ## for the attack snarl (audio), as attacking switches on
 ## The player it is going for this frame: the nearest one standing (Game.nearest_player).
 var target: Node3D = null
 ## On a joiner's device: shows the host's zombie (Net), which does the thinking. Set before adding.
@@ -282,6 +283,10 @@ func _set_flash(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	# A snarl as it starts swiping (puppets too: the host sends attacking).
+	if attacking and not _was_attacking and state != State.DEAD:
+		Game.audio.zombie_attack(self)
+	_was_attacking = attacking
 	if flash_timer > 0.0:
 		flash_timer -= delta
 		if flash_timer <= 0.0:
@@ -947,6 +952,7 @@ func _die_look(headshot: bool) -> void:
 	Game.audio.play_at("zombie_death", global_position)
 	_set_flash(false)
 	if headshot:
+		Game.audio.play_at("headshot", global_position)
 		if head_mesh:
 			head_mesh.visible = false
 		head_popped = true

@@ -179,3 +179,7 @@ export/
 
 # Kill counter server data (story 004)
 tools/kill_counter_total.json
+
+# Freesound downloads (sources for tools/cut_freesound.py; links in CREDITS.md)
+assets/audio/freesound/*
+!assets/audio/freesound/.gdignore

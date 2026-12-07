@@ -100,10 +100,14 @@ func remove_board() -> void:
 	t.tween_callback(func(): b.visible = false)
 
 
-func repair_board() -> void:
+## Puts the next board back (with a hammer blow at the window unless quiet: Carpenter fixes
+## every window at once and has its own sound).
+func repair_board(quiet := false) -> void:
 	if open or boards >= MAX_BOARDS:
 		return
 	var b := board_meshes[boards]
+	if not quiet:
+		Game.audio.board_hammer(global_position + Vector3(0, 1.0, 0))
 	b.transform = board_rest[boards]
 	b.visible = true
 	b.scale = Vector3(1, 1, 1)
@@ -116,7 +120,7 @@ func repair_board() -> void:
 
 func repair_all() -> void:
 	while not open and boards < MAX_BOARDS:
-		repair_board()
+		repair_board(true)
 
 
 ## For joiners (Net): how many boards are up.
@@ -127,8 +131,9 @@ func net_state() -> int:
 func net_apply(n: int) -> void:
 	while boards > n:
 		remove_board()
+	var quiet := n - boards > 1  # many at once is a Carpenter: no hammering
 	while boards < n and not open:
-		repair_board()
+		repair_board(quiet)
 
 
 # ---- interactable

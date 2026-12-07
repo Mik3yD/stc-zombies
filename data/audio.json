@@ -3,10 +3,24 @@
 	"gun_voices": 4,
 	"gun_pitch_variation": 0.04,
 	"death_voices": 6,
-	"spatial": {"unit_size": 6.0, "max_distance": 30.0, "pitch_variation": 0.1},
+	"spatial": {
+		"unit_size": 6.0,
+		"max_distance": 30.0,
+		"pitch_variation": 0.1
+	},
 	"groan": {
 		"_comment": "Zombie moans, cut from 'A Moaning Zombie' by kathol (freesound.org/s/58626, CC0). Each zombie gets its own voice the first time it groans: voice_sounds of these, picked at random, and a pitch between voice_pitch_min and voice_pitch_max (bosses use boss_pitch), so zombies sound like different people. A moan follows its zombie and stops when it dies.",
-		"sounds": ["zombie_groan_1", "zombie_groan_2", "zombie_groan_3", "zombie_groan_4", "zombie_groan_5", "zombie_groan_6", "zombie_groan_7", "zombie_groan_8", "zombie_groan_9"],
+		"sounds": [
+			"zombie_groan_1",
+			"zombie_groan_2",
+			"zombie_groan_3",
+			"zombie_groan_4",
+			"zombie_groan_5",
+			"zombie_groan_6",
+			"zombie_groan_7",
+			"zombie_groan_8",
+			"zombie_groan_9"
+		],
 		"voice_sounds": 2,
 		"voice_pitch_min": 0.82,
 		"voice_pitch_max": 1.18,
@@ -16,94 +30,570 @@
 		"max_voices": 3
 	},
 	"music": "music_loop",
+	"_freesound_comment": "Sounds cut from Freesound downloads (CC0, see CREDITS.md) by tools/cut_freesound.py. attack: a zombie snarls when it starts swiping at a player, in its own groan pitch, at most once every cooldown seconds per zombie, on up to voices at once. board_sounds: one plays (at the window) for each board nailed back on. downed_loop: zombies feeding, looping quietly at a downed player until they're back up. ambience: a creepy bed that loops under the music while a game is on.",
+	"attack": {
+		"sounds": [
+			"zombie_attack_1",
+			"zombie_attack_2",
+			"zombie_attack_3",
+			"zombie_attack_4"
+		],
+		"cooldown": 2.5,
+		"voices": 3
+	},
+	"board_sounds": [
+		"board_hammer_1",
+		"board_hammer_2",
+		"board_hammer_3",
+		"board_hammer_4"
+	],
+	"downed_loop": "zombies_eating",
+	"ambience": "ambience_loop",
 	"_perk_jingle_comment": "Each perk machine (once powered) waits interval_min..interval_max seconds, then plays its jingle (perk_jingle_<perk id>) with this chance, as NZ:P does. drink_delay: seconds after buying before the drinking sound.",
-	"perk_jingle": {"interval_min": 30.0, "interval_max": 60.0, "chance": 0.15, "drink_delay": 0.5},
+	"perk_jingle": {
+		"interval_min": 30.0,
+		"interval_max": 60.0,
+		"chance": 0.15,
+		"drink_delay": 0.5
+	},
 	"sounds": {
-		"gun_colt": {"file": "nzp/gun_colt.wav", "volume_db": -11.0},
-		"gun_mp5k": {"file": "nzp/gun_mp5k.wav", "volume_db": -9.0},
-		"gun_garand": {"file": "nzp/gun_garand.wav", "volume_db": -10.0},
-		"gun_stg": {"file": "nzp/gun_stg.wav", "volume_db": -9.0},
-		"gun_shotgun": {"file": "nzp/gun_shotgun.wav", "volume_db": -7.5},
-		"gun_357": {"file": "nzp/gun_357.wav", "volume_db": -9.5},
-		"gun_bar": {"file": "nzp/gun_bar.wav", "volume_db": -9.5},
-		"gun_ptrs": {"file": "nzp/gun_ptrs.wav", "volume_db": -7.5},
-		"gun_raygun": {"file": "nzp/gun_raygun.wav", "volume_db": -9.0},
-		"reload_colt_magout": {"file": "nzp/reload_colt_magout.wav", "volume_db": -9.0},
-		"reload_colt_magin": {"file": "nzp/reload_colt_magin.wav", "volume_db": -9.0},
-		"reload_colt_slide": {"file": "nzp/reload_colt_slide.wav", "volume_db": -9.0},
-		"reload_mp5k_magout": {"file": "nzp/reload_mp5k_magout.wav", "volume_db": -9.0},
-		"reload_mp5k_magin": {"file": "nzp/reload_mp5k_magin.wav", "volume_db": -9.0},
-		"reload_mp5k_slap": {"file": "nzp/reload_mp5k_slap.wav", "volume_db": -9.0},
-		"reload_shotgun_open": {"file": "nzp/reload_shotgun_open.wav", "volume_db": -9.0},
-		"reload_shotgun_out": {"file": "nzp/reload_shotgun_out.wav", "volume_db": -9.0},
-		"reload_shotgun_in": {"file": "nzp/reload_shotgun_in.wav", "volume_db": -9.0},
-		"reload_shotgun_close": {"file": "nzp/reload_shotgun_close.wav", "volume_db": -9.0},
-		"reload_shotgun_insert": {"file": "nzp/reload_shotgun_insert.wav", "volume_db": -9.0},
-		"reload_357_open": {"file": "nzp/reload_357_open.wav", "volume_db": -9.0},
-		"reload_357_out": {"file": "nzp/reload_357_out.wav", "volume_db": -9.0},
-		"reload_357_in": {"file": "nzp/reload_357_in.wav", "volume_db": -9.0},
-		"reload_357_close": {"file": "nzp/reload_357_close.wav", "volume_db": -9.0},
-		"reload_garand_clipout": {"file": "nzp/reload_garand_clipout.wav", "volume_db": -9.0},
-		"reload_garand_clipin": {"file": "nzp/reload_garand_clipin.wav", "volume_db": -9.0},
-		"reload_garand_boltrelease": {"file": "nzp/reload_garand_boltrelease.wav", "volume_db": -9.0},
-		"reload_stg_magout": {"file": "nzp/reload_stg_magout.wav", "volume_db": -9.0},
-		"reload_stg_magin": {"file": "nzp/reload_stg_magin.wav", "volume_db": -9.0},
-		"reload_stg_boltback": {"file": "nzp/reload_stg_boltback.wav", "volume_db": -9.0},
-		"reload_stg_boltrelease": {"file": "nzp/reload_stg_boltrelease.wav", "volume_db": -9.0},
-		"reload_bar_magout": {"file": "nzp/reload_bar_magout.wav", "volume_db": -9.0},
-		"reload_bar_magin": {"file": "nzp/reload_bar_magin.wav", "volume_db": -9.0},
-		"reload_bar_maghit": {"file": "nzp/reload_bar_maghit.wav", "volume_db": -9.0},
-		"reload_bolt_boltup": {"file": "nzp/reload_bolt_boltup.wav", "volume_db": -9.0},
-		"reload_bolt_boltback": {"file": "nzp/reload_bolt_boltback.wav", "volume_db": -9.0},
-		"reload_bolt_insert": {"file": "nzp/reload_bolt_insert.wav", "volume_db": -9.0},
-		"reload_bolt_boltforward": {"file": "nzp/reload_bolt_boltforward.wav", "volume_db": -9.0},
-		"reload_bolt_boltdown": {"file": "nzp/reload_bolt_boltdown.wav", "volume_db": -9.0},
-		"reload_raygun_open": {"file": "nzp/reload_raygun_open.wav", "volume_db": -9.0},
-		"reload_raygun_out": {"file": "nzp/reload_raygun_out.wav", "volume_db": -9.0},
-		"reload_raygun_in": {"file": "nzp/reload_raygun_in.wav", "volume_db": -9.0},
-		"reload_raygun_close": {"file": "nzp/reload_raygun_close.wav", "volume_db": -9.0},
-		"zombie_groan_1": {"file": "zombie_groan_1.wav", "volume_db": -4.3},
-		"zombie_groan_2": {"file": "zombie_groan_2.wav", "volume_db": 0.0},
-		"zombie_groan_3": {"file": "zombie_groan_3.wav", "volume_db": -1.2},
-		"zombie_groan_4": {"file": "zombie_groan_4.wav", "volume_db": -3.6},
-		"zombie_groan_5": {"file": "zombie_groan_5.wav", "volume_db": -3.4},
-		"zombie_groan_6": {"file": "zombie_groan_6.wav", "volume_db": -2.2},
-		"zombie_groan_7": {"file": "zombie_groan_7.wav", "volume_db": 0.0},
-		"zombie_groan_8": {"file": "zombie_groan_8.wav", "volume_db": 0.0},
-		"zombie_groan_9": {"file": "zombie_groan_9.wav", "volume_db": -0.4},
-		"zombie_death": {"file": "zombie_death.wav", "volume_db": -4.0},
-		"knife_swing": {"file": "nzp/knife_swing.wav", "volume_db": -8.0},
-		"knife_hit_wall": {"file": "nzp/knife_hit_wall.wav", "volume_db": -8.0},
-		"knife_hit_body": {"file": "nzp/knife_hit_body.wav", "volume_db": -6.0},
-		"box_open": {"file": "nzp/box_open.wav", "volume_db": -4.0},
-		"box_close": {"file": "nzp/box_close.wav", "volume_db": -6.0},
-		"box_teddy_giggle": {"file": "nzp/box_teddy_giggle.wav", "volume_db": -4.0},
-		"box_bye_bye": {"file": "nzp/box_bye_bye.wav", "volume_db": -6.0},
-		"deny_buy": {"file": "nzp/deny_buy.wav", "volume_db": -8.0},
-		"perk_vend": {"file": "nzp/perk_vend.wav", "volume_db": -6.0},
-		"perk_drink": {"file": "nzp/perk_drink.wav", "volume_db": -6.0},
-		"perk_jingle_tough_nut": {"file": "perk_jingle_tough_nut.wav", "volume_db": -10.0},
-		"perk_jingle_fast_hands": {"file": "perk_jingle_fast_hands.wav", "volume_db": -10.0},
-		"perk_jingle_rapid_fire": {"file": "perk_jingle_rapid_fire.wav", "volume_db": -10.0},
-		"perk_jingle_second_chance": {"file": "perk_jingle_second_chance.wav", "volume_db": -10.0},
-		"purchase": {"file": "purchase.wav", "volume_db": -6.0},
-		"powerup_pickup": {"file": "powerup_pickup.wav", "volume_db": -6.0},
-		"round_start": {"file": "round_start.wav", "volume_db": -4.0},
-		"game_over": {"file": "game_over.wav", "volume_db": -4.0},
-		"music_loop": {"file": "music_loop.wav", "volume_db": -16.0}
+		"gun_colt": {
+			"file": "nzp/gun_colt.wav",
+			"volume_db": -11.0
+		},
+		"gun_mp5k": {
+			"file": "nzp/gun_mp5k.wav",
+			"volume_db": -9.0
+		},
+		"gun_garand": {
+			"file": "nzp/gun_garand.wav",
+			"volume_db": -10.0
+		},
+		"gun_stg": {
+			"file": "nzp/gun_stg.wav",
+			"volume_db": -9.0
+		},
+		"gun_shotgun": {
+			"file": "nzp/gun_shotgun.wav",
+			"volume_db": -7.5
+		},
+		"gun_357": {
+			"file": "nzp/gun_357.wav",
+			"volume_db": -9.5
+		},
+		"gun_bar": {
+			"file": "nzp/gun_bar.wav",
+			"volume_db": -9.5
+		},
+		"gun_ptrs": {
+			"file": "nzp/gun_ptrs.wav",
+			"volume_db": -7.5
+		},
+		"gun_raygun": {
+			"file": "nzp/gun_raygun.wav",
+			"volume_db": -9.0
+		},
+		"reload_colt_magout": {
+			"file": "nzp/reload_colt_magout.wav",
+			"volume_db": -9.0
+		},
+		"reload_colt_magin": {
+			"file": "nzp/reload_colt_magin.wav",
+			"volume_db": -9.0
+		},
+		"reload_colt_slide": {
+			"file": "nzp/reload_colt_slide.wav",
+			"volume_db": -9.0
+		},
+		"reload_mp5k_magout": {
+			"file": "nzp/reload_mp5k_magout.wav",
+			"volume_db": -9.0
+		},
+		"reload_mp5k_magin": {
+			"file": "nzp/reload_mp5k_magin.wav",
+			"volume_db": -9.0
+		},
+		"reload_mp5k_slap": {
+			"file": "nzp/reload_mp5k_slap.wav",
+			"volume_db": -9.0
+		},
+		"reload_shotgun_open": {
+			"file": "nzp/reload_shotgun_open.wav",
+			"volume_db": -9.0
+		},
+		"reload_shotgun_out": {
+			"file": "nzp/reload_shotgun_out.wav",
+			"volume_db": -9.0
+		},
+		"reload_shotgun_in": {
+			"file": "nzp/reload_shotgun_in.wav",
+			"volume_db": -9.0
+		},
+		"reload_shotgun_close": {
+			"file": "nzp/reload_shotgun_close.wav",
+			"volume_db": -9.0
+		},
+		"reload_shotgun_insert": {
+			"file": "nzp/reload_shotgun_insert.wav",
+			"volume_db": -9.0
+		},
+		"reload_357_open": {
+			"file": "nzp/reload_357_open.wav",
+			"volume_db": -9.0
+		},
+		"reload_357_out": {
+			"file": "nzp/reload_357_out.wav",
+			"volume_db": -9.0
+		},
+		"reload_357_in": {
+			"file": "nzp/reload_357_in.wav",
+			"volume_db": -9.0
+		},
+		"reload_357_close": {
+			"file": "nzp/reload_357_close.wav",
+			"volume_db": -9.0
+		},
+		"reload_garand_clipout": {
+			"file": "nzp/reload_garand_clipout.wav",
+			"volume_db": -9.0
+		},
+		"reload_garand_clipin": {
+			"file": "nzp/reload_garand_clipin.wav",
+			"volume_db": -9.0
+		},
+		"reload_garand_boltrelease": {
+			"file": "nzp/reload_garand_boltrelease.wav",
+			"volume_db": -9.0
+		},
+		"reload_stg_magout": {
+			"file": "nzp/reload_stg_magout.wav",
+			"volume_db": -9.0
+		},
+		"reload_stg_magin": {
+			"file": "nzp/reload_stg_magin.wav",
+			"volume_db": -9.0
+		},
+		"reload_stg_boltback": {
+			"file": "nzp/reload_stg_boltback.wav",
+			"volume_db": -9.0
+		},
+		"reload_stg_boltrelease": {
+			"file": "nzp/reload_stg_boltrelease.wav",
+			"volume_db": -9.0
+		},
+		"reload_bar_magout": {
+			"file": "nzp/reload_bar_magout.wav",
+			"volume_db": -9.0
+		},
+		"reload_bar_magin": {
+			"file": "nzp/reload_bar_magin.wav",
+			"volume_db": -9.0
+		},
+		"reload_bar_maghit": {
+			"file": "nzp/reload_bar_maghit.wav",
+			"volume_db": -9.0
+		},
+		"reload_bolt_boltup": {
+			"file": "nzp/reload_bolt_boltup.wav",
+			"volume_db": -9.0
+		},
+		"reload_bolt_boltback": {
+			"file": "nzp/reload_bolt_boltback.wav",
+			"volume_db": -9.0
+		},
+		"reload_bolt_insert": {
+			"file": "nzp/reload_bolt_insert.wav",
+			"volume_db": -9.0
+		},
+		"reload_bolt_boltforward": {
+			"file": "nzp/reload_bolt_boltforward.wav",
+			"volume_db": -9.0
+		},
+		"reload_bolt_boltdown": {
+			"file": "nzp/reload_bolt_boltdown.wav",
+			"volume_db": -9.0
+		},
+		"reload_raygun_open": {
+			"file": "nzp/reload_raygun_open.wav",
+			"volume_db": -9.0
+		},
+		"reload_raygun_out": {
+			"file": "nzp/reload_raygun_out.wav",
+			"volume_db": -9.0
+		},
+		"reload_raygun_in": {
+			"file": "nzp/reload_raygun_in.wav",
+			"volume_db": -9.0
+		},
+		"reload_raygun_close": {
+			"file": "nzp/reload_raygun_close.wav",
+			"volume_db": -9.0
+		},
+		"zombie_groan_1": {
+			"file": "zombie_groan_1.wav",
+			"volume_db": -4.3
+		},
+		"zombie_groan_2": {
+			"file": "zombie_groan_2.wav",
+			"volume_db": 0.0
+		},
+		"zombie_groan_3": {
+			"file": "zombie_groan_3.wav",
+			"volume_db": -1.2
+		},
+		"zombie_groan_4": {
+			"file": "zombie_groan_4.wav",
+			"volume_db": -3.6
+		},
+		"zombie_groan_5": {
+			"file": "zombie_groan_5.wav",
+			"volume_db": -3.4
+		},
+		"zombie_groan_6": {
+			"file": "zombie_groan_6.wav",
+			"volume_db": -2.2
+		},
+		"zombie_groan_7": {
+			"file": "zombie_groan_7.wav",
+			"volume_db": 0.0
+		},
+		"zombie_groan_8": {
+			"file": "zombie_groan_8.wav",
+			"volume_db": 0.0
+		},
+		"zombie_groan_9": {
+			"file": "zombie_groan_9.wav",
+			"volume_db": -0.4
+		},
+		"zombie_death": {
+			"file": "zombie_death.wav",
+			"volume_db": -6.0
+		},
+		"knife_swing": {
+			"file": "nzp/knife_swing.wav",
+			"volume_db": -8.0
+		},
+		"knife_hit_wall": {
+			"file": "nzp/knife_hit_wall.wav",
+			"volume_db": -8.0
+		},
+		"knife_hit_body": {
+			"file": "nzp/knife_hit_body.wav",
+			"volume_db": -6.0
+		},
+		"box_open": {
+			"file": "nzp/box_open.wav",
+			"volume_db": -4.0
+		},
+		"box_close": {
+			"file": "nzp/box_close.wav",
+			"volume_db": -6.0
+		},
+		"box_teddy_giggle": {
+			"file": "nzp/box_teddy_giggle.wav",
+			"volume_db": -4.0
+		},
+		"box_bye_bye": {
+			"file": "nzp/box_bye_bye.wav",
+			"volume_db": -6.0
+		},
+		"deny_buy": {
+			"file": "nzp/deny_buy.wav",
+			"volume_db": -8.0
+		},
+		"perk_vend": {
+			"file": "nzp/perk_vend.wav",
+			"volume_db": -6.0
+		},
+		"perk_drink": {
+			"file": "nzp/perk_drink.wav",
+			"volume_db": -6.0
+		},
+		"perk_jingle_tough_nut": {
+			"file": "perk_jingle_tough_nut.wav",
+			"volume_db": -10.0
+		},
+		"perk_jingle_fast_hands": {
+			"file": "perk_jingle_fast_hands.wav",
+			"volume_db": -10.0
+		},
+		"perk_jingle_rapid_fire": {
+			"file": "perk_jingle_rapid_fire.wav",
+			"volume_db": -10.0
+		},
+		"perk_jingle_second_chance": {
+			"file": "perk_jingle_second_chance.wav",
+			"volume_db": -10.0
+		},
+		"purchase": {
+			"file": "purchase.wav",
+			"volume_db": -9.0
+		},
+		"powerup_pickup": {
+			"file": "powerup_pickup.wav",
+			"volume_db": -7.0
+		},
+		"round_start": {
+			"file": "round_start.wav",
+			"volume_db": -6.0
+		},
+		"game_over": {
+			"file": "game_over.wav",
+			"volume_db": -4.0
+		},
+		"music_loop": {
+			"file": "music_loop.wav",
+			"volume_db": -16.0
+		},
+		"zombie_attack_1": {
+			"file": "zombie_attack_1.wav",
+			"volume_db": -2.0
+		},
+		"zombie_attack_2": {
+			"file": "zombie_attack_2.wav",
+			"volume_db": -2.0
+		},
+		"zombie_attack_3": {
+			"file": "zombie_attack_3.wav",
+			"volume_db": -2.0
+		},
+		"zombie_attack_4": {
+			"file": "zombie_attack_4.wav",
+			"volume_db": -2.0
+		},
+		"board_hammer_1": {
+			"file": "board_hammer_1.wav",
+			"volume_db": -7.0
+		},
+		"board_hammer_2": {
+			"file": "board_hammer_2.wav",
+			"volume_db": -7.0
+		},
+		"board_hammer_3": {
+			"file": "board_hammer_3.wav",
+			"volume_db": -7.0
+		},
+		"board_hammer_4": {
+			"file": "board_hammer_4.wav",
+			"volume_db": -7.0
+		},
+		"headshot": {
+			"file": "headshot.wav",
+			"volume_db": -6.0
+		},
+		"player_hurt": {
+			"file": "player_hurt.wav",
+			"volume_db": -8.0
+		},
+		"zombies_eating": {
+			"file": "zombies_eating.wav",
+			"volume_db": -10.0
+		},
+		"ambience_loop": {
+			"file": "ambience_loop.wav",
+			"volume_db": -20.0
+		}
 	},
 	"_weapons_comment": "reload is a list of [NZ:P animation frame, sound], the frames NZ:P plays them on (weapon_stats.qc). They play as the reload animation passes each frame; a frame inside the shell loop (weapon_models.json reload_loop) plays once per shell. A gun with no animated model gives its own reload_frames timeline, stretched over the reload.",
 	"weapons": {
-		"m1911": {"fire": "gun_colt", "reload": [[5, "reload_colt_magout"], [12, "reload_colt_magin"], [18, "reload_colt_slide"]]},
-		"m14": {"fire": "gun_garand", "reload": [[5, "reload_garand_clipout"], [13, "reload_garand_clipin"], [15, "reload_garand_boltrelease"]]},
-		"double_barrel": {"fire": "gun_shotgun", "reload": [[6, "reload_shotgun_open"], [12, "reload_shotgun_out"], [20, "reload_shotgun_in"], [26, "reload_shotgun_close"]]},
-		"mp5": {"fire": "gun_mp5k", "reload": [[16, "reload_mp5k_magout"], [31, "reload_mp5k_magin"], [39, "reload_mp5k_slap"]]},
-		"remington": {"fire": "gun_shotgun", "reload": [[19, "reload_shotgun_insert"]]},
-		"ak47": {"fire": "gun_stg", "reload": [[15, "reload_stg_magout"], [28, "reload_stg_magin"], [37, "reload_stg_boltback"], [41, "reload_stg_boltrelease"]]},
-		"spas12": {"fire": "gun_shotgun", "reload": [[19, "reload_shotgun_insert"]]},
-		"python": {"fire": "gun_357", "reload": [[5, "reload_357_open"], [9, "reload_357_out"], [15, "reload_357_in"], [20, "reload_357_close"]]},
-		"m60": {"fire": "gun_bar", "reload": [[6, "reload_bar_magout"], [19, "reload_bar_magin"], [23, "reload_bar_maghit"]]},
-		"barrett": {"fire": "gun_ptrs", "reload": [[15, "reload_bolt_boltup"], [16, "reload_bolt_boltback"], [20, "reload_bolt_insert"], [25, "reload_bolt_boltforward"], [27, "reload_bolt_boltdown"]]},
-		"ray_gun": {"fire": "gun_raygun", "reload": [[10, "reload_raygun_open"], [19, "reload_raygun_out"], [33, "reload_raygun_in"], [41, "reload_raygun_close"]], "reload_frames": [4, 46]}
+		"m1911": {
+			"fire": "gun_colt",
+			"reload": [
+				[
+					5,
+					"reload_colt_magout"
+				],
+				[
+					12,
+					"reload_colt_magin"
+				],
+				[
+					18,
+					"reload_colt_slide"
+				]
+			]
+		},
+		"m14": {
+			"fire": "gun_garand",
+			"reload": [
+				[
+					5,
+					"reload_garand_clipout"
+				],
+				[
+					13,
+					"reload_garand_clipin"
+				],
+				[
+					15,
+					"reload_garand_boltrelease"
+				]
+			]
+		},
+		"double_barrel": {
+			"fire": "gun_shotgun",
+			"reload": [
+				[
+					6,
+					"reload_shotgun_open"
+				],
+				[
+					12,
+					"reload_shotgun_out"
+				],
+				[
+					20,
+					"reload_shotgun_in"
+				],
+				[
+					26,
+					"reload_shotgun_close"
+				]
+			]
+		},
+		"mp5": {
+			"fire": "gun_mp5k",
+			"reload": [
+				[
+					16,
+					"reload_mp5k_magout"
+				],
+				[
+					31,
+					"reload_mp5k_magin"
+				],
+				[
+					39,
+					"reload_mp5k_slap"
+				]
+			]
+		},
+		"remington": {
+			"fire": "gun_shotgun",
+			"reload": [
+				[
+					19,
+					"reload_shotgun_insert"
+				]
+			]
+		},
+		"ak47": {
+			"fire": "gun_stg",
+			"reload": [
+				[
+					15,
+					"reload_stg_magout"
+				],
+				[
+					28,
+					"reload_stg_magin"
+				],
+				[
+					37,
+					"reload_stg_boltback"
+				],
+				[
+					41,
+					"reload_stg_boltrelease"
+				]
+			]
+		},
+		"spas12": {
+			"fire": "gun_shotgun",
+			"reload": [
+				[
+					19,
+					"reload_shotgun_insert"
+				]
+			]
+		},
+		"python": {
+			"fire": "gun_357",
+			"reload": [
+				[
+					5,
+					"reload_357_open"
+				],
+				[
+					9,
+					"reload_357_out"
+				],
+				[
+					15,
+					"reload_357_in"
+				],
+				[
+					20,
+					"reload_357_close"
+				]
+			]
+		},
+		"m60": {
+			"fire": "gun_bar",
+			"reload": [
+				[
+					6,
+					"reload_bar_magout"
+				],
+				[
+					19,
+					"reload_bar_magin"
+				],
+				[
+					23,
+					"reload_bar_maghit"
+				]
+			]
+		},
+		"barrett": {
+			"fire": "gun_ptrs",
+			"reload": [
+				[
+					15,
+					"reload_bolt_boltup"
+				],
+				[
+					16,
+					"reload_bolt_boltback"
+				],
+				[
+					20,
+					"reload_bolt_insert"
+				],
+				[
+					25,
+					"reload_bolt_boltforward"
+				],
+				[
+					27,
+					"reload_bolt_boltdown"
+				]
+			]
+		},
+		"ray_gun": {
+			"fire": "gun_raygun",
+			"reload": [
+				[
+					10,
+					"reload_raygun_open"
+				],
+				[
+					19,
+					"reload_raygun_out"
+				],
+				[
+					33,
+					"reload_raygun_in"
+				],
+				[
+					41,
+					"reload_raygun_close"
+				]
+			],
+			"reload_frames": [
+				4,
+				46
+			]
+		}
 	}
 }

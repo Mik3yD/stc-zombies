@@ -967,6 +967,8 @@ func take_hit(damage: int) -> void:
 	regen_delay = float(Game.difficulty_value("regen_delay_seconds"))
 	if health <= 0.0:
 		_go_down()
+	elif is_local:
+		Game.audio.play("player_hurt")
 
 
 func _go_down() -> void:

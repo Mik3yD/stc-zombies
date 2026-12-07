@@ -35,6 +35,15 @@ var _groan_owner := {}
 var _groan_cfg: Dictionary = {}
 var _death_players: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
+## Zombie attack snarls (data/audio.json "attack").
+var _attack_cfg: Dictionary = {}
+var _attack_players: Array[AudioStreamPlayer3D] = []
+var _board_sounds: Array = []
+var _downed_loop := ""
+## Downed player -> the feeding loop playing at them.
+var _downed_players := {}
+var _ambience_name := ""
+var _ambience: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -51,6 +60,10 @@ func _ready() -> void:
 	_perk_jingle = cfg.get("perk_jingle", {})
 	_pitch_variation = cfg["spatial"]["pitch_variation"]
 	_music_name = cfg["music"]
+	_attack_cfg = cfg.get("attack", {})
+	_board_sounds = cfg.get("board_sounds", [])
+	_downed_loop = str(cfg.get("downed_loop", ""))
+	_ambience_name = str(cfg.get("ambience", ""))
 	_gun_pitch_variation = float(cfg.get("gun_pitch_variation", 0.0))
 
 	for sound_name in cfg["sounds"]:
@@ -62,12 +75,14 @@ func _ready() -> void:
 		_streams[sound_name] = load(path)
 		_volumes[sound_name] = float(entry["volume_db"])
 
-	# The imported music file carries no loop points, so loop the whole clip.
-	var music_stream := _streams.get(_music_name) as AudioStreamWAV
-	if music_stream:
-		music_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		music_stream.loop_begin = 0
-		music_stream.loop_end = int(music_stream.get_length() * music_stream.mix_rate)
+	# The imported files carry no loop points, so the loops repeat the whole clip (the cutting
+	# tool crossfades their ends into their starts).
+	for loop_name in [_music_name, _ambience_name, _downed_loop]:
+		var ls := _streams.get(loop_name) as AudioStreamWAV
+		if ls:
+			ls.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			ls.loop_begin = 0
+			ls.loop_end = int(ls.get_length() * ls.mix_rate)
 
 	for i in int(cfg["sfx_pool_size"]):
 		var p := AudioStreamPlayer.new()
@@ -81,10 +96,14 @@ func _ready() -> void:
 	_death_players = _make_pool_3d(int(cfg["death_voices"]), cfg["spatial"]["unit_size"], _max_distance)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	_ambience = AudioStreamPlayer.new()
+	add_child(_ambience)
+	_attack_players = _make_pool_3d(int(_attack_cfg.get("voices", 3)), cfg["spatial"]["unit_size"], _max_distance)
 
 
 func _process(delta: float) -> void:
 	_follow_groans()
+	_update_downed_loops()
 	if _groan_sounds.is_empty() or not Game.running or Game.is_game_over:
 		return
 	_groan_timer -= delta
@@ -133,6 +152,67 @@ func _groan(z: Node3D) -> void:
 			p.play()
 			_groan_owner[p] = z
 			return
+
+
+## Zombie z starts swiping at a player: a snarl in its own voice (its groan pitch), cutting off its
+## moan. At most one every "attack" "cooldown" seconds per zombie; dropped if every voice is busy.
+func zombie_attack(z: Node3D) -> void:
+	var sounds: Array = _attack_cfg.get("sounds", [])
+	if sounds.is_empty() or _streams.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(z.get_meta("attack_sound_at", -100000)) < int(float(_attack_cfg.get("cooldown", 2.5)) * 1000.0):
+		return
+	var sound_name: String = sounds.pick_random()
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	for p in _attack_players:
+		if not p.playing:
+			z.set_meta("attack_sound_at", now)
+			for g: AudioStreamPlayer3D in _groan_owner.keys():
+				if _groan_owner[g] == z:
+					g.stop()
+					_groan_owner.erase(g)
+			p.stream = stream
+			p.volume_db = _volumes[sound_name]
+			p.pitch_scale = float(voice_of(z)["pitch"]) * (1.0 + randf_range(-0.03, 0.03))
+			p.global_position = z.global_position
+			p.play()
+			return
+
+
+## A board nailed back over a window at pos.
+func board_hammer(pos: Vector3) -> void:
+	if not _board_sounds.is_empty():
+		play_at(_board_sounds.pick_random(), pos)
+
+
+## Zombies feeding, looping quietly at each downed player until they're back up (or out).
+func _update_downed_loops() -> void:
+	var stream := _lookup(_downed_loop) if _downed_loop != "" and not _streams.is_empty() else null
+	var want := {}
+	if stream and Game.running and not Game.is_game_over:
+		for pl: Node3D in Game.players:
+			if is_instance_valid(pl) and pl.downed and not pl.dead:
+				want[pl] = true
+	for pl in _downed_players.keys():
+		if not want.has(pl):
+			_downed_players[pl].queue_free()
+			_downed_players.erase(pl)
+	for pl: Node3D in want:
+		if not _downed_players.has(pl):
+			var p := AudioStreamPlayer3D.new()
+			p.unit_size = _unit_size
+			p.max_distance = _max_distance
+			p.stream = stream
+			p.volume_db = _volumes[_downed_loop]
+			add_child(p)
+			p.global_position = pl.global_position
+			p.play()
+			_downed_players[pl] = p
+		else:
+			_downed_players[pl].global_position = pl.global_position
 
 
 ## Moans move with their zombies, and stop when the zombie dies or is gone.
@@ -228,20 +308,26 @@ func _play_gun(sound_name: String) -> void:
 	p.play()
 
 
-## Starts the looping music bed (no-op if it is already playing).
+## Starts the looping music bed and the ambience under it (no-op for one already playing).
 func start_music() -> void:
 	var stream := _lookup(_music_name)
-	if stream == null or _music.playing:
-		return
-	_music.stream = stream
-	_music.volume_db = _volumes[_music_name]
-	_music.play()
+	if stream and not _music.playing:
+		_music.stream = stream
+		_music.volume_db = _volumes[_music_name]
+		_music.play()
+	var amb := _lookup(_ambience_name) if _ambience_name != "" and not _streams.is_empty() else null
+	if amb and not _ambience.playing:
+		_ambience.stream = amb
+		_ambience.volume_db = _volumes[_ambience_name]
+		_ambience.play()
 
 
-## Stops the music (called on game over).
+## Stops the music and the ambience (called on game over).
 func stop_music() -> void:
 	if _music:
 		_music.stop()
+	if _ambience:
+		_ambience.stop()
 
 
 func _lookup(sound_name: String) -> AudioStream:

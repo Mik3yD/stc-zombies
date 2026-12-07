@@ -10,23 +10,15 @@ const OUT_DIR := "res://assets/audio/"
 
 var _rng := RandomNumberGenerator.new()
 
-
 func _init() -> void:
+	# The moans, zombie death, purchase, power-up, round start and game over are real recordings now
+	# (tools/cut_freesound.py, CREDITS.md); only the music and perk jingles are still made here.
 	_rng.seed = 20261128  # fixed so regenerated files are identical
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 
 	# Gunshots, reload, knife, Mystery Box and perk vend/drink sounds are NZ:P recordings in
 	# assets/audio/nzp/ (see its README), not generated here.
 
-	_save("zombie_groan_1", _groan(1.0, 85.0, 0.8, 4.0, 0.25))
-	_save("zombie_groan_2", _groan(1.25, 100.0, 0.7, 5.0, 0.35))
-	_save("zombie_groan_3", _groan(0.9, 70.0, 0.85, 6.0, 0.2))
-	_save("zombie_death", _groan(0.7, 120.0, 0.3, 7.0, 0.5))
-
-	_save("purchase", _purchase())
-	_save("powerup_pickup", _powerup())
-	_save("round_start", _round_jingle())
-	_save("game_over", _game_over())
 	_save("music_loop", _music())
 	# Perk machine jingles: original tunes, one per perk (not NZ:P's, which cover another game's).
 	_save("perk_jingle_tough_nut", _perk_jingle(PERK_TOUGH_NUT, 96.0, 2, 0.55))
@@ -35,7 +27,6 @@ func _init() -> void:
 	_save("perk_jingle_second_chance", _perk_jingle(PERK_SECOND_CHANCE, 112.0, 0, 0.5))
 	print("Sounds written to ", OUT_DIR)
 	quit()
-
 
 # ---------------------------------------------------------------- building blocks
 func _gunshot(dur: float, f0: float, f1: float, noise_gain: float, brightness: float) -> PackedFloat32Array:
@@ -51,7 +42,6 @@ func _gunshot(dur: float, f0: float, f1: float, noise_gain: float, brightness: f
 		var env := minf(float(i) / (RATE * 0.002), 1.0) * pow(1.0 - k, 3.0)
 		out[i] = (sin(phase) * 0.6 + lp * noise_gain) * env
 	return out
-
 
 ## One short mechanical click: a noise burst plus a tone with a fast decay.
 ## Low raspy sawtooth with vibrato and a falling pitch. rasp 0..1 mixes in noise.
@@ -70,7 +60,6 @@ func _groan(dur: float, base: float, end_ratio: float, vib_hz: float, rasp: floa
 		out[i] = lp * minf(k / 0.15, 1.0) * minf((1.0 - k) / 0.25, 1.0)
 	return out
 
-
 ## wave: 0 sine, 1 square, 2 sawtooth. Linear attack and release avoid clicks.
 func _tone(freq: float, dur: float, wave: int, attack: float, release: float) -> PackedFloat32Array:
 	var n := int(dur * RATE)
@@ -87,7 +76,6 @@ func _tone(freq: float, dur: float, wave: int, attack: float, release: float) ->
 		out[i] = s * minf(t / attack, 1.0) * minf((dur - t) / release, 1.0)
 	return out
 
-
 ## Adds src into dst starting at at_sec, growing dst if needed.
 func _place(dst: PackedFloat32Array, src: PackedFloat32Array, at_sec: float, gain: float = 1.0) -> PackedFloat32Array:
 	var start := int(at_sec * RATE)
@@ -97,12 +85,10 @@ func _place(dst: PackedFloat32Array, src: PackedFloat32Array, at_sec: float, gai
 		dst[start + i] += src[i] * gain
 	return dst
 
-
 # ---------------------------------------------------------------- jingles and music
 func _purchase() -> PackedFloat32Array:
 	var out := _place(PackedFloat32Array(), _tone(1046.0, 0.12, 0, 0.003, 0.1), 0.0)
 	return _place(out, _tone(1568.0, 0.35, 0, 0.003, 0.3), 0.09)
-
 
 func _powerup() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -111,7 +97,6 @@ func _powerup() -> PackedFloat32Array:
 		var d := 0.3 if i == notes.size() - 1 else 0.09
 		out = _place(out, _tone(notes[i], d, 1, 0.003, 0.05), i * 0.08, 0.5)
 	return out
-
 
 ## Minor arpeggio rising over a low drone, ~1.6 s.
 func _round_jingle() -> PackedFloat32Array:
@@ -123,7 +108,6 @@ func _round_jingle() -> PackedFloat32Array:
 		out = _place(out, _tone(notes[i] * 0.5, d, 1, 0.01, d * 0.8), i * 0.28, 0.25)
 	return out
 
-
 func _game_over() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var notes := [440.0, 349.23, 329.63, 220.0]
@@ -132,7 +116,6 @@ func _game_over() -> PackedFloat32Array:
 		out = _place(out, _tone(notes[i], d, 2, 0.02, d * 0.7), i * 0.5, 0.5)
 		out = _place(out, _tone(notes[i] * 0.5, d, 0, 0.02, d * 0.7), i * 0.5)
 	return out
-
 
 ## 10 s loop: four minor chords, bass, a slow pulse and a sparse high ping.
 ## Every note fades in and out inside its own chord, so the loop point is silent.
@@ -157,7 +140,6 @@ func _music() -> PackedFloat32Array:
 		out = _place(out, _tone(chords[c][1][2] * 2.0, 0.8, 0, 0.01, 0.7), at + 1.5, 0.12)
 	return out
 
-
 ## Perk jingle tunes: [semitones from A4, start beat, beats long]; a bass note every bar follows
 ## the lowest note of that bar an octave and a fifth down.
 ## Tough Nut Cola: a slow, heavy minor march.
@@ -174,7 +156,6 @@ const PERK_RAPID_FIRE := [[-5, 0, 0.5], [-5, 0.5, 0.5], [-5, 1, 0.5], [-2, 1.5, 
 ## Second Chance Soda: a gentle, hopeful lullaby.
 const PERK_SECOND_CHANCE := [[4, 0, 1], [7, 1, 1], [9, 2, 2], [7, 4, 1], [4, 5, 1], [2, 6, 2],
 	[4, 8, 1], [9, 9, 1], [7, 10, 2]]
-
 
 ## Plays a perk tune over a bass line, with a fizz of bubbles at the end. wave: 0 sine, 1 square,
 ## 2 saw; gate is how much of each note sounds (staccato below 1).
@@ -202,7 +183,6 @@ func _perk_jingle(tune: Array, bpm: float, wave: int, gate: float) -> PackedFloa
 		out = _place(out, _bubble(f), end + i * 0.045, 0.12)
 	return out
 
-
 func _bubble(freq: float) -> PackedFloat32Array:
 	var n := int(0.05 * RATE)
 	var out := PackedFloat32Array()
@@ -213,7 +193,6 @@ func _bubble(freq: float) -> PackedFloat32Array:
 		phase += TAU * freq * (1.0 + k) / RATE
 		out[i] = sin(phase) * (1.0 - k)
 	return out
-
 
 # ---------------------------------------------------------------- output
 func _save(sound_name: String, samples: PackedFloat32Array) -> void:
