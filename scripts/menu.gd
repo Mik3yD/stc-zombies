@@ -115,14 +115,17 @@ func _show_main() -> void:
 	_view = "main"
 	_clear()
 	Game.net.stop_listening()
+	var web := OS.has_feature("web")
 	status.text = "Playing as %s
-Up to 4 players: online with a room code, or on the same Wi-Fi" % Game.comms.gamer_tag
+Up to 4 players: online with a room code%s" % [Game.comms.gamer_tag,
+		"" if web else ", or on the same Wi-Fi"]
 	_button("Play Solo", func():
 		Game.net.leave()
 		Game.restart())
 	_button("Play Online", _show_online)
-	_button("Host a Wi-Fi Game", _host)
-	_button("Join a Wi-Fi Game", _show_join)
+	if not web:  # a browser can't host or find games on the Wi-Fi (no UDP): online only
+		_button("Host a Wi-Fi Game", _host)
+		_button("Join a Wi-Fi Game", _show_join)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	buttons.add_child(row)
@@ -142,7 +145,8 @@ Up to 4 players: online with a room code, or on the same Wi-Fi" % Game.comms.gam
 		fps.text = _fps_text())
 	fps.text = _fps_text()
 	_button("Gamer Tag: %s" % Game.comms.gamer_tag, _show_tag)
-	_button("Quit", func(): get_tree().quit())
+	if not web:
+		_button("Quit", func(): get_tree().quit())
 
 
 ## Pick the gamer tag the other players see (in the lobby, the chat and over your head in game).

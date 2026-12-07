@@ -241,6 +241,7 @@ func _start_mic() -> void:
 		_mic_player = AudioStreamPlayer.new()
 		_mic_player.stream = AudioStreamMicrophone.new()
 		_mic_player.bus = MIC_BUS
+		_mic_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM  # web: bus effects need streamed audio
 		add_child(_mic_player)
 	_capture.clear_buffer()
 	_mic_player.play()
@@ -351,6 +352,7 @@ func _speaker(id: int) -> Dictionary:
 	var p := AudioStreamPlayer.new()
 	p.stream = gen
 	p.volume_db = float(cfg["voice_volume_db"])
+	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM  # web: generated audio needs streamed playback
 	add_child(p)
 	p.play()
 	var pb := p.get_stream_playback() as AudioStreamGeneratorPlayback
