@@ -1,0 +1,15 @@
+{
+	"_doc": "How hard the zombie rounds are (scripts/game.gd, zombie.gd, player.gd). zombie_damage: health a zombie's hit takes from a player (players have 100; 50 = down in 2 hits, 34 = 3 hits). zombie_health_mult: multiplies every zombie's health (normal 150 + 100 per round up to round 9, then +10% a round). zombie_count_mult: multiplies how many zombies a round has (before the co-op multiplier). spawn_interval_mult / spawn_interval_min: seconds between spawns, normally 2.0 shrinking 5% a round down to 0.4, multiplied by spawn_interval_mult and never below spawn_interval_min. regen_delay_seconds: how long after a hit a player's health starts coming back. speed_by_round: zombie pace by round; each entry covers rounds up to to_round, and a zombie sprints with chance sprint, else runs with chance run, else walks. Boss stats are in boss_rounds.json.",
+	"zombie_damage": 34,
+	"zombie_health_mult": 0.75,
+	"zombie_count_mult": 0.8,
+	"spawn_interval_mult": 1.25,
+	"spawn_interval_min": 0.6,
+	"regen_delay_seconds": 2.5,
+	"speed_by_round": [
+		{"to_round": 3, "run": 0.0, "sprint": 0.0},
+		{"to_round": 6, "run": 0.3, "sprint": 0.0},
+		{"to_round": 9, "run": 0.6, "sprint": 0.0},
+		{"to_round": 9999, "run": 1.0, "sprint": 0.2}
+	]
+}

@@ -47,7 +47,8 @@ func _process(delta: float) -> bool:
 			var p3 = mates[1]
 			var p4 = mates[2]
 			check(game.players.size() == 4, "four players joined (%d)" % game.players.size())
-			check(game.zombie_count_for(1) == 15, "round 1 has 2.5x the zombies with four (%d)" % game.zombie_count_for(1))
+			var four := int(round(game.solo_zombie_count_for(1) * 2.5))
+			check(game.zombie_count_for(1) == four, "round 1 has 2.5x the zombies with four (%d)" % game.zombie_count_for(1))
 			check(not p2.camera.current and p1.camera.current, "only the local player's camera is live")
 			check(p2.body_root != null and p1.body_root == null, "teammates have a body, the local player doesn't")
 			# Points: each player's own.

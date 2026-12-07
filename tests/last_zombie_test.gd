@@ -1,6 +1,7 @@
 extends SceneTree
-## Checks that the round's last zombie sprints: with nothing left to spawn, killing all but one
-## zombie leaves that one at sprint speed; while more are still to spawn, nobody speeds up.
+## The round's last zombie: with last_zombie_speed off ("", data/zombie_movement.json) it keeps
+## walking; with it set to sprint (the feature switched back on) the last one sprints. While more
+## are still to spawn, nobody speeds up.
 ## Run: godot --headless --path . --fixed-fps 60 -s res://tests/last_zombie_test.gd
 var fails := 0
 var step := 0
@@ -50,6 +51,13 @@ func _process(delta: float) -> bool:
 			step = 3
 		3:
 			var z = zs[2]
+			_check(z.is_last and z.speed_type == "walk", "with the last-zombie sprint off, the last one keeps walking (%s)" % z.speed_type)
+			z._move["last_zombie_speed"] = "sprint"  # switch the feature back on
+			z.is_last = false
+			step = 4
+		4:
+			var z = zs[2]
+			z._move["last_zombie_speed"] = ""
 			_check(z.is_last and z.speed_type == "sprint" and is_equal_approx(z.speed, z.SPEEDS["sprint"]) and is_equal_approx(z.agent.max_speed, z.speed),
 				"the last zombie sprints (speed %.1f, %s)" % [z.speed, z.speed_type])
 			print("DONE fails=%d" % fails)

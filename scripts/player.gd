@@ -964,7 +964,7 @@ func take_hit(damage: int) -> void:
 	if downed or invulnerable > 0.0 or Game.is_game_over or god_mode:
 		return
 	health -= damage
-	regen_delay = 3.0
+	regen_delay = float(Game.difficulty_value("regen_delay_seconds"))
 	if health <= 0.0:
 		_go_down()
 

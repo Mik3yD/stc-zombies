@@ -46,6 +46,13 @@ const COOP_DEFAULTS := {"max_players": 4, "zombie_count_mult": [1.0, 1.5, 2.0, 2
 	"revive_seconds": 4.0, "revive_health": 1.0, "respawn_points_floor": 500,
 	"colors": ["#4da6ff", "#ff5a5a", "#5aff7a", "#ffd24d"],
 	"relay_url": "wss://stc-zombies-relay.fly.dev"}
+## How hard the rounds are (zombie damage, health, numbers, spawn pace and speed); see the file.
+const DIFFICULTY_CONFIG := "res://data/difficulty_tuning.json"
+const DIFFICULTY_DEFAULTS := {"zombie_damage": 50, "zombie_health_mult": 1.0, "zombie_count_mult": 1.0,
+	"spawn_interval_mult": 1.0, "spawn_interval_min": 0.4, "regen_delay_seconds": 3.0,
+	"speed_by_round": [{"to_round": 2, "run": 0.0, "sprint": 0.0}, {"to_round": 3, "run": 0.2, "sprint": 0.0},
+		{"to_round": 6, "run": 0.55, "sprint": 0.0}, {"to_round": 9, "run": 0.85, "sprint": 0.0},
+		{"to_round": 9999, "run": 1.0, "sprint": 0.35}]}
 const START_POINTS := 500
 
 const MAX_ALIVE := 24
@@ -59,6 +66,8 @@ var player: Node3D = null
 var players: Array = []
 ## data/coop_tuning.json merged over COOP_DEFAULTS.
 var coop: Dictionary = {}
+## data/difficulty_tuning.json merged over DIFFICULTY_DEFAULTS.
+var difficulty: Dictionary = {}
 ## The local player's points. Each player keeps their own (player.points); this reads and sets the
 ## local one's, as the single-player game always did.
 var points: int:
@@ -132,6 +141,7 @@ func _ready() -> void:
 	boss_config = BossScript.load_config()
 	lower_config = _load_lower_config()
 	coop = _load_json_over(COOP_CONFIG, COOP_DEFAULTS)
+	difficulty = _load_json_over(DIFFICULTY_CONFIG, DIFFICULTY_DEFAULTS)
 	audio = AudioScript.new()
 	add_child(audio)
 	kill_counter = KillCounterScript.new()
@@ -477,43 +487,51 @@ func zombie_count_for(r: int) -> int:
 	return int(round(solo_zombie_count_for(r) * float(mults[n - 1])))
 
 
+## Zombies in round r for one player (data/difficulty_tuning.json zombie_count_mult), at least 1.
 func solo_zombie_count_for(r: int) -> int:
+	var n: int
 	match r:
-		1: return 6
-		2: return 8
-		3: return 13
-		4: return 18
-	return mini(24 + (r - 5) * 4, 150)
+		1: n = 6
+		2: n = 8
+		3: n = 13
+		4: n = 18
+		_: n = mini(24 + (r - 5) * 4, 150)
+	return maxi(1, int(round(n * float(difficulty_value("zombie_count_mult")))))
 
 
+## A zombie's health in round r (data/difficulty_tuning.json zombie_health_mult).
 func zombie_health_for(r: int) -> int:
-	if r < 10:
-		return 150 + 100 * (r - 1)
-	var h := 950.0
-	for i in range(r - 9):
-		h *= 1.1
-	return int(h)
+	var h := 150.0 + 100.0 * (r - 1)
+	if r >= 10:
+		h = 950.0
+		for i in range(r - 9):
+			h *= 1.1
+	return maxi(1, int(h * float(difficulty_value("zombie_health_mult"))))
 
 
+## Seconds between spawns this round (data/difficulty_tuning.json spawn_interval_mult / _min).
 func spawn_interval() -> float:
-	var t := maxf(0.4, 2.0 * pow(0.95, current_round - 1))
+	var t := 2.0 * pow(0.95, current_round - 1) * float(difficulty_value("spawn_interval_mult"))
+	t = maxf(float(difficulty_value("spawn_interval_min")), t)
 	if horde_active:
 		t *= float(lower_config["horde_spawn_interval_mult"])
 	return t
 
 
+## A new zombie's pace this round (data/difficulty_tuning.json speed_by_round).
 func pick_speed_type() -> String:
-	var r := current_round
 	var roll := randf()
-	if r <= 2:
-		return "walk"
-	if r == 3:
-		return "run" if roll < 0.2 else "walk"
-	if r <= 6:
-		return "run" if roll < 0.55 else "walk"
-	if r <= 9:
-		return "run" if roll < 0.85 else "walk"
-	return "sprint" if roll < 0.35 else "run"
+	for e: Dictionary in difficulty_value("speed_by_round"):
+		if current_round <= int(e["to_round"]):
+			var sprint := float(e.get("sprint", 0.0))
+			if roll < sprint:
+				return "sprint"
+			return "run" if roll < sprint + float(e.get("run", 0.0)) else "walk"
+	return "run"
+
+
+func difficulty_value(key: String) -> Variant:
+	return difficulty.get(key, DIFFICULTY_DEFAULTS[key])
 
 
 func _spawn_zombie() -> bool:

@@ -48,7 +48,7 @@ var head_mesh: MeshInstance3D
 var flash_timer := 0.0
 var groan_timer := 0.0
 ## Per-instance combat values; a boss overrides them (data/boss_rounds.json).
-var attack_damage := ATTACK_DAMAGE
+var attack_damage: int = Game.difficulty_value("zombie_damage")
 var attack_range := ATTACK_RANGE
 ## Headshot threshold for this body; a boss scales it with its size.
 var head_height := HEAD_HEIGHT
@@ -435,12 +435,15 @@ func _physics_process(delta: float) -> void:
 		_check_stuck(delta)
 
 
-## The round's last zombie (once no more are left to spawn) speeds up to last_zombie_speed.
+## The round's last zombie (once no more are left to spawn) speeds up to last_zombie_speed
+## (data/zombie_movement.json; "" leaves it at its own pace).
 func _check_last_zombie() -> void:
 	if is_last or legless or "boss_name" in self or Game.to_spawn > 0 or Game.zombies_alive != 1:
 		return
 	is_last = true
-	var fast: String = _move.get("last_zombie_speed", "sprint")
+	var fast: String = _move.get("last_zombie_speed", "")
+	if not SPEEDS.has(fast):
+		return
 	speed_type = fast
 	speed = SPEEDS.get(fast, SPEEDS["sprint"])
 	if agent:
