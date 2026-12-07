@@ -30,6 +30,9 @@ var _gun_players: Array[AudioStreamPlayer] = []
 var _gun_next := 0
 var _gun_pitch_variation := 0.0
 var _groan_players: Array[AudioStreamPlayer3D] = []
+## groan player -> the zombie whose moan it is playing (the moan follows it, and stops when it dies).
+var _groan_owner := {}
+var _groan_cfg: Dictionary = {}
 var _death_players: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
 
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_groan_sounds = cfg["groan"]["sounds"]
 	_groan_min = cfg["groan"]["interval_min"]
 	_groan_max = cfg["groan"]["interval_max"]
+	_groan_cfg = cfg["groan"]
 	_max_distance = cfg["spatial"]["max_distance"]
 	_unit_size = cfg["spatial"]["unit_size"]
 	_perk_jingle = cfg.get("perk_jingle", {})
@@ -80,6 +84,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_follow_groans()
 	if _groan_sounds.is_empty() or not Game.running or Game.is_game_over:
 		return
 	_groan_timer -= delta
@@ -92,7 +97,55 @@ func _process(delta: float) -> void:
 	var z: Node3D = zombies.pick_random()
 	if Game.player == null or z.global_position.distance_to(Game.player.global_position) > _max_distance:
 		return
-	_play_3d(_groan_players, _groan_sounds.pick_random(), z.global_position)
+	_groan(z)
+
+
+## The zombie's own voice: picked the first time it groans and kept for its life.
+## {"sounds": its voice_sounds moans, "pitch": its pitch}.
+func voice_of(z: Node3D) -> Dictionary:
+	if z.has_meta("groan_voice"):
+		return z.get_meta("groan_voice")
+	var pool := _groan_sounds.duplicate()
+	pool.shuffle()
+	var v := {"sounds": pool.slice(0, maxi(1, int(_groan_cfg.get("voice_sounds", 2)))),
+		"pitch": float(_groan_cfg.get("boss_pitch", 0.7)) if "boss_name" in z
+			else randf_range(float(_groan_cfg.get("voice_pitch_min", 0.85)), float(_groan_cfg.get("voice_pitch_max", 1.15)))}
+	z.set_meta("groan_voice", v)
+	return v
+
+
+## One moan from zombie z, in its own voice, from a free groan voice (dropped if none is free).
+## Never two at once from the same zombie.
+func _groan(z: Node3D) -> void:
+	if z in _groan_owner.values():
+		return
+	var v := voice_of(z)
+	var sound_name: String = v["sounds"].pick_random()
+	var stream := _lookup(sound_name)
+	if stream == null:
+		return
+	for p in _groan_players:
+		if not p.playing:
+			p.stream = stream
+			p.volume_db = _volumes[sound_name]
+			p.pitch_scale = float(v["pitch"]) * (1.0 + randf_range(-0.03, 0.03))
+			p.global_position = z.global_position
+			p.play()
+			_groan_owner[p] = z
+			return
+
+
+## Moans move with their zombies, and stop when the zombie dies or is gone.
+func _follow_groans() -> void:
+	for p: AudioStreamPlayer3D in _groan_owner.keys():
+		var z = _groan_owner[p]
+		if not p.playing:
+			_groan_owner.erase(p)
+		elif not is_instance_valid(z) or z.get("state") == z.State.DEAD:
+			p.stop()
+			_groan_owner.erase(p)
+		else:
+			p.global_position = z.global_position
 
 
 ## Plays a non-positional sound by its name in data/audio.json. Dropped if all voices are busy.
