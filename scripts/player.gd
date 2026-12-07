@@ -187,8 +187,14 @@ func _exit_tree() -> void:
 
 
 ## P1-P4.
+## The player's gamer tag: from the host's roster online, this device's own tag alone, else P1-P4.
 func player_name() -> String:
-	return "P%d" % (slot + 1)
+	var n := ""
+	if Game.net.is_online():
+		n = Game.net.name_of_slot(slot)
+	elif slot == 0 and Game.players.size() <= 1:
+		n = Game.comms.gamer_tag
+	return n if n != "" else "P%d" % (slot + 1)
 
 
 ## The figure teammates see: a body and head in this player's colour, a gun, and their name.
@@ -258,6 +264,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_local:
 		ctl.poll_local()
+		if Game.comms.typing:
+			ctl.clear()  # typing a chat message: the keys are words, not moves
 	if dead:
 		ctl.end_frame()
 		return

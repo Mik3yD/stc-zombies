@@ -7,7 +7,8 @@ extends SceneTree
 ## Checks: the joiner's player shows on the host and the host's zombie on the joiner; a joiner's
 ## hit is dealt by the host and pays the joiner; points the host gives arrive; a wall buy made by
 ## the joiner is charged and delivered; a zombie's hit on the joiner's player reaches the joiner;
-## the joiner goes down and the host's player revives them; a door the host opens opens for the
+## the joiner goes down and the host's player revives them; gamer tags show on both devices, chat
+## goes both ways in the lobby, a voice packet from the joiner reaches the host; a door the host opens opens for the
 ## joiner; the zombie's death and a message reach the joiner; both down is game over on both.
 ##
 ## Online (room codes, stage 6): add "relay" and the relay's address, with a relay running
@@ -32,6 +33,7 @@ var fails := 0
 var zombie: Node3D
 var wall_buy: Node
 var messages: Array = []
+var chat_sent := false
 
 
 func _initialize() -> void:
@@ -45,6 +47,7 @@ func _initialize() -> void:
 func _start() -> void:
 	game = root.get_node("/root/Game")
 	game.message.connect(func(m: String): messages.append(m))
+	game.comms.gamer_tag = "HostTag" if role == "host" else "JoinTag"  # not saved: tests leave settings alone
 	if relay:
 		game.net.connection_lost.connect(func(r: String): refused = r)
 		if role == "host":
@@ -92,6 +95,13 @@ func _process(delta: float) -> bool:
 	return false
 
 
+func _heard(who: String, text: String) -> bool:
+	for e: Dictionary in game.comms.chat_log:
+		if e["name"] == who and e["text"] == text:
+			return true
+	return false
+
+
 func _mate() -> Node3D:
 	return game.net.player_by_slot(1 if role == "host" else 0)
 
@@ -103,7 +113,11 @@ func _host() -> void:
 			var code: String = game.net.room_code()
 			check(code.length() == 4 and game.net.is_relay(), "the relay made a room (%s)" % code)
 			FileAccess.open(ROOM_FILE, FileAccess.WRITE).store_string(code)
-		if game.net.roster.size() == 2:
+		if game.net.roster.size() == 2 and game.net.name_of_slot(1) == "JoinTag" and _heard("JoinTag", "hi from join"):
+			check(true, "the joiner's gamer tag and lobby chat arrived")
+			var e: float = game.comms.mulaw_decode(game.comms.mulaw_encode(0.5))
+			check(absf(e - 0.5) < 0.02, "mu-law keeps a sample (%.3f)" % e)
+			game.comms.send_chat("hi from host")
 			game.net.start_session()
 			next()
 		return
@@ -125,8 +139,9 @@ func _host() -> void:
 				game.zombies_alive += 1
 				game.net.zombie_spawned(zombie)
 				next()
-		2:  # the joiner shoots it (30 damage)
-			if is_instance_valid(zombie) and zombie.health == 120:
+		2:  # the joiner shoots it (30 damage) and talks
+			if is_instance_valid(zombie) and zombie.health == 120 and game.comms.voice_received.get(game.net._peer_of_slot(1), 0) > 0:
+				check(true, "the joiner's voice arrived (%d packets)" % game.comms.voice_received[game.net._peer_of_slot(1)])
 				check(p2.points == 510, "the joiner's hit was dealt here and paid them (%d)" % p2.points)
 				game.add_points(2000, p2)
 				next()
@@ -191,6 +206,8 @@ func _join() -> void:
 	if relay and relay_stage < 3:
 		_join_room()
 		return
+	if not chat_sent and game.net.roster.has(game.multiplayer.get_unique_id()) and game.net.name_of_slot(0) == "HostTag":
+		chat_sent = game.comms.send_chat("hi from join")
 	if not (game.running or game.is_game_over) or game.player == null:
 		return
 	var me = game.player
@@ -203,6 +220,15 @@ func _join() -> void:
 				check(game.players.size() == 2 and me.slot == 1 and host_p.puppet, "joined as P2, the host's player is a teammate")
 				zombie = game.net.zombies.values()[0]
 				check(zombie.puppet, "the host's zombie shows here")
+				check(host_p.player_name() == "HostTag" and me.player_name() == "JoinTag",
+					"gamer tags: %s and %s" % [host_p.player_name(), me.player_name()])
+				check(_heard("HostTag", "hi from host"), "the host's lobby chat arrived")
+				# A pretend microphone: half a second of a loud tone at 48 kHz.
+				var tone := PackedVector2Array()
+				for k in 24000:
+					var v := 0.3 * sin(TAU * 300.0 * k / 48000.0)
+					tone.append(Vector2(v, v))
+				game.comms.feed_samples(tone, 48000.0, 0.5)
 				zombie.take_damage(30, false, false, me)
 				next()
 		1:

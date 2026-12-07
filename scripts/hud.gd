@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## On-screen HUD built in code: round tally, points, ammo, prompts, perks, power-ups, damage, game over.
 
+const ChatBoxScript := preload("res://scripts/chat_box.gd")
 const PERK_SHORT := {
 	"tough_nut": ["TOUGH NUT", Color(0.95, 0.25, 0.2)],
 	"fast_hands": ["FAST HANDS", Color(0.25, 0.9, 0.35)],
@@ -48,6 +49,8 @@ var game_over_round := -1
 ## Game-over buttons (for touch, and for the mouse): play again (not for a joiner) and back to the menu.
 var again_button: Button
 var menu_button: Button
+## Co-op only: chat and voice (scripts/chat_box.gd).
+var chat_box: Control = null
 
 
 func _ready() -> void:
@@ -199,6 +202,11 @@ func _ready() -> void:
 	menu_button = _game_over_button(row, "Menu", Game.to_menu)
 	if Game.touch_mode:
 		_touch_layout()
+	if Game.net.is_online():
+		# Co-op: chat and voice. Buttons along the top, recent messages down the left side.
+		chat_box = ChatBoxScript.new(true)
+		chat_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		root.add_child(chat_box)
 
 	Game.points_changed.connect(_on_points)
 	Game.round_changed.connect(_on_round)

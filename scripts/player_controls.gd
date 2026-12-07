@@ -46,6 +46,13 @@ func release(action: String) -> void:
 	held[action] = false
 
 
+## Nothing held or pressed (this frame's input is ignored).
+func clear() -> void:
+	move = Vector2.ZERO
+	held.clear()
+	pressed.clear()
+
+
 ## For controls set from outside: the presses have been read; clear them for the next frame.
 func end_frame() -> void:
 	pressed.clear()

@@ -1,8 +1,10 @@
 extends Control
-## Start menu: play alone, host a game on the Wi-Fi or join one, or play online with a room code
+## Start menu: pick a gamer tag (first time, or the Gamer Tag button), play alone, host a game on the Wi-Fi or join one, or play online with a room code
 ## (production/multiplayer-plan.md).
 ## Joiners see the games announced on their Wi-Fi and tap one; typing the host's address is the
 ## fallback for networks that block the announcement.
+
+const ChatBoxScript := preload("res://scripts/chat_box.gd")
 
 var title: Label
 var status: Label
@@ -10,6 +12,10 @@ var buttons: VBoxContainer
 var games_box: VBoxContainer
 var ip_field: LineEdit
 var code_field: LineEdit
+var tag_field: LineEdit
+## The lobby's chat and voice panel (scripts/chat_box.gd), shown once we're in a lobby.
+var chat: Control
+var col: VBoxContainer
 var _view := "main"
 
 
@@ -21,10 +27,9 @@ func _ready() -> void:
 	bg.color = Color(0.05, 0.02, 0.04)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_CENTER)
+	col = VBoxContainer.new()
 	col.custom_minimum_size = Vector2(520, 0)
-	col.position = Vector2(-260, -320)
+	_place_col(false)
 	col.add_theme_constant_override("separation", 14)
 	add_child(col)
 	title = _label(col, "STC ZOMBIES", 64, Color(0.8, 0.08, 0.08))
@@ -35,6 +40,17 @@ func _ready() -> void:
 	games_box = VBoxContainer.new()
 	games_box.add_theme_constant_override("separation", 8)
 	col.add_child(games_box)
+	chat = ChatBoxScript.new(false)
+	chat.anchor_left = 0.5
+	chat.anchor_right = 1.0
+	chat.anchor_top = 0.0
+	chat.anchor_bottom = 1.0
+	chat.offset_left = 10
+	chat.offset_top = 30
+	chat.offset_right = -30
+	chat.offset_bottom = -30
+	chat.visible = false
+	add_child(chat)
 	Game.net.lobby_changed.connect(_refresh)
 	Game.net.games_found.connect(_on_games)
 	Game.net.connection_lost.connect(func(reason: String):
@@ -44,7 +60,22 @@ func _ready() -> void:
 		_refresh()  # back from a game with the lobby still up
 	else:
 		Game.net.leave()
-		_show_main()
+		if Game.comms.gamer_tag == "":
+			_show_tag()
+		else:
+			_show_main()
+
+
+## The menu column: in the middle, or on the left in the lobby (the chat takes the right side).
+func _place_col(lobby: bool) -> void:
+	col.anchor_left = 0.25 if lobby else 0.5
+	col.anchor_right = col.anchor_left
+	col.anchor_top = 0.5
+	col.anchor_bottom = 0.5
+	col.offset_left = -260
+	col.offset_right = 260
+	col.offset_top = -320
+	col.offset_bottom = -320
 
 
 func _label(parent: Node, text: String, size: int, color: Color) -> Label:
@@ -75,13 +106,17 @@ func _clear() -> void:
 		c.queue_free()
 	ip_field = null
 	code_field = null
+	tag_field = null
+	chat.visible = false
+	_place_col(false)
 
 
 func _show_main() -> void:
 	_view = "main"
 	_clear()
 	Game.net.stop_listening()
-	status.text = "Up to 4 players: online with a room code, or on the same Wi-Fi"
+	status.text = "Playing as %s
+Up to 4 players: online with a room code, or on the same Wi-Fi" % Game.comms.gamer_tag
 	_button("Play Solo", func():
 		Game.net.leave()
 		Game.restart())
@@ -106,7 +141,35 @@ func _show_main() -> void:
 		Game.set_show_fps(not Game.show_fps)
 		fps.text = _fps_text())
 	fps.text = _fps_text()
+	_button("Gamer Tag: %s" % Game.comms.gamer_tag, _show_tag)
 	_button("Quit", func(): get_tree().quit())
+
+
+## Pick the gamer tag the other players see (in the lobby, the chat and over your head in game).
+func _show_tag() -> void:
+	_view = "tag"
+	_clear()
+	status.text = "Choose your gamer tag"
+	tag_field = LineEdit.new()
+	tag_field.placeholder_text = "Gamer tag"
+	tag_field.text = Game.comms.gamer_tag
+	tag_field.max_length = int(Game.comms.cfg["tag_max"])
+	tag_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_field.custom_minimum_size = Vector2(0, 64)
+	tag_field.add_theme_font_size_override("font_size", 32)
+	tag_field.text_submitted.connect(func(_t: String): _save_tag())
+	buttons.add_child(tag_field)
+	_button("Save", _save_tag)
+	if Game.comms.gamer_tag != "":
+		_button("Back", _show_main)
+	tag_field.grab_focus.call_deferred()
+
+
+func _save_tag() -> void:
+	if tag_field == null or Game.comms.set_gamer_tag(tag_field.text) == "":
+		status.text = "Type a gamer tag first"
+		return
+	_show_main()
 
 
 func _quality_text() -> String:
@@ -224,11 +287,13 @@ func _refresh() -> void:
 		return
 	_view = "lobby"
 	_clear()
+	chat.visible = true
+	_place_col(true)
 	var names: Array = []
 	var slots: Array = Game.net.roster.values().map(func(e): return int(e["slot"]))
 	slots.sort()
 	for s: int in slots:
-		names.append("P%d%s" % [s + 1, " (you)" if s == Game.net.my_slot else ""])
+		names.append("%s%s" % [Game.net.name_of_slot(s), " (you)" if s == Game.net.my_slot else ""])
 	if Game.net.is_host() and Game.net.is_relay():
 		var code: String = Game.net.room_code()
 		if code == "":

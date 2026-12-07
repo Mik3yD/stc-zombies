@@ -26,6 +26,7 @@ const BossScript := preload("res://scripts/boss.gd")
 const LevelBuilder := preload("res://scripts/level_builder.gd")
 const KillCounterScript := preload("res://scripts/kill_counter.gd")
 const NetScript := preload("res://scripts/net.gd")
+const CommsScript := preload("res://scripts/comms.gd")
 const MAIN_SCENE := "res://scenes/main.tscn"
 const MENU_SCENE := "res://scenes/menu.tscn"
 ## Flooded lower level tuning (story 003). Keys:
@@ -104,6 +105,8 @@ var horde_active := false
 var kill_counter: KillCounterScript = null
 ## Wi-Fi co-op (net.gd); a child of this autoload. Offline unless a game was hosted or joined.
 var net: NetScript = null
+## Gamer tag, text chat and voice chat (comms.gd); a child of this autoload.
+var comms: CommsScript = null
 ## A debug cheat was used this run: the run's kills are not reported to the community counter.
 var cheats_used := false
 ## Debug cheat (F6): every zombie stands still and harmless, none spawn and the round waits.
@@ -136,6 +139,9 @@ func _ready() -> void:
 	net = NetScript.new()
 	net.name = "Net"
 	add_child(net)
+	comms = CommsScript.new()
+	comms.name = "Comms"
+	add_child(comms)
 	kill_counter.unlock_reached.connect(func():
 		if running:
 			unlock_lower_level()

@@ -24,7 +24,7 @@ const RelayPeerScript := preload("res://scripts/relay_peer.gd")
 const PORT := 24680
 const BEACON_PORT := 24681
 ## A joiner running a different version of these messages can't join.
-const PROTOCOL := 1
+const PROTOCOL := 2
 const SNAPSHOT_HZ := 20.0
 ## How often the host checks the interactables for changes to send.
 const OBJECT_HZ := 6.0
@@ -69,6 +69,7 @@ var _hold_target := -1
 var _hold_acc := 0.0
 var _hold_timer := 0.0
 var _room_shown := ""  ## the room code the lobby last showed (online host)
+var _tag_sent := false  ## joiner: our gamer tag has gone to the host
 
 
 func _ready() -> void:
@@ -112,9 +113,27 @@ func _slot_of_peer(id: int) -> int:
 	return int(roster[id]["slot"]) if roster.has(id) else -1
 
 
+## The gamer tag of the player on peer id ("" if there's no such player).
+func name_of_peer(id: int) -> String:
+	if not roster.has(id):
+		return ""
+	var n := str(roster[id].get("name", ""))
+	return n if n != "" else "P%d" % (int(roster[id]["slot"]) + 1)
+
+
+## The gamer tag of the player in join slot s ("" if nobody has that slot).
+func name_of_slot(s: int) -> String:
+	return name_of_peer(_peer_of_slot(s))
+
+
+## This device's gamer tag, or P1 if none was picked.
+static func _my_tag() -> String:
+	return Game.comms.gamer_tag if Game.comms and Game.comms.gamer_tag != "" else "P1"
+
+
 # ---------------------------------------------------------------- lobby
 ## Starts hosting on the Wi-Fi and announcing the game. OK, or the error.
-func host_game(player_name := "P1") -> Error:
+func host_game(player_name := "") -> Error:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, int(Game.coop_value("max_players")) - 1)
@@ -123,7 +142,7 @@ func host_game(player_name := "P1") -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	my_slot = 0
-	roster = {1: {"slot": 0, "name": player_name}}
+	roster = {1: {"slot": 0, "name": player_name if player_name != "" else _my_tag()}}
 	_beacon = PacketPeerUDP.new()
 	_beacon.set_broadcast_enabled(true)
 	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
@@ -133,7 +152,7 @@ func host_game(player_name := "P1") -> Error:
 
 ## Starts an online game: asks the relay server for a room. lobby_changed fires when the room code
 ## (room_code()) is ready; connection_lost if the server can't be reached. OK, or the error.
-func host_online(player_name := "P1") -> Error:
+func host_online(player_name := "") -> Error:
 	leave()
 	var peer = RelayPeerScript.new()
 	var err: Error = peer.create_room(relay_url(), int(Game.coop_value("max_players")))
@@ -142,7 +161,7 @@ func host_online(player_name := "P1") -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	my_slot = 0
-	roster = {1: {"slot": 0, "name": player_name}}
+	roster = {1: {"slot": 0, "name": player_name if player_name != "" else _my_tag()}}
 	_room_shown = ""
 	lobby_changed.emit()
 	return OK
@@ -233,6 +252,7 @@ func leave() -> void:
 	roster = {}
 	in_session = false
 	_ready_peers = {}
+	_tag_sent = false
 	if _beacon:
 		_beacon.close()
 		_beacon = null
@@ -313,6 +333,21 @@ func _lobby(r: Dictionary, protocol: int) -> void:
 		return
 	roster = r
 	my_slot = _slot_of_peer(multiplayer.get_unique_id())
+	if not _tag_sent and roster.has(multiplayer.get_unique_id()):
+		_tag_sent = true
+		_set_tag.rpc_id(1, _my_tag())
+	lobby_changed.emit()
+
+
+## A joiner tells the host its gamer tag; the host puts it in the roster everyone sees.
+@rpc("any_peer", "call_remote", "reliable")
+func _set_tag(t: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or in_session or not roster.has(id):
+		return
+	var tag: String = Game.comms.clean_tag(t, int(Game.comms.cfg["tag_max"]))
+	roster[id]["name"] = tag if tag != "" else "P%d" % (int(roster[id]["slot"]) + 1)
+	_lobby.rpc(roster, PROTOCOL)
 	lobby_changed.emit()
 
 

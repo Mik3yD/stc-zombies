@@ -1,0 +1,13 @@
+{
+	"_doc": "Gamer tags, text chat and open voice chat (scripts/comms.gd). tag_max: longest gamer tag. chat_max: longest chat message. chat_keep: messages kept in the log. chat_fade_seconds: how long a message stays on the in-game screen. voice_rate: samples per second sent (8000 is phone-call quality, about 8 KB/s per talker). packet_ms: audio per voice packet. vad_threshold: how loud (RMS, 0-1) the mic must be before it sends anything, so silence and room hum aren't sent; raise it if background noise keeps the mic open. vad_hold_seconds: how long it keeps sending after you stop talking. prebuffer_ms: silence played before a talker's first packet, to ride out network jitter. voice_volume_db: loudness of other players' voices.",
+	"tag_max": 16,
+	"chat_max": 120,
+	"chat_keep": 50,
+	"chat_fade_seconds": 10.0,
+	"voice_rate": 8000,
+	"packet_ms": 40,
+	"vad_threshold": 0.015,
+	"vad_hold_seconds": 0.4,
+	"prebuffer_ms": 120,
+	"voice_volume_db": 2.0
+}

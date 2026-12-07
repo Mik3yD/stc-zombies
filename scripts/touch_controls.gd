@@ -87,8 +87,19 @@ func _input(event: InputEvent) -> void:
 		_touch_drag(event.index, event.position, event.relative)
 
 
+## True if pos is on an on-screen button or text line of the HUD (chat, mic): those take the
+## touch, not the move stick or the look drag.
+func _on_ui(pos: Vector2) -> bool:
+	for c: Node in get_tree().get_nodes_in_group("touch_ui"):
+		if c is Control and c.is_visible_in_tree() and c.get_global_rect().has_point(pos):
+			return true
+	return false
+
+
 func _touch_down(i: int, pos: Vector2) -> void:
 	_touch_up(i)
+	if _on_ui(pos):
+		return
 	var b := button_at(pos)
 	if not b.is_empty():
 		var action: String = b["action"]
