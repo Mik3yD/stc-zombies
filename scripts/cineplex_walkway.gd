@@ -442,7 +442,8 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	var a := _at(top + lo, 0.0)
 	var b := _at(top + lo + h * run, GROUND_Y)
 	var mid := (a + b) * 0.5
-	_box(Vector3(1.35, 0.7, length), steel, mid - up * 0.45, basis)  # truss
+	# The truss: as wide as the ramp's solid under the down escalator, which is open underneath.
+	_box(Vector3(1.35 if stairs else 2.3, 0.7, length), steel, mid - up * 0.45, basis)
 	# The running part (escalator.gd): its steps travel once the power is on, the up one (beside
 	# the stairs) from the bottom to the top and the down one from the top to the bottom, and its
 	# belt carries whoever stands on the treads.
@@ -488,7 +489,7 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		# Steel skirt panels along the foot of the glass, inside.
 		_box(Vector3(0.02, 0.22, length), steel, mid + off * 0.93 + up * 0.13, basis)
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
-	# The down escalator's ramp is wider than it looks (2.3 m, out under its cladding) so the walkable
+	# The down escalator's ramp is wider than it looks (2.3 m, out to its truss's edges) so the walkable
 	# strip left between its walls, less the agent radius each side, is 1.3 m (five navmesh cells)
 	# and not four: at four, a small shift in the navmesh grid (any change to the stage's extent)
 	# cut it off from the walkway at its top and zombies stopped using it.
@@ -502,24 +503,14 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 	if not stairs:
 		_solid(Vector3(0.1, 2.4, length), mid - lat3 * wall_off + up * 1.0, basis)
 	if not stairs:
-		# Clad its sides in steel panels from the floor up to a straight edge just above the steps, and
-		# fill underneath, so it reads as one solid flight with nothing open below it.
-		var clad := _m(Color(0.6, 0.61, 0.66), 0.03, 0.35, 0.45).duplicate() as StandardMaterial3D
-		clad.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Open underneath, so players walk under it where there is headroom (Mikey's screenshot,
+		# 2026-12-12): no panels or fill below it, just the steel truss under its steps and a steel
+		# trim along each side's straight top edge. The ramp's own solid keeps anyone from coming up
+		# through it from below.
 		var on := func(t: float, s: float, dy: float) -> Vector3:
 			return _at(top + lo + lat * s + h * t, -t * rise / run + dy)
 		for s: float in [-0.8, 0.8]:
-			_quad([_at(top + lo + lat * s, GROUND_Y), on.call(0.0, s, 0.22), on.call(run, s, 0.22), _at(top + lo + lat * s + h * run, GROUND_Y)], clad)
 			_rod(on.call(0.0, s, 0.22), on.call(run, s, 0.22), 0.025, _m(CineRail.C_STEEL, 0.12, 0.5, 0.3))
-		_quad([_at(top + lo - lat * 0.8, GROUND_Y), _at(top + lo - lat * 0.8, 0.0), _at(top + lo + lat * 0.8, 0.0), _at(top + lo + lat * 0.8, GROUND_Y)], clad)
-		var t_end := (rise - 0.3) * run / rise
-		var pts := PackedVector3Array()
-		for s: float in [-0.8, 0.8]:
-			pts.append(_at(top + lo + lat * s, GROUND_Y))
-			pts.append(on.call(0.0, s, -0.25))
-			pts.append(_at(top + lo + lat * s + h * t_end, GROUND_Y))
-			pts.append(on.call(t_end, s, -0.25))
-		_solid_hull(pts)
 		var land := top + lo - h * 1.2
 		_box(Vector3(2.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
 		_box(Vector3(2.5, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))

@@ -32,6 +32,7 @@ const SPOTS := {
 	"lobby where landing A used to be": Vector3(11.0, -5.5, 65.5),
 	"arcade, at its back wall": Vector3(25.0, -5.5, 47.6),
 	"under the walkway beside the down escalator": Vector3(18.3, -5.5, 43.6),
+	"under the down escalator": Vector3(14.5, -5.5, 45.1),
 	"lobby below landing B, by the stairs": Vector3(-7.0, -5.5, 61.5),
 	"front hall by the box office": Vector3(-11.5, -5.5, 66.0),
 	"snack bar bay under the walkway": Vector3(6.0, -5.5, 39.6),
