@@ -1307,14 +1307,19 @@ func _cafe() -> void:
 ## racers with seats, ticket games) in bright colours, and over its open front a black fascia with
 ## a big lit yellow-and-white sign; a silver pillar under the walkway's edge towards its east end.
 func _arcade() -> void:
-	var g0: Vector2 = LOBBY_SOUTH[ARCADE[0]]
-	var c: Vector2 = LOBBY_SOUTH[ARCADE[0] + 1]
-	var d: Vector2 = LOBBY_SOUTH[ARCADE[0] + 2]
-	var g1: Vector2 = LOBBY_SOUTH[ARCADE[1]]
-	var floor_poly := PackedVector2Array([g0, c, d, g1])
+	var floor_poly := PackedVector2Array()
+	for i in range(ARCADE[0], ARCADE[1] + 1):
+		floor_poly.append(LOBBY_SOUTH[i])
 	_flat_floor_look(floor_poly, GROUND_Y + 0.01, CineTex.stripe_carpet())
+	# The cabinets line its longest back wall; the sign hangs over its east end (ARCADE_SIGN).
+	var c: Vector2 = LOBBY_SOUTH[ARCADE[0] + 3]
+	var d: Vector2 = LOBBY_SOUTH[ARCADE[0] + 4]
+	var g0: Vector2 = ARCADE_SIGN[0]
+	var g1: Vector2 = ARCADE_SIGN[1]
 	var u := (d - c).normalized()
-	var out := (g0 - c).normalized()
+	var out := u.orthogonal()  # off the back wall, into the arcade
+	if not Geometry2D.is_point_in_polygon((c + d) * 0.5 + out * 0.5, floor_poly):
+		out = -out
 	var face := _facing(out)
 	# Cabinets along the back wall, facing out, and a pair of racers.
 	var rng := RandomNumberGenerator.new()
@@ -1331,24 +1336,27 @@ func _arcade() -> void:
 	# The fascia and the sign over the open front, and the pillar midway.
 	var fm := (g0 + g1) * 0.5
 	var fu := (g1 - g0).normalized()
-	var fb := _facing(-out)
+	var fn := (g1 - g0).normalized().orthogonal()  # the sign faces the lobby, off the railing's line
+	if fn.dot(out) < 0.0:
+		fn = -fn
+	var fb := _facing(-fn)
 	var fw := g0.distance_to(g1) + 0.3
 	_box(Vector3(fw, 1.5, 0.3), _m(Color(0.07, 0.07, 0.08)), _at(fm, GROUND_Y + 4.25), fb)
 	for k in 14:  # grey graffiti-ish strokes along the fascia
-		var q := fm + fu * rng.randf_range(-fw * 0.45, fw * 0.45) + out * 0.16
-		_box(Vector3(rng.randf_range(0.2, 0.7), 0.06, 0.01), _m(Color(0.5, 0.5, 0.52), 0.15), _at(q, GROUND_Y + rng.randf_range(3.7, 4.8)), _facing(-out) * Basis(Vector3.FORWARD, rng.randf_range(-0.8, 0.8)))
-	var lb := _facing(out) * Basis(Vector3.UP, PI)
+		var q := fm + fu * rng.randf_range(-fw * 0.45, fw * 0.45) + fn * 0.16
+		_box(Vector3(rng.randf_range(0.2, 0.7), 0.06, 0.01), _m(Color(0.5, 0.5, 0.52), 0.15), _at(q, GROUND_Y + rng.randf_range(3.7, 4.8)), _facing(-fn) * Basis(Vector3.FORWARD, rng.randf_range(-0.8, 0.8)))
+	var lb := _facing(fn) * Basis(Vector3.UP, PI)
 	var x := Geo._number_label("GAME", 120, Color(1.0, 0.92, 0.15), 6)
 	x.font = null
 	x.outline_modulate = Color(0.2, 0.18, 0.0)
-	x.transform = Transform3D(lb, _at(fm + out * 0.2 - fu * 1.25, GROUND_Y + 4.3))
+	x.transform = Transform3D(lb, _at(fm + fn * 0.2 - fu * 1.25, GROUND_Y + 4.3))
 	root.add_child(x)
 	var z := Geo._number_label("ZONE", 120, Color(1, 1, 1), 6)
 	z.font = null
 	z.outline_modulate = Color(0.25, 0.25, 0.28)
-	z.transform = Transform3D(lb, _at(fm + out * 0.2 + fu * 1.3, GROUND_Y + 4.3))
+	z.transform = Transform3D(lb, _at(fm + fn * 0.2 + fu * 1.3, GROUND_Y + 4.3))
 	root.add_child(z)
-	_label("ENTERTAINMENT CENTRE", _at(fm + out * 0.2, GROUND_Y + 3.75), 22, Color(1.0, 0.92, 0.15), _facing(out), 0)
+	_label("ENTERTAINMENT CENTRE", _at(fm + fn * 0.2, GROUND_Y + 3.75), 22, Color(1.0, 0.92, 0.15), _facing(fn), 0)
 	_pillar(fm + fu * 3.0, _m(C_SILVER, 0.08, 0.7, 0.25))  # clear of the sign's letters
 	Geo.light(root, _at((c + d) * 0.5 + out * 2.5, GROUND_Y + 3.5), Color(0.7, 0.6, 1.0), 1.2, 8.0)
 

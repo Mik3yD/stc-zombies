@@ -78,6 +78,8 @@ const SHOTS := [
 	["71_front_terrace", Vector3(-4.0, -4.0, 66.5), Vector3(-17.0, -3.8, 66.0)],
 	["73_landing_a_moved", Vector3(4.0, -4.0, 55.0), Vector3(14.0, -3.5, 68.0)],
 	["74_landing_a_east", Vector3(22.0, -4.0, 56.0), Vector3(12.0, -3.5, 68.0)],
+	["75_arcade_open", Vector3(14.0, -4.0, 50.0), Vector3(25.0, -3.8, 46.0)],
+	["76_arcade_to_escalator", Vector3(27.0, -4.0, 49.0), Vector3(16.0, -3.5, 44.0)],
 ]
 var t := 0.0
 var out_dir := ""

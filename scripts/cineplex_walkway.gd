@@ -84,15 +84,20 @@ const LOBBY_SOUTH := [
 	Vector2(-4.7, 48.9), Vector2(-4.7, 44.22), Vector2(-1.75, 40.07), Vector2(1.1, 42.1),
 	Vector2(1.1, 37.1), Vector2(5.6, 35.5), Vector2(11.5, 36.0),
 	Vector2(11.5, 41.0), Vector2(13.49, 38.0), Vector2(17.26, 40.5),
-	Vector2(15.27, 43.5), Vector2(23.44, 52.95), Vector2(25.31, 48.31), Vector2(30.22, 50.28),
-	Vector2(30.44, 55.77),
+	Vector2(15.27, 43.5), Vector2(17.75, 41.86), Vector2(19.11, 43.11), Vector2(22.75, 45.61),
+	Vector2(28.43, 46.97), Vector2(30.22, 50.28), Vector2(30.44, 55.77),
 ]
 ## The cafe opened up under the walkway beside the down escalator's top (Mikey's photos): LOBBY_SOUTH
 ## from this index to that one (its west side, back wall and east side); its open front is the
 ## railing's line from the first point to the last.
 const CAFE := [11, 14]
 ## The arcade opened up under the walkway's east end, below auditoriums 11 and 12 (photo): likewise.
-const ARCADE := [15, 18]
+## Its back walls stand well back under the walkway, from beside the down escalator round to the
+## outer wall, so it runs open under the railing all the way from the cafe (Mikey's markup,
+## 2026-12-12); the first piece, back from the cafe's corner, closes off the wedge behind the cafe.
+const ARCADE := [14, 20]
+## Where the arcade's sign hangs: along the railing's line over its east end, where it first opened.
+const ARCADE_SIGN := [Vector2(23.44, 52.95), Vector2(30.44, 55.77)]
 ## The alcove under the walkway between the stairs and the snack bar, from Mikey's photo of that
 ## corner: LOBBY_SOUTH from this index to that one, its back wall 3.5 m in under the walkway (parallel
 ## to the railing), cream, with a staff door and a drinking fountain; its east side (the last
@@ -116,7 +121,7 @@ const ESC_UP_HEADING := Vector2(-0.12, 0.99)
 const ESC_DOWN_TOP := Vector2(13.35, 42.15)
 const ESC_DOWN_HEADING := Vector2(0.64, 0.77)
 ## Silver pillars standing at the atrium edge (from the photos at C, D, E and K).
-const PILLARS := [Vector2(15.2, 43.3), Vector2(1.1, 42.1), Vector2(23.3, 52.9), Vector2(-10.7, 50.3)]
+const PILLARS := [Vector2(15.2, 43.3), Vector2(1.1, 42.1), Vector2(23.3, 52.9), Vector2(-10.7, 50.3), Vector2(19.6, 47.3)]
 const C_SILVER := Color(0.72, 0.74, 0.78)
 const C_UNDERSIDE := Color(0.16, 0.12, 0.17)  ## the walkway's underside, seen from the ground floor
 ## What clearing the debris at an escalator top costs; it opens the ground floor.
@@ -483,12 +488,16 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 		# Steel skirt panels along the foot of the glass, inside.
 		_box(Vector3(0.02, 0.22, length), steel, mid + off * 0.93 + up * 0.13, basis)
 	_box(Vector3(1.3, 0.05, 1.6), steel, _at(top + lo + h * (run + 0.8), GROUND_Y + 0.02), _facing(h))
-	_ramp(a, b, 2.0, up, basis)
+	# The down escalator's ramp is wider than it looks (2.3 m, out under its cladding) so the walkable
+	# strip left between its walls, less the agent radius each side, is 1.3 m (five navmesh cells)
+	# and not four: at four, a small shift in the navmesh grid (any change to the stage's extent)
+	# cut it off from the walkway at its top and zombies stopped using it.
+	_ramp(a, b, 2.0 if stairs else 2.3, up, basis)
 	var lat3 := Vector3(lat.x, 0, lat.y)
-	# The down escalator has walls on both sides: they stand just outside its ramp's edges (1.05).
+	# The down escalator has walls on both sides: they stand just outside its ramp's edges (1.2).
 	# Any further in and the strip between them is too narrow on the slope for the navmesh, and
 	# zombies never use it.
-	var wall_off := 0.72 if stairs else 1.05
+	var wall_off := 0.72 if stairs else 1.2
 	_solid(Vector3(0.1, 2.4, length), mid + lat3 * wall_off + up * 1.0, basis)
 	if not stairs:
 		_solid(Vector3(0.1, 2.4, length), mid - lat3 * wall_off + up * 1.0, basis)
@@ -512,16 +521,19 @@ func _escalator(top: Vector2, heading: Vector2, stairs: bool) -> void:
 			pts.append(on.call(t_end, s, -0.25))
 		_solid_hull(pts)
 		var land := top + lo - h * 1.2
-		_box(Vector3(1.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
-		_box(Vector3(1.6, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
-		_solid(Vector3(2.0, 0.2, 2.4), _at(land, -0.1), _facing(h))
+		_box(Vector3(2.4, 0.06, 2.4), steel, _at(land, -0.03), _facing(h))
+		_box(Vector3(2.5, 0.4, 2.4), steel, _at(land, -0.26), _facing(h))
+		_solid(Vector3(2.4, 0.2, 2.4), _at(land, -0.1), _facing(h))
 		# The landing sits out over the atrium: gold railing along its outer side, up to the
-		# escalator's glass, and across its far end out to the walkway's railing.
+		# escalator's glass, and across its far end out to the walkway's railing. The railing and the
+		# post on the far side stand as wide apart as the ramp's walls: any closer and the navmesh's
+		# strip across the top, less the agent radius each side, is under 1 m and a small shift in its
+		# grid cuts the escalator off from the walkway.
 		var c := top + lo
-		_gold_rail(c + lat * 0.8 - h * 2.4, c + lat * 0.8)
-		_gold_rail(c - lat * 0.2 - h * 2.4, c + lat * 0.8 - h * 2.4)
+		_gold_rail(c + lat * 1.2 - h * 2.4, c + lat * 1.2)
+		_gold_rail(c - lat * 0.2 - h * 2.4, c + lat * 1.2 - h * 2.4)
 		# Close the slot between the escalator's side and the walkway railing at the escalator's top.
-		_solid(Vector3(0.45, 2.2, 0.15), _at(c - lat * 1.13, 1.1), _facing(h))
+		_solid(Vector3(0.45, 2.2, 0.15), _at(c - lat * 1.28, 1.1), _facing(h))
 	if stairs:
 		# Carpeted stairs beside it, as in the photos at A and B: solid steps down to the floor, cream
 		# side panels with a stainless band along their straight top edge (above the nosings), and the
