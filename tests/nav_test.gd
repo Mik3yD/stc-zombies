@@ -29,7 +29,10 @@ const SPOTS := {
 	"lobby by the mall entrance": Vector3(28.0, -5.5, 59.0),
 	"lobby's corner under the walkway": Vector3(27.5, -5.5, 55.0),
 	"lobby below landing A": Vector3(14.0, -5.5, 60.0),
+	"lobby where landing A used to be": Vector3(11.0, -5.5, 65.5),
 	"lobby below landing B, by the stairs": Vector3(-7.0, -5.5, 61.5),
+	"front hall by the box office": Vector3(-11.5, -5.5, 66.0),
+	"snack bar bay under the walkway": Vector3(6.0, -5.5, 39.6),
 }
 ## Player route checks: the walkway down to the lobby and back.
 const ROUTES := [

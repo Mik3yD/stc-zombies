@@ -36,16 +36,29 @@ const RAIL := [
 ## The atrium's outer wall on the far (north) side, from the railing's east end round to its west
 ## end, the stub's wall along the atrium last, from Mikey's ground floor markup. It runs from the
 ## ground floor up to the ceiling. Segments 2-7 back raised landing A (auditoriums 1-3) and 13-19
-## landing B (auditoriums 4-6); 11 is the glass front, at the end of the front hall (10 and 12 its
-## sides: set 6 m further out than in the markup, for a longer front lobby).
+## landing B (auditoriums 4-6); 11 is the glass front, at the end of the front hall (10 its side,
+## set 6 m further out than in the markup, for a longer front lobby; 12 the start of its other side,
+## the rest of which stands free: HALL_WEST). Landing B and its wall (13-19) stand LANDING_B_SHIFT
+## along that side from where the markup had them (Mikey's expansion markup, 2026-12-12), for a
+## deeper landing B; 19-21 close it off down to and along the stub's edge, and 21-22 is the stub's
+## own side. Landing A, its wall (2-8) and its front stand LANDING_A_SHIFT back (north) from where
+## the markup had them, for more lobby in front of it (Mikey's markup, 2026-12-12); 1 and 8 run on
+## from the walls that stayed put to meet it.
+const LANDING_B_SHIFT := Vector2(-5.37, 5.66)
+const LANDING_A_SHIFT := Vector2(1.0, 5.4)
 const NORTH := [
-	Vector2(30.44, 56.7), Vector2(30.4, 61.9), Vector2(22.8, 59.5), Vector2(20.7, 64.2),
-	Vector2(18.6, 65.7), Vector2(14.5, 68.0), Vector2(12.4, 68.6), Vector2(6.1, 68.9),
-	Vector2(5.92, 65.58), Vector2(2.82, 64.96), Vector2(-1.95, 64.96), Vector2(-11.71, 75.84),
-	Vector2(-19.21, 71.26), Vector2(-10.0, 61.55), Vector2(-11.3, 62.8), Vector2(-13.67, 60.27),
-	Vector2(-15.5, 57.3), Vector2(-16.05, 54.8), Vector2(-16.4, 51.3), Vector2(-18.15, 49.0),
-	Vector2(-13.1, 49.7),
+	Vector2(30.44, 56.7), Vector2(30.4, 61.9), Vector2(22.8, 59.5) + LANDING_A_SHIFT, Vector2(20.7, 64.2) + LANDING_A_SHIFT,
+	Vector2(18.6, 65.7) + LANDING_A_SHIFT, Vector2(14.5, 68.0) + LANDING_A_SHIFT, Vector2(12.4, 68.6) + LANDING_A_SHIFT, Vector2(6.1, 68.9) + LANDING_A_SHIFT,
+	Vector2(5.92, 65.58) + LANDING_A_SHIFT, Vector2(2.82, 64.96), Vector2(-1.95, 64.96), Vector2(-11.71, 75.84),
+	Vector2(-19.21, 71.26), Vector2(-10.0, 61.55) + LANDING_B_SHIFT, Vector2(-11.3, 62.8) + LANDING_B_SHIFT,
+	Vector2(-13.67, 60.27) + LANDING_B_SHIFT, Vector2(-15.5, 57.3) + LANDING_B_SHIFT, Vector2(-16.05, 54.8) + LANDING_B_SHIFT,
+	Vector2(-16.4, 51.3) + LANDING_B_SHIFT, Vector2(-18.15, 49.0) + LANDING_B_SHIFT, Vector2(-23.52, 49.0),
+	Vector2(-18.15, 49.0), Vector2(-13.1, 49.7),
 ]
+## The front hall's other side, from the glass front's end to the lobby, where the markup had it (the
+## front terrace): along NORTH segment 12 and on past landing B's corner (NORTH[13], on it) as a
+## free-standing wall, floor to ceiling, landing B behind it.
+const HALL_WEST := [Vector2(-19.21, 71.26), Vector2(-11.66, 63.3)]
 ## The closed Mall Entrance: the NORTH segment it is in and how far along it.
 const MALL_SEG := 0
 const MALL_D := 3.4
@@ -54,26 +67,32 @@ const MALL_D := 3.4
 ## steps down to the lobby), listed in order, runs back from the last one to the first.
 const LANDING_A := [2, 8]
 const LANDING_H := 0.6  ## how high the landings are above the lobby: four 0.15 m steps
-const LANDING_A_FRONT := [Vector2(8.2, 65.8), Vector2(15.9, 62.4)]
-const LANDING_B := [13, 20]
-const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-11.1, 51.1), Vector2(-11.48, 54.96), Vector2(-11.48, 57.5)]
-## The lobby's edge on the walkway side, from landing B round to the outer wall's east end: walls
-## under the railing (the kitchen and back rooms behind them), the snack bar's back wall right
-## under the railing (from SNACK_BACK[0] to SNACK_BACK[1]), the alcove under the walkway beside the
+const LANDING_A_FRONT := [Vector2(8.2, 65.8) + LANDING_A_SHIFT, Vector2(15.9, 62.4) + LANDING_A_SHIFT]
+## Landing B runs from its back wall (moved, LANDING_B_SHIFT) all the way to the walls down to and
+## along the stub (19-22) and out to its front, which starts where the front hall's free-standing
+## side ends (HALL_WEST[1]); its last piece, back along that wall, is not a front. The front's north
+## half stands ~3 m back (west) of where the first markup had it, and the hall's free-standing side
+## is that much shorter to meet it (Mikey's markups, 2026-12-12).
+const LANDING_B := [13, 22]
+const LANDING_B_FRONT := [Vector2(-10.56, 50.38), Vector2(-12.0, 51.3), Vector2(-14.58, 54.96), Vector2(-14.58, 57.5), Vector2(-11.66, 63.3)]
+## The lobby's edge on the walkway side, from under the railing's west end round to the outer
+## wall's east end: walls under the railing (the kitchen and back rooms behind them), the snack
+## bar's bay back under the walkway (its back wall from SNACK_BACK[0] to SNACK_BACK[1]), the alcove under the walkway beside the
 ## stairs (ALCOVE), and the corner under the walkway's east end (the last point, on the outer wall).
 const LOBBY_SOUTH := [
 	Vector2(-10.56, 50.38), Vector2(-9.6, 50.3), Vector2(-6.7, 49.6), Vector2(-5.24, 49.0),
 	Vector2(-4.7, 48.9), Vector2(-4.7, 44.22), Vector2(-1.75, 40.07), Vector2(1.1, 42.1),
-	Vector2(5.6, 40.5), Vector2(11.5, 41.0), Vector2(13.49, 38.0), Vector2(17.26, 40.5),
+	Vector2(1.1, 37.1), Vector2(5.6, 35.5), Vector2(11.5, 36.0),
+	Vector2(11.5, 41.0), Vector2(13.49, 38.0), Vector2(17.26, 40.5),
 	Vector2(15.27, 43.5), Vector2(23.44, 52.95), Vector2(25.31, 48.31), Vector2(30.22, 50.28),
 	Vector2(30.44, 55.77),
 ]
 ## The cafe opened up under the walkway beside the down escalator's top (Mikey's photos): LOBBY_SOUTH
 ## from this index to that one (its west side, back wall and east side); its open front is the
 ## railing's line from the first point to the last.
-const CAFE := [9, 12]
+const CAFE := [11, 14]
 ## The arcade opened up under the walkway's east end, below auditoriums 11 and 12 (photo): likewise.
-const ARCADE := [13, 16]
+const ARCADE := [15, 18]
 ## The alcove under the walkway between the stairs and the snack bar, from Mikey's photo of that
 ## corner: LOBBY_SOUTH from this index to that one, its back wall 3.5 m in under the walkway (parallel
 ## to the railing), cream, with a staff door and a drinking fountain; its east side (the last
@@ -81,13 +100,14 @@ const ARCADE := [13, 16]
 ## walkway's edge across its mouth.
 const ALCOVE := [3, 7]
 const ALCOVE_PILLARS := [Vector2(-2.6, 47.3), Vector2(-0.75, 44.7)]
-## The snack bar's back wall: LOBBY_SOUTH from this index to that one (the railing's line, from
-## Mikey's markup: moved back to it to open up the lobby in front of the concession island).
-const SNACK_BACK := [7, 9]
+## The snack bar's back wall: LOBBY_SOUTH from this index to that one. It was on the railing's line
+## (Mikey's markup); his expansion markup (2026-12-12) pushed it about 5 m back under the walkway,
+## so the snack bar stands in an open bay the railing's line runs across (7-8 and 10-11 its sides).
+const SNACK_BACK := [8, 10]
 ## Where each landing's small flight of stairs comes down (on its front edge, from Mikey's markup),
 ## and how wide the flights are. The rest of each front has the walkway's gold railing.
-const LANDING_A_STAIRS := Vector2(14.5, 63.0)
-const LANDING_B_STAIRS := Vector2(-10.55, 60.05)
+const LANDING_A_STAIRS := Vector2(14.5, 63.0) + LANDING_A_SHIFT
+const LANDING_B_STAIRS := Vector2(-12.97, 60.69)
 const LANDING_STAIRS_W := 2.0
 ## Escalator tops on the railing and the way each runs down: A-B (up from the ground floor, with
 ## stairs on its east side) in the west, E-G (down to the soda island) in the east.
@@ -146,8 +166,11 @@ static func ground_polygon() -> PackedVector2Array:
 		poly.append(NORTH[i])
 	for i in range(LANDING_B_FRONT.size() - 1, -1, -1):
 		poly.append(LANDING_B_FRONT[i])
-	for i in range(1, LOBBY_SOUTH.size()):
-		poly.append(LOBBY_SOUTH[i])
+	for i in range(LANDING_B[1] + 1, NORTH.size()):
+		poly.append(NORTH[i])
+	for p: Vector2 in LOBBY_SOUTH:
+		if p != poly[poly.size() - 1]:
+			poly.append(p)
 	return poly
 
 
@@ -171,8 +194,8 @@ static func landing_polygon(span: Array, front: Array) -> PackedVector2Array:
 const OVERHANG_OUT := 0.5
 const OVERHANG_Y0 := 5.0
 const OVERHANG_Y1 := 9.5
-const LANDING_A_PILLARS := [Vector2(16.55, 61.63), Vector2(9.17, 64.88), Vector2(5.75, 65.05)]
-const LANDING_B_PILLARS := [Vector2(-11.03, 57.3), Vector2(-10.84, 53.0)]
+const LANDING_A_PILLARS := [Vector2(16.55, 61.63) + LANDING_A_SHIFT, Vector2(9.17, 64.88) + LANDING_A_SHIFT, Vector2(5.75, 65.05) + LANDING_A_SHIFT]
+const LANDING_B_PILLARS := [Vector2(-14.13, 57.3), Vector2(-12.75, 53.0)]
 ## The corner between the lobby and the front hall (NORTH[CUT_CORNER], beside Pack-a-Punch), opened
 ## up at ground level from Mikey's screenshot markup: the far wall is cut back CORNER_CUT along both
 ## of its sides up to OVERHANG_Y0, so players walk under the corner, which stands on two silver
@@ -313,12 +336,12 @@ func _pillars() -> void:
 ## One dark-blue ceiling over the whole stage, with silver ducts and lighting trusses over the
 ## atrium, as in the photos.
 func _walkway_ceiling() -> void:
-	Geo.box(root, Vector3(4.0, CEIL_Y + 0.25, 53.15), Vector3(62.0, 0.5, 39.5), C_CEIL, 64)
+	Geo.box(root, Vector3(-0.5, CEIL_Y + 0.25, 54.2), Vector3(71.0, 0.5, 41.6), C_CEIL, 64)
 	var duct := _m(Color(0.6, 0.62, 0.66), 0.05, 0.9, 0.35)
 	var dark := _m(Color(0.08, 0.08, 0.1), 0.0, 0.5, 0.6)
 	for k in 3:
 		var z := 51.9 + k * 7.0
-		_rod(Vector3(-20.0, CEIL_Y - 0.7 - k * 0.2, z), Vector3(30.0, CEIL_Y - 0.7 - k * 0.2, z), 0.45, duct, null, 14)
+		_rod(Vector3(-28.0, CEIL_Y - 0.7 - k * 0.2, z), Vector3(30.0, CEIL_Y - 0.7 - k * 0.2, z), 0.45, duct, null, 14)
 	_rod(Vector3(8.0, CEIL_Y - 1.4, 40.9), Vector3(8.0, CEIL_Y - 1.4, 71.9), 0.3, duct, null, 12)
 	for k in 5:
 		var x := -12.0 + k * 8.0

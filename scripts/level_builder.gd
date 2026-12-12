@@ -819,7 +819,17 @@ func _cineplex_ground(walk: Ground) -> void:
 	var la: Array = Walkway.LANDING_A_FRONT
 	var lb: Array = Walkway.LANDING_B_FRONT
 	_landing_front([north[Walkway.LANDING_A[0]], la[1], la[0], north[Walkway.LANDING_A[1]]], Walkway.LANDING_A_STAIRS, carpet)
-	_landing_front([north[Walkway.LANDING_B[0]], lb[3], lb[2], lb[1], lb[0]], Walkway.LANDING_B_STAIRS, carpet)
+	var lb_edge: Array = lb.duplicate()
+	lb_edge.reverse()  # from the front hall's free-standing side's end round to under the railing
+	_landing_front(lb_edge, Walkway.LANDING_B_STAIRS, carpet)
+	# The front hall's side where it stands free past landing B's corner (Walkway.HALL_WEST), floor
+	# to ceiling, trimmed on both faces (landing B's floor on the far one).
+	var hw0: Vector2 = north[Walkway.LANDING_B[0]]
+	var hw1: Vector2 = Walkway.HALL_WEST[1]
+	var hall_in: Vector2 = (hw0 + hw1) * 0.5 + Walkway.inward(Walkway.HALL_WEST[0], hw1, apoly)
+	_seg(hw0, hw1, Walkway.CEIL_Y, C_CINEPLEX_WALL, hall_in, "cineplex_ground", [], gy)
+	_cineplex_wall_trim(hw0, hw1, hall_in, gy, false, true, [])
+	_cineplex_wall_trim(hw0, hw1, (hw0 + hw1) - hall_in, gy + lh, false, true, [])
 	walk.build_ground(root, nav)
 	for l: Array in [[Walkway.LANDING_A, Walkway.LANDING_A_FRONT, Walkway.LANDING_A_PILLARS], [Walkway.LANDING_B, Walkway.LANDING_B_FRONT, Walkway.LANDING_B_PILLARS]]:
 		var span: Array = l[0]

@@ -312,8 +312,9 @@ func _snack_bar() -> void:
 		var dir := _lobby_side(q, at[1])
 		_box(Vector3(wl / 6.0 + 0.05, 2.3, 0.12), dark, _at(q, GROUND_Y + 3.25), _facing(dir))
 		_menu_board(q + dir * 0.07, dir, k)
+	# Out off the wall, so the bent back wall does not hide the sign's ends.
 	var sign_at: Vector2 = _along(wall, wl * 0.5)[0]
-	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(sign_at + face * 0.3, GROUND_Y + 4.75), 72, Color(1, 1, 1), _facing(face), 0)
+	_label("SNACKS  ·  COMBOS  ·  DRINKS", _at(sign_at + face * 1.4, GROUND_Y + 4.75), 60, Color(1, 1, 1), _facing(face), 0)
 	Geo.light(root, _at(mid[0] + face * 3.0, GROUND_Y + 3.4), Color(1.0, 0.9, 0.7), 1.3, 9.0)
 
 
@@ -635,7 +636,8 @@ func _box_office() -> void:
 	var a: Vector2 = NORTH[seg]
 	var b: Vector2 = NORTH[seg + 1]
 	var u := (b - a).normalized()
-	var m := _on_north(seg, 8.5, 0.55)  # 8.5 m back from the glass front
+	# On the hall's side (HALL_WEST), past landing B's corner where it stands free.
+	var m := _on_wall(HALL_WEST[0], HALL_WEST[1], 7.9, 0.55, atrium_polygon())  # 7.9 m back from the glass front: its far end at the wall's free end
 	var p: Vector2 = m[0]
 	var n: Vector2 = m[1]
 	var basis := _facing(-n)
@@ -951,7 +953,7 @@ func _hall_ceiling() -> void:
 	var steel := _m(Color(0.32, 0.36, 0.45), 0.02, 0.7, 0.4)
 	var duct := _m(Color(0.25, 0.3, 0.45), 0.02, 0.6, 0.45)
 	var a0: Vector2 = NORTH[10]
-	var a1: Vector2 = NORTH[13]
+	var a1: Vector2 = HALL_WEST[1]
 	var g0: Vector2 = NORTH[11]
 	var g1: Vector2 = NORTH[12]
 	_quad([_at(a0, CEIL_Y - 0.02), _at(g0, CEIL_Y - 0.02), _at(g1, CEIL_Y - 0.02), _at(a1, CEIL_Y - 0.02)], _two_sided(deck))
@@ -1033,7 +1035,7 @@ func landing_dressing(span: Array, front: Array, pillars: Array, rooms: Array) -
 		if not Geometry2D.is_point_in_polygon((fa + fb) * 0.5 + out * 0.5, lobby):
 			out = -out
 		_landing_a_seating(fa, out)
-		_popcorn_display(Vector2(7.95, 64.7), Vector2(0, -1))
+		_popcorn_display(Vector2(7.95, 64.7) + LANDING_A_SHIFT, Vector2(0, -1))
 
 
 ## A silver pillar from the lobby floor up to the overhang's underside, solid.
@@ -1454,5 +1456,5 @@ func _ground_lights() -> void:
 	Geo.light(root, _at(under, GROUND_Y + 3.6), Color(1.0, 0.88, 0.75), 1.0, 9.0)
 	# The open lobby.
 	for p: Vector2 in [Vector2(-5.0, 62.5), Vector2(4.0, 61.0), Vector2(14.0, 58.0), Vector2(24.0, 56.5),
-			Vector2(-8.0, 55.0), Vector2(0.0, 52.0), Vector2(16.0, 49.0)]:
+			Vector2(-8.0, 55.0), Vector2(0.0, 52.0), Vector2(16.0, 49.0), Vector2(-17.0, 60.0), Vector2(-18.0, 52.5)]:
 		Geo.light(root, _at(p, GROUND_Y + 4.5), Color(0.95, 0.85, 1.0), 1.1, 12.0)

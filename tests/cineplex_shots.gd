@@ -71,6 +71,13 @@ const SHOTS := [
 	["64_snack_bar_close", Vector3(4.5, -4.0, 50.5), Vector3(4.0, -3.0, 45.0)],
 	["65_cafe", Vector3(10.0, -4.0, 45.0), Vector3(14.6, -3.4, 39.6)],
 	["66_arcade", Vector3(22.0, -4.0, 58.5), Vector3(27.0, -3.5, 51.0)],
+	["67_landing_b_wide", Vector3(-1.0, -4.0, 58.0), Vector3(-18.0, -3.5, 57.0)],
+	["68_landing_b_from_stairs", Vector3(-6.0, -4.0, 61.0), Vector3(-14.0, -4.5, 58.0)],
+	["69_snack_bar_bay", Vector3(5.0, -4.0, 49.0), Vector3(6.0, -3.6, 37.0)],
+	["70_west_from_walkway", Vector3(-9.0, 0.8, 46.0), Vector3(-20.0, -4.0, 57.0)],
+	["71_front_terrace", Vector3(-4.0, -4.0, 66.5), Vector3(-17.0, -3.8, 66.0)],
+	["73_landing_a_moved", Vector3(4.0, -4.0, 55.0), Vector3(14.0, -3.5, 68.0)],
+	["74_landing_a_east", Vector3(22.0, -4.0, 56.0), Vector3(12.0, -3.5, 68.0)],
 ]
 var t := 0.0
 var out_dir := ""
